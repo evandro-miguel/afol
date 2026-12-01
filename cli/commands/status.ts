@@ -152,7 +152,7 @@ type StatusJsonData = {
 const TASK_ACTION_HINT =
 	"Cancelled: afol tr <task> --state abandoned -r <reason>. Waiting on input: --state problem. Task IDs and dependencies: afol ss ready -S <session>.";
 const COORDINATION_HINT =
-	"standalone handoffs: afol s --find <subject>; who writes what: afol session radar --json (advisory; inspect coverage); register: afol help session";
+	"standalone handoffs: afol s --find <subject> (add --indexed if a records index is enabled); who writes what: afol session radar --json (advisory; inspect coverage); register: afol help session";
 const COMPACT_LIST_LIMIT = 5;
 
 const FIELD_HEADERS = [
@@ -965,15 +965,25 @@ export function runStatusCommand(
 				parsed.find,
 				parsed.indexed,
 			);
+			const retryHint =
+				!parsed.indexed &&
+				result.coverage === "partial" &&
+				!result.matches.length
+					? "If a records index is enabled, retry with --indexed: afol s --find <subject> --indexed"
+					: undefined;
 			const output = parsed.json
 				? stringifyEnvelope(
-						envelopeOk(result, { action: "status.find", exitCode: 0 }),
+						envelopeOk(
+							{ ...result, retry_hint: retryHint },
+							{ action: "status.find", exitCode: 0 },
+						),
 					)
 				: [
 						`STANDALONE RECORDS: ${result.matches.length} match(es); coverage=${result.coverage}`,
 						...result.matches.map(
 							(hit) => `${hit.record} ${hit.artifact} — ${hit.excerpt}`,
 						),
+						...(retryHint ? [retryHint] : []),
 						...(result.coverage === "partial"
 							? ["For further inspection: afol evolve artifacts --records"]
 							: []),

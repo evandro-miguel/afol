@@ -1678,14 +1678,15 @@ describe("standalone resumption", () => {
 			);
 			const data = JSON.parse(output.stdout[0] ?? "").data;
 			expect(data.coverage).toBe("complete");
+			expect(data).not.toHaveProperty("retry_hint");
 			expect(
 				data.matches.map((hit: { excerpt: string }) => hit.excerpt),
 			).toEqual(["Rig import still pending", "Rig retake requested"]);
 			const status = captureIo();
 			expect(runStatusCommand(root, ["-j"], status.io)).toBe(0);
-			expect(JSON.parse(status.stdout[0] ?? "").data.safe_next_action).toBe(
-				"afol s --find <subject>",
-			);
+			const unbound = JSON.parse(status.stdout[0] ?? "").data;
+			expect(unbound.coordination_hint).toContain("--indexed");
+			expect(unbound.safe_next_action).toBe("afol s --find <subject>");
 		} finally {
 			rmSync(root, { recursive: true });
 		}
@@ -1704,7 +1705,24 @@ describe("standalone resumption", () => {
 			expect(JSON.parse(output.stdout[0] ?? "").data).toMatchObject({
 				coverage: "partial",
 				matches: [],
+				retry_hint: expect.stringContaining(
+					"If a records index is enabled, retry with --indexed",
+				),
 			});
+			const plain = captureIo();
+			expect(runStatusCommand(root, ["--find", "absent"], plain.io)).toBe(0);
+			expect(plain.stdout[0]).toContain(
+				"If a records index is enabled, retry with --indexed",
+			);
+			writeFileSync(join(dir, "summary.md"), "lighting");
+			const matched = captureIo();
+			expect(
+				runStatusCommand(root, ["--find", "lighting", "-j"], matched.io),
+			).toBe(0);
+			const hit = JSON.parse(matched.stdout[0] ?? "").data;
+			expect(hit.coverage).toBe("partial");
+			expect(hit.matches).toHaveLength(1);
+			expect(hit).not.toHaveProperty("retry_hint");
 			expect(
 				runStatusCommand(
 					root,
