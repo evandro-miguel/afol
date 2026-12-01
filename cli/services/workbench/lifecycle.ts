@@ -9,7 +9,7 @@ import {
 	unlinkSync,
 	writeFileSync,
 } from "node:fs";
-import { basename, dirname, join, relative } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import type { OperationContext } from "../../core/operation-context";
 import { proofDigest } from "../artifacts/proof-bytes";
 import { retainTemporaryProof } from "../artifacts/storage";
@@ -1865,15 +1865,25 @@ export function recordEvidence(
 				throw new Error("Artifact path contains redacted sensitive material.");
 			}
 			const roots = resolveProjectPaths(root);
+			const inside = (dir: string) => {
+				const child = relative(dir, resolved.value.path);
+				return (
+					!!child &&
+					child !== ".." &&
+					!child.startsWith(`..${sep}`) &&
+					!isAbsolute(child)
+				);
+			};
 			const temporary = [
 				roots.abs.tmpDir,
 				join(root, "tmp"),
 				join(root, ".tmp"),
-			].some((dir) => resolved.value.path.startsWith(`${dir}/`));
-			if (
-				temporary &&
-				!resolved.value.path.startsWith(`${paths.sessionDir}/`)
-			) {
+			].some(inside);
+			if (temporary && !inside(paths.sessionDir)) {
+				if (process.platform !== "linux")
+					throw new Error(
+						"Temporary proof requires Linux capture. Use AFOL in WSL to retain the file, or have the producer write directly into this session’s artifacts directory and submit that durable path.",
+					);
 				const proof = retainTemporaryProof(
 					root,
 					paths.sessionDir,

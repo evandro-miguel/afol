@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { join, relative } from "node:path";
+import { toPosixPath } from "../../core/file-paths";
 import { proofDigest } from "../artifacts/proof-bytes";
 import { readBoundedSourceFile } from "../io/safe-source";
 import { parseCanonicalStateBoardTasks } from "../local-state/workbench-index";
@@ -30,8 +31,8 @@ export function inspectTaskProof(root: string, session: string, task: string) {
 		.filter((e) => e.task_id === task && e.artifact)
 		.reverse();
 	const proofs = artifacts.slice(0, 5).map((entry) => {
-		const original = entry.artifact ?? "";
-		const prefix = `${relative(root, live.sessionDir)}/`;
+		const original = (entry.artifact ?? "").replaceAll("\\", "/");
+		const prefix = `${toPosixPath(relative(root, live.sessionDir))}/`;
 		const path =
 			archived && original.startsWith(prefix)
 				? join(relative(root, paths.sessionDir), original.slice(prefix.length))
