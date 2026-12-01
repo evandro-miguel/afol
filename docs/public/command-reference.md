@@ -76,7 +76,9 @@ For tracking outside a session, adopt a handoff under its existing record ID. Om
 
 ```text
 afol artifact work new task "Render check" <handoff-record> -j
-afol artifact work new plan "Trailer" -j
+afol artifact work new plan "Trailer" --step "Check lighting" --step "Review mix" -j
+afol artifact work rename <handoff-record> <revision> "Revised render check"
+afol artifact work attach <handoff-record> <revision> <session-id>
 afol artifact work link <handoff-record> <revision> parent <plan-record>
 afol artifact work show <handoff-record> -j
 afol artifact work resolve <handoff-record> <revision> "Operator returned the render"

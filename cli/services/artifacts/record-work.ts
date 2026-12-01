@@ -10,6 +10,7 @@ import {
 	recordsDirectory,
 	resolveRecordDirectory,
 } from "./inventory";
+import { resolveSessionOwner } from "./storage";
 
 const id = v.pipe(v.string(), v.regex(OWNER_ID_RE));
 const label = v.pipe(
@@ -29,7 +30,11 @@ const change = v.variant("op", [
 		op: v.literal("create"),
 		kind: v.picklist(["task", "plan"]),
 		title: label,
+		steps: v.optional(v.pipe(v.array(label), v.maxLength(32))),
 	}),
+	v.object({ op: v.literal("rename"), title: label }),
+	v.object({ op: v.literal("attach"), session: id }),
+	v.object({ op: v.literal("detach"), session: id }),
 	v.object({ op: v.literal("link"), relation, target: id }),
 	v.object({ op: v.literal("unlink"), relation, target: id }),
 	v.object({ op: v.literal("resolve"), reason: label }),
@@ -55,8 +60,13 @@ function project(data: Ledger) {
 		depends: new Set<string>(),
 		reference: new Set<string>(),
 	};
+	let title = first.title;
+	const sessions = new Set<string>();
 	let state: "open" | "resolved" = "open";
 	for (const { change: event } of data.events) {
+		if (event.op === "rename") title = event.title;
+		if (event.op === "attach") sessions.add(event.session);
+		if (event.op === "detach") sessions.delete(event.session);
 		if (event.op === "link") links[event.relation].add(event.target);
 		if (event.op === "unlink") links[event.relation].delete(event.target);
 		if (event.op === "resolve") state = "resolved";
@@ -65,7 +75,9 @@ function project(data: Ledger) {
 	return {
 		record: data.record,
 		kind: first.kind,
-		title: first.title,
+		title,
+		steps: first.steps ?? [],
+		execution_sessions: [...sessions],
 		state,
 		parent: [...links.parent],
 		depends: [...links.depends],
@@ -102,10 +114,27 @@ function load(root: string, record: string) {
 	}
 }
 
+/** Read only validated primary work history, including every linked execution session. */
+export function readRecordWorkMetadata(root: string, record: string) {
+	const current = load(root, record);
+	if (!current) return null;
+	return {
+		state: current.item.state,
+		kind: current.item.kind,
+		sessions: current.item.execution_sessions,
+		revision: current.revision,
+		updatedAt: current.data.events.at(-1)?.at ?? "",
+	};
+}
+
 function format(data: Ledger): string {
 	const item = project(data);
 	return (
 		`# ${item.title}\n\n${item.kind} ${item.record} is ${item.state}.\n` +
+		item.steps.map((step, i) => `${i + 1}. ${step}\n`).join("") +
+		item.execution_sessions
+			.map((session) => `Execution session: ${session}\n`)
+			.join("") +
 		delimiter +
 		JSON.stringify(data) +
 		"\n"
@@ -194,6 +223,18 @@ export function changeRecordWork(
 			old?.item.state === "resolved"
 		)
 			throw new Error("Reopen the item before changing its dependencies.");
+		if (event.op === "create" && event.kind !== "plan" && event.steps?.length)
+			throw new Error("Only plans accept initial steps.");
+		if (event.op === "attach") {
+			resolveSessionOwner(root, event.session);
+			if (old?.item.execution_sessions.includes(event.session))
+				throw new Error("Execution session already attached.");
+		}
+		if (
+			event.op === "detach" &&
+			!old?.item.execution_sessions.includes(event.session)
+		)
+			throw new Error("Execution session is not attached.");
 		if (event.op === "link") {
 			validateLink(root, owner, event);
 			if (old?.item[event.relation].includes(event.target))

@@ -28,15 +28,34 @@ export function runRecordWork(
 		if (
 			action === "new" &&
 			(record === "task" || record === "plan") &&
-			expected &&
-			(values.length === 2 || values.length === 3)
-		)
-			return changeRecordWork(root, value, "new", {
+			expected
+		) {
+			const args = values.slice(2);
+			const owner = args[0] === "--step" ? undefined : args.shift();
+			const steps: string[] = [];
+			while (args.length) {
+				if (args.shift() !== "--step" || !args[0])
+					throw new Error("Use --step <text> for each initial plan step.");
+				steps.push(args.shift() as string);
+			}
+			return changeRecordWork(root, owner, "new", {
 				op: "create",
 				kind: record,
 				title: expected,
+				...(steps.length ? { steps } : {}),
 			});
+		}
 		if (record && expected && value) {
+			if (action === "rename" && values.length === 3)
+				return changeRecordWork(root, record, expected, {
+					op: "rename",
+					title: value,
+				});
+			if ((action === "attach" || action === "detach") && values.length === 3)
+				return changeRecordWork(root, record, expected, {
+					op: action,
+					session: value,
+				});
 			if ((action === "resolve" || action === "reopen") && values.length === 3)
 				return changeRecordWork(root, record, expected, {
 					op: action,
@@ -65,6 +84,10 @@ export function runRecordWork(
 			: [
 					`${result.kind} ${result.record} ${result.state} — ${result.title}`,
 					`revision=${result.revision} ready=${result.ready} history=${result.history_count}`,
+					...result.steps.map((step, index) => `${index + 1}. ${step}`),
+					...result.execution_sessions.map(
+						(session) => `Execution session: ${session}`,
+					),
 					...("index" in result && result.index
 						? [`index=${(result.index as { status: string }).status}`]
 						: []),

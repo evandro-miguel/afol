@@ -5,6 +5,7 @@ import {
 	mkdtempSync,
 	readFileSync,
 	rmSync,
+	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -147,6 +148,71 @@ test("large work histories remain discoverable and identical retries repair the 
 		expect(
 			findStandaloneRecords(root, "foley stems", true).matches,
 		).toHaveLength(1);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("plan steps, renames and multiple execution sessions preserve revisions and session boards", () => {
+	const root = mkdtempSync(join(tmpdir(), "afol-execution-links-"));
+	try {
+		for (const session of ["first-session", "second-session"]) {
+			const dir = join(root, ".afol/wb", session);
+			mkdirSync(dir, { recursive: true });
+			writeFileSync(join(dir, session + "_task_01.md"), "original board");
+		}
+		const plan = changeRecordWork(root, "R-trailer", "new", {
+			op: "create",
+			kind: "plan",
+			title: "Trailer",
+			steps: ["Lighting", "Audio"],
+		});
+		const rename = changeRecordWork(root, plan.record, plan.revision, {
+			op: "rename",
+			title: "Launch trailer",
+		});
+		expect(rename.steps).toEqual(["Lighting", "Audio"]);
+		expect(() =>
+			changeRecordWork(root, plan.record, plan.revision, {
+				op: "rename",
+				title: "Stale update",
+			}),
+		).toThrow("conflict");
+		const first = changeRecordWork(root, plan.record, rename.revision, {
+			op: "attach",
+			session: "first-session",
+		});
+		const second = changeRecordWork(root, plan.record, first.revision, {
+			op: "attach",
+			session: "second-session",
+		});
+		expect(second.execution_sessions).toEqual([
+			"first-session",
+			"second-session",
+		]);
+		expect(() =>
+			changeRecordWork(root, plan.record, second.revision, {
+				op: "attach",
+				session: "missing",
+			}),
+		).toThrow("unknown session");
+		const last = changeRecordWork(root, plan.record, second.revision, {
+			op: "detach",
+			session: "first-session",
+		});
+		expect(last).toMatchObject({
+			execution_sessions: ["second-session"],
+			history_count: 5,
+			state: "open",
+			title: "Launch trailer",
+		});
+		for (const session of ["first-session", "second-session"])
+			expect(
+				readFileSync(
+					join(root, ".afol/wb", session, session + "_task_01.md"),
+					"utf8",
+				),
+			).toBe("original board");
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}

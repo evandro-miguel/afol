@@ -869,7 +869,7 @@
           "description": "Inspect a standalone task or plan, its current revision and readiness"
         },
         {
-          "usage": "work new <task|plan> <title> [record] [-j]",
+          "usage": "work new <task|plan> <title> [record] [--step <text>...] [-j]",
           "side_effect": "write",
           "description": "Track a new item or adopt an existing handoff under its original record ID"
         },
@@ -877,6 +877,16 @@
           "usage": "work link|unlink <record> <revision> <parent|depends|reference> <target> [-j]",
           "side_effect": "write",
           "description": "Update one typed relationship with history and revision checking"
+        },
+        {
+          "usage": "work rename <record> <revision> <title> [-j]",
+          "side_effect": "write",
+          "description": "Correct a title while retaining its identity and history"
+        },
+        {
+          "usage": "work attach|detach <record> <revision> <session> [-j]",
+          "side_effect": "write",
+          "description": "Manage explicit execution-session links without completing the work"
         },
         {
           "usage": "work resolve|reopen <record> <revision> <reason> [-j]",

@@ -710,7 +710,7 @@ const COMMAND_SPECS: readonly CommandSpecInput[] = Object.freeze([
 					"Inspect a standalone task or plan, its current revision and readiness",
 			},
 			{
-				usage: "work new <task|plan> <title> [record] [-j]",
+				usage: "work new <task|plan> <title> [record] [--step <text>...] [-j]",
 				sideEffect: "write",
 				description:
 					"Track a new item or adopt an existing handoff under its original record ID",
@@ -721,6 +721,17 @@ const COMMAND_SPECS: readonly CommandSpecInput[] = Object.freeze([
 				sideEffect: "write",
 				description:
 					"Update one typed relationship with history and revision checking",
+			},
+			{
+				usage: "work rename <record> <revision> <title> [-j]",
+				sideEffect: "write",
+				description: "Correct a title while retaining its identity and history",
+			},
+			{
+				usage: "work attach|detach <record> <revision> <session> [-j]",
+				sideEffect: "write",
+				description:
+					"Manage explicit execution-session links without completing the work",
 			},
 			{
 				usage: "work resolve|reopen <record> <revision> <reason> [-j]",

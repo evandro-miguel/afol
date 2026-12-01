@@ -99,7 +99,10 @@ function isRealDirectory(path: string): boolean {
  * supplementary revision; archived sessions are immutable, and a missing or
  * task-less directory is an invalid target rather than a silent fallback.
  */
-function resolveSessionOwner(root: string, session: string): ArtifactOwner {
+export function resolveSessionOwner(
+	root: string,
+	session: string,
+): ArtifactOwner {
 	const id = session.trim();
 	if (!OWNER_ID_RE.test(id))
 		fail("invalid-session", `invalid session selector: ${session}`);
