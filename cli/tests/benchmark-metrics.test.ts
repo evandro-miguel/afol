@@ -29,6 +29,54 @@ const command = (id: string, exit_code: number | null = 0) => ({
 });
 
 describe("benchmark observed metrics", () => {
+	test.each([
+		["afol status", "afol_command"],
+		["/usr/bin/zsh -lc '\"$AFOL\" s -j'", "afol_command"],
+		["/opt/bin/afol s -j", "afol_command"],
+		['"/opt/lab binary/afol" status', "afol_command"],
+		['cd fixture && "$AFOL" qt -t "Read the guide"', "afol_command"],
+		["bun run kernel -- status", "afol_command"],
+		["./afol status | wc -c", "afol_command"],
+		["afol-helper status", "shell"],
+		["/bin/sh -lc 'echo text' '; afol s; '", "shell"],
+		["bun\nrun cli/main.ts", "shell"],
+		["echo '/usr/bin/zsh -lc' afol", "shell"],
+		["echo /usr/bin/zsh -lc 'afol status'", "shell"],
+		["printf '%s' 'example; afol status'", "shell"],
+		["echo 'use | /opt/bin/afol status'", "shell"],
+		["echo Read the afol guide", "shell"],
+		["echo '\\n cat the guide'", "shell"],
+		["echo done # ignored; afol status", "shell"],
+		["cat <<'END'\nafol status\nEND", "file_read"],
+		["rg afol notes.md", "file_read"],
+		["'$AFOL' s", "shell"],
+	] as const)("classifies the recorded command %s as %s", (text, expected) => {
+		const event = command("cmd");
+		event.item.command = text;
+		const result = parseEventStream(events(event));
+		expect(result.tools.calls[0]?.type).toBe(expected);
+	});
+
+	test.each([
+		[["/opt/bin/afol", "artifact", "save", "cat; afol s"], 1],
+		[["printf", "%s", "afol s && afol c"], 0],
+		[["/bin/sh", "-lc", 'AFOL=/opt/bin/afol; "$AFOL" s && afol c'], 2],
+		[["bash", "-lc", "cat <<'END'\nafol s\nEND"], null],
+		[[], null],
+	] as const)("prefers structured argv %j", (argv, expected) => {
+		const event = command("structured");
+		const result = parseEventStream(
+			events({
+				...event,
+				item: { ...event.item, argv, command: "afol help" },
+			}),
+		);
+		expect(result.tools.afol_commands).toBe(expected);
+		expect(result.tools.round_trips).toBe(
+			expected === null ? null : Number(expected > 0),
+		);
+	});
+
 	test("preserves cache-write usage reported by Codex CLI 0.155.1", () => {
 		const result = parseEventStream(
 			events(

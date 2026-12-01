@@ -95,7 +95,7 @@ export type BenchResult = {
 
 /** Normalized observations, separate from the historical v2 archive schema. */
 export type RawMetrics = {
-	schema_version: "afol_metrics_v1";
+	schema_version: "afol_metrics_v2";
 	source: EventStreamProfile;
 	issues: string[];
 	tokens: { [K in keyof BenchTokens]: number | null } & {
@@ -104,6 +104,8 @@ export type RawMetrics = {
 	timing: { wall_clock_ms: number | null };
 	tools: {
 		total_calls: number;
+		afol_commands: number | null;
+		round_trips: number | null;
 		success_rate: number | null;
 		by_type: Record<BenchToolCall["type"], number>;
 		error_count: number;

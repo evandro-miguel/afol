@@ -240,6 +240,8 @@ function emptyResult(
 		context_bytes: null,
 		output_bytes: null,
 		tool_call_count: null,
+		afol_commands: null,
+		round_trips: null,
 		tool_success_rate: null,
 		git_commit: gitCommit(root),
 		notes: [note],
@@ -333,6 +335,8 @@ export function buildRuntimeLiveAgentResults(
 			context_bytes: null,
 			output_bytes: null,
 			tool_call_count: raw.tools.total_calls,
+			afol_commands: raw.tools.afol_commands,
+			round_trips: raw.tools.round_trips,
 			tool_success_rate: raw.tools.success_rate,
 		};
 		const notes = [

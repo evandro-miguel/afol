@@ -109,6 +109,16 @@ Use redacted events; credentials and private transcripts are not benchmark input
   tool totals. Agent messages do not. Identified duplicate events are counted
   once; conflicting duplicates fail. Anonymous events cannot be safely
   deduplicated across turns, so harnesses should provide stable event/item IDs.
+- Live result rows record `afol_commands` for the number of AFOL command heads
+  present in recorded invocations and `round_trips` for tool calls containing
+  at least one AFOL head. One chain can include multiple commands. Neither
+  count proves a conditional branch executed. The adapter prefers structured
+  `item.argv` when present and otherwise reads simple shell command strings,
+  including absolute AFOL paths and the harness convention `"$AFOL"`.
+  Unsupported shell syntax makes the counts unknown. Use `max_afol_commands`
+  and `max_round_trips` to require these measurements. Historical result rows
+  with `afol_metrics_v1` observations have unknown counts. Reprocess the original
+  events to obtain them.
 - Tool failures and explicit retries remain visible even when independent
   acceptance later succeeds. Catalog thresholds still apply.
 - Plan quality is unknown; English phrases in an agent message are not a
@@ -131,4 +141,4 @@ outer validation response identifies a homogeneous result schema, or `mixed`
 when packs return different versions. Historical schema `1.0.0` snapshots and
 legacy benchmark archives cannot authorize this gate. `afol bench report`
 continues to display legacy archives with their historical accounting; those
-numbers are not directly comparable to normalized `afol_metrics_v1` results.
+numbers are not directly comparable to normalized `afol_metrics_v2` results.

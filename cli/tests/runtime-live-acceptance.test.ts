@@ -208,6 +208,50 @@ function first<T>(values: T[]): T {
 }
 
 describe("runtime benchmark independent acceptance", () => {
+	test("persists command counts and applies live thresholds per operation and round trip", () => {
+		const { root, snapshot, configured } = observedFixture();
+		const row = first(snapshot.scenarios);
+		const args = {
+			...configured,
+			thresholds: { max_afol_commands: 1, max_round_trips: 1 },
+		};
+		const verify = (command: string) => {
+			row.events = [
+				...observedEvents,
+				{
+					type: "item.completed",
+					item: {
+						id: "chain",
+						type: "command_execution",
+						command,
+						exit_code: 0,
+					},
+				},
+			];
+			save(root, snapshot);
+			return first(
+				buildRuntimeLiveAgentResults(root, [args], "baseline.json").results,
+			);
+		};
+		const mixed = verify(
+			'/usr/bin/zsh -lc \'"$AFOL" s && /opt/bin/afol artifact save "handoff; afol s"\'',
+		);
+		expect(mixed.tool_call_count).toBe(2);
+		expect(mixed.afol_commands).toBe(2);
+		expect(mixed.round_trips).toBe(1);
+		expect(mixed.notes).toContain("threshold-exceeded:max_afol_commands:2>1");
+		const unsupported = verify("echo $(afol status)");
+		expect(unsupported.afol_commands).toBeNull();
+		expect(unsupported.round_trips).toBeNull();
+		expect(unsupported.notes).toContain(
+			"threshold-metric-missing:max_afol_commands",
+		);
+		const prose = verify("printf '%s' 'example; afol s'");
+		expect(prose.afol_commands).toBe(0);
+		expect(prose.round_trips).toBe(0);
+		expect(prose.pass).toBe(true);
+	});
+
 	test("bundled workloads remain staged until project acceptance is supplied", () => {
 		const { root, snapshot } = observedFixture();
 		save(root, snapshot);
@@ -475,6 +519,11 @@ describe("runtime benchmark independent acceptance", () => {
 		expect(payload.pass).toBe(true);
 		expect(payload.benchmark_result_schema_version).toBe("2.0.0");
 		expect(payload.results[0].prompt_tokens).toBeNull();
+		expect(payload.results[0].afol_commands).toBe(0);
+		expect(payload.results[0].round_trips).toBe(0);
+		expect(payload.results[0].observations.schema_version).toBe(
+			"afol_metrics_v2",
+		);
 		writeFileSync(
 			join(catalog, "scenarios/runtime-live-agent/duplicate.json"),
 			JSON.stringify({

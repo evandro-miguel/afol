@@ -270,6 +270,8 @@ export interface BenchmarkResult {
 	setup_duration_ms?: number;
 	recovery_duration_ms?: number;
 	argv_chars?: number;
+	afol_commands?: number | null;
+	round_trips?: number | null;
 	tool_call_count: number | null;
 	tool_success_rate: number | null;
 	observations?: Pick<

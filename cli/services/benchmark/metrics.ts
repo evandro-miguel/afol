@@ -5,11 +5,12 @@ import type {
 	RawMetrics,
 } from "./types";
 
-const FILE_READ_RE = /(^|\s)(sed|cat|head|tail|rg|grep|less|more|bat)\b/;
-const AFOL_COMMAND_RE =
-	/(^|&&|\|\||\||;|\n)\s*(?:(?:\.\/)?afol\b|bun\s+run\s+cli\/main\.ts\b|bun\s+run\s+kernel\s+--(?:\s|$))/;
+const FILE_READ_RE = /^(sed|cat|head|tail|rg|grep|less|more|bat)$/;
 const SHELL_LC_RE =
-	/(?:^|\s)(?:[./\w-]+\/)?(?:sh|bash|zsh)\s+-lc\s+(['"])([\s\S]*)\1\s*$/;
+	/^(?:[./\w-]+\/)?(?:sh|bash|zsh)\s+-lc\s+(?:'((?:[^']|'\\''|'"'"')*)'|"((?:[^"\\]|\\[\s\S])*)")$/;
+const AFOL_EXECUTABLE = /^(?:\.\/|\/(?:[\w. +@-]+\/)*)?afol$/;
+const BUN_AFOL_ARGS =
+	/^[ \t]+run[ \t]+(?:cli\/main\.ts|kernel[ \t]+--)(?=$|[\s;&|])/;
 
 function isObject(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -24,22 +25,100 @@ function parseInteger(value: unknown): number | null {
 export function normalizeCommandForBenchmark(command: string): string {
 	const trimmed = command.trim();
 	const shellMatch = SHELL_LC_RE.exec(trimmed);
-	return shellMatch ? (shellMatch[2] ?? "").trim() : trimmed;
+	if (shellMatch?.[1] !== undefined)
+		return shellMatch[1].replace(/'\\''|'"'"'/g, "'").trim();
+	return shellMatch?.[2]?.replace(/\\(["\\])/g, "$1").trim() ?? trimmed;
+}
+
+// Read simple command heads from telemetry without evaluating shell expressions.
+// Keep quoted arguments intact and stop at unsupported nested syntax or heredocs.
+type CommandObservation = { type: BenchToolType; operations: number | null };
+
+const SHELL = /^(?:.*\/)?(?:sh|bash|zsh)$/;
+const INDIRECT_HEAD =
+	/^(?:if|then|else|elif|for|while|until|case|do|done|function|eval|exec|command|env|sudo|time|source|\.|\{|!)$/;
+
+function observeShell(source: string): CommandObservation {
+	const tokens =
+		/[ \t\r]+|[\n;|]|&&|#[^\n]*|(?:[^\s"'\\;&|`()<]+|"(?:[^"\\]|\\[\s\S])*"|'[^']*'|\\[\s\S])+|<(?!<)/gy;
+	let atHead = true;
+	let operations = 0;
+	let type: BenchToolType = "shell";
+	let consumed = 0;
+	let supported = Boolean(source);
+	for (const match of source.matchAll(tokens)) {
+		const token = match[0];
+		consumed = match.index + token.length;
+		if (/^[ \t\r#]/.test(token)) continue;
+		if (/^[\n;|&]/.test(token)) {
+			atHead = true;
+			continue;
+		}
+		if (token.includes("$(") || token.includes("`")) {
+			// A single-quoted argument is literal even when it describes another command.
+			if (!/^'[^']*'$/.test(token)) supported = false;
+		}
+		if (!atHead || /^[a-zA-Z_][a-zA-Z_0-9]*=/.test(token)) continue;
+		atHead = false;
+		const executable = token.replace(/^(["'])(.*)\1$/, "$2");
+		if (
+			AFOL_EXECUTABLE.test(executable) ||
+			token === '"$AFOL"' ||
+			token === "$AFOL" ||
+			(token === "bun" && BUN_AFOL_ARGS.test(source.slice(consumed)))
+		) {
+			operations += 1;
+			if (type !== "file_read") type = "afol_command";
+		} else if (FILE_READ_RE.test(executable)) {
+			type = "file_read";
+		} else if (
+			INDIRECT_HEAD.test(executable) ||
+			SHELL.test(executable) ||
+			(token.includes("$") && !token.startsWith("'"))
+		) {
+			supported = false;
+		}
+	}
+	return {
+		type,
+		operations: supported && consumed === source.length ? operations : null,
+	};
+}
+
+function observeCommand(command: string, argv?: unknown): CommandObservation {
+	if (argv === undefined)
+		return observeShell(normalizeCommandForBenchmark(command));
+	if (
+		!Array.isArray(argv) ||
+		!argv.length ||
+		!argv.every((value) => typeof value === "string")
+	)
+		return { type: "shell", operations: null };
+	const [executable, ...args] = argv as [string, ...string[]];
+	if (SHELL.test(executable)) {
+		if (["-c", "-lc"].includes(args[0] ?? "") && typeof args[1] === "string")
+			return observeShell(args[1]);
+		return { type: "shell", operations: null };
+	}
+	if (
+		AFOL_EXECUTABLE.test(executable) ||
+		(executable === "bun" &&
+			args[0] === "run" &&
+			(args[1] === "cli/main.ts" || (args[1] === "kernel" && args[2] === "--")))
+	)
+		return { type: "afol_command", operations: 1 };
+	return {
+		type: FILE_READ_RE.test(executable) ? "file_read" : "shell",
+		operations: INDIRECT_HEAD.test(executable) ? null : 0,
+	};
 }
 
 export function isAfolProtocolCommand(command: string): boolean {
-	return AFOL_COMMAND_RE.test(normalizeCommandForBenchmark(command));
+	return (observeCommand(command).operations ?? 0) > 0;
 }
 
 export function classifyCommand(command: string): BenchToolType {
-	const normalizedCommand = normalizeCommandForBenchmark(command);
-	if (FILE_READ_RE.test(normalizedCommand) || command.includes("Read")) {
-		return "file_read";
-	}
-	if (isAfolProtocolCommand(normalizedCommand)) {
-		return "afol_command";
-	}
-	return "shell";
+	return observeCommand(command).type;
 }
 
 const DEFAULT_PROFILE: EventStreamProfile = {
@@ -65,10 +144,6 @@ function timestamp(value: unknown): number | null {
 
 function toolType(item: Record<string, unknown>): BenchToolCall["type"] | null {
 	switch (item.type) {
-		case "command_execution":
-			return classifyCommand(
-				typeof item.command === "string" ? item.command : "",
-			);
 		case "mcp_tool_call":
 			return "mcp";
 		case "file_change":
@@ -106,6 +181,8 @@ export function parseEventStream(
 	};
 	const tools: RawMetrics["tools"] = {
 		total_calls: 0,
+		afol_commands: 0,
+		round_trips: 0,
 		success_rate: null,
 		by_type: {
 			file_read: 0,
@@ -245,7 +322,14 @@ export function parseEventStream(
 			addMessage(item.text);
 			continue;
 		}
-		const type = toolType(item);
+		const observation =
+			item.type === "command_execution"
+				? observeCommand(
+						typeof item.command === "string" ? item.command : "",
+						item.argv,
+					)
+				: undefined;
+		const type = observation?.type ?? toolType(item);
 		if (!type) {
 			if (item.type !== "reasoning" && item.type !== "todo_list")
 				issues.add("unsupported-item-type");
@@ -276,6 +360,15 @@ export function parseEventStream(
 			type,
 			duration_ms: duration,
 		});
+		if (observation) {
+			if (observation.operations === null) {
+				tools.afol_commands = null;
+				tools.round_trips = null;
+			} else if (tools.afol_commands !== null && tools.round_trips !== null) {
+				tools.afol_commands += observation.operations;
+				if (observation.operations > 0) tools.round_trips += 1;
+			}
+		}
 		tools.total_calls += 1;
 		tools.by_type[type] += 1;
 		if (failed) tools.error_count += 1;
@@ -329,7 +422,7 @@ export function parseEventStream(
 			((tools.total_calls - tools.error_count) / tools.total_calls).toFixed(4),
 		);
 	return {
-		schema_version: "afol_metrics_v1",
+		schema_version: "afol_metrics_v2",
 		source: { ...profile },
 		issues: [...issues],
 		tokens,
