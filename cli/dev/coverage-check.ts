@@ -25,6 +25,7 @@ const result = spawnSync(
 	resolveBunExecutable(),
 	[
 		"test",
+		...(parsedArgs.verbose ? [] : ["--only-failures"]),
 		...parsedArgs.testArgs,
 		...coverageDirArgs,
 		"--coverage",
