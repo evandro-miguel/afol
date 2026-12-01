@@ -1081,6 +1081,21 @@ function stringifyDoneJsonError(
 	});
 }
 
+function verificationFailureMessage(
+	message: string,
+	spec: VerificationSpec,
+	status: ObservedVerificationStatus,
+): string {
+	if (
+		status === "spawn_failed" &&
+		spec.mode === "argv" &&
+		/^[A-Za-z_][A-Za-z0-9_]*=/.test(spec.executable)
+	) {
+		return `${message}. For a leading environment assignment, use -x "env NAME=value command".`;
+	}
+	return message;
+}
+
 async function executeDoneLocked(
 	root: string,
 	parsed: DoneArgs,
@@ -1206,7 +1221,11 @@ async function executeDoneLocked(
 				);
 				return {
 					ok: false,
-					message: `--test failed at step ${index + 1}/${prepared.run.step_count} (${verification.status})`,
+					message: verificationFailureMessage(
+						`--test failed at step ${index + 1}/${prepared.run.step_count} (${verification.status})`,
+						verificationSpec,
+						verification.status,
+					),
 					status: verification.status,
 					exitCode: 1,
 					runId: prepared.run.verification_run_id,
@@ -1260,7 +1279,11 @@ async function executeDoneLocked(
 		if (verification.status !== "passed") {
 			return {
 				ok: false,
-				message: `--test failed with exit code ${verification.exitCode}`,
+				message: verificationFailureMessage(
+					`--test failed with exit code ${verification.exitCode}`,
+					verificationSpec,
+					verification.status,
+				),
 				status: verification.status,
 				exitCode: 1,
 				evidenceIds: [observedCompletion.evidence.id],

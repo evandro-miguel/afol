@@ -1309,6 +1309,54 @@ describe("workbench lifecycle service", () => {
 		}
 	});
 
+	test("done suggests env only for a leading assignment that failed to spawn", () => {
+		const root = mkRoot("done-env-assignment");
+		try {
+			writeCliProjectContract(root);
+			const created = newWorkstream(root, "done env assignment");
+			startTask(root, { session: created.session, taskId: "T-01" });
+			const prefix = ["d", "T-01", "-S", created.session];
+			const assignment = "AFOL_TEST_MODE=fixture-canary";
+			const command = `${assignment} true`;
+			const single = runKernel(root, [...prefix, "-x", command]);
+			expect(single.status).toBe(1);
+			expect(single.stderr).toContain("env NAME=value command");
+			expect(single.stderr).not.toContain("fixture-canary");
+
+			const repeated = runKernel(root, [
+				...prefix,
+				"-x",
+				"bun --version",
+				"-x",
+				command,
+				"--json",
+			]);
+			expect(repeated.status).toBe(1);
+			const envelope = parseEnvelope(repeated.stdout as string);
+			expect(envelope.error).toMatchObject({
+				message: expect.stringContaining("env NAME=value command"),
+			});
+			expect(repeated.stdout).not.toContain("fixture-canary");
+			expect(envelope.data).toMatchObject({
+				status: "spawn_failed",
+				step_index: 2,
+				evidence_count: 2,
+			});
+
+			const ordinary = runKernel(root, [
+				...prefix,
+				"-x",
+				`env ${assignment} false`,
+			]);
+			expect(ordinary.status).toBe(1);
+			expect(String(ordinary.stderr).trim()).toBe(
+				"--test failed with exit code 1",
+			);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
 	test("done parser diagnostics are classified, bounded, and sanitized", () => {
 		const root = mkRoot("done-parser-diagnostic");
 		try {
