@@ -5,8 +5,12 @@ import {
 	type ResultEnvelope,
 	stringifyEnvelope,
 } from "../core/envelope";
-import { collectSessionIds } from "../services/local-state/workbench-index";
-import { hydrateSession } from "../services/state/session-state";
+
+import {
+	discoverHydratableSessions,
+	hydrateSession,
+	reconcileHydratedSessions,
+} from "../services/state/session-state";
 import { type CommandIo, DEFAULT_IO } from "./io";
 
 type HydrateJsonData = {
@@ -167,25 +171,33 @@ export async function runHydrateCommand(
 		}
 		const parsed = parseHydrateArgs(hydrateArgs);
 		if (parsed.all) {
-			const snapshots: ReturnType<typeof hydrateSession>[] = [];
-			for (const sessionId of collectSessionIds(projectRoot)) {
-				try {
-					snapshots.push(hydrateSession(projectRoot, sessionId));
-				} catch (error) {
-					if (parsed.json) {
-						writeHydrateError(
-							io,
-							sessionId,
-							(error as Error).message,
-							"hydrate.all",
-						);
-						return 1;
+			try {
+				const snapshots: ReturnType<typeof hydrateSession>[] = [];
+				const sessions = discoverHydratableSessions(projectRoot);
+				for (const sessionId of sessions) {
+					try {
+						snapshots.push(hydrateSession(projectRoot, sessionId));
+					} catch (error) {
+						if (parsed.json) {
+							writeHydrateError(
+								io,
+								sessionId,
+								(error as Error).message,
+								"hydrate.all",
+							);
+							return 1;
+						}
+						throw error;
 					}
-					throw error;
 				}
+				reconcileHydratedSessions(projectRoot, sessions);
+				writeHydrateAllResult(io, summarizeSnapshots(snapshots), parsed.json);
+				return 0;
+			} catch (error) {
+				if (!parsed.json) throw error;
+				writeHydrateError(io, "", (error as Error).message, "hydrate.all");
+				return 1;
 			}
-			writeHydrateAllResult(io, summarizeSnapshots(snapshots), parsed.json);
-			return 0;
 		}
 
 		const sessionId = parsed.sessionId;

@@ -5,6 +5,7 @@ import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	symlinkSync,
 	writeFileSync,
@@ -1192,6 +1193,11 @@ describe("artifact reader contract", () => {
 				const corruptBefore =
 					state === "corrupt" ? readFileSync(dbPath) : undefined;
 
+				const stateDir = join(root, ".afol", "state");
+				const entriesBeforeRead = readdirSync(stateDir, {
+					recursive: true,
+				}).sort();
+				expect(entriesBeforeRead).toContain("artifact-save-receipts");
 				const listed = captureIo();
 				expect(
 					await runEvolveCommand(
@@ -1319,8 +1325,8 @@ describe("artifact reader contract", () => {
 						throw new Error("corrupt fixture was not captured");
 					expect(readFileSync(dbPath)).toEqual(corruptBefore);
 				}
-				expect(existsSync(join(root, ".afol", "state"))).toBe(
-					state === "corrupt",
+				expect(readdirSync(stateDir, { recursive: true }).sort()).toEqual(
+					entriesBeforeRead,
 				);
 			} finally {
 				removeEvolutionTestRoot(root);

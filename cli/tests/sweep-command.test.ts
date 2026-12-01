@@ -1,3 +1,4 @@
+import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -66,6 +67,36 @@ function createHealthyFixture(): string {
 }
 
 describe("sweep command", () => {
+	test("daily sweep reports a missing schema without initializing tables", async () => {
+		const root = mkdtempSync(join(tmpdir(), "sweep-schema-"));
+		try {
+			const stateDir = join(root, ".afol", "state");
+			mkdirSync(stateDir, { recursive: true });
+			const path = join(stateDir, "afol.db");
+			const db = new Database(path);
+			try {
+				db.exec("CREATE TABLE unrelated (id INTEGER)");
+				const out: string[] = [];
+				await runSweepCommand("daily", ["--json"], root, {
+					stdout: (text) => out.push(text),
+					stderr: () => {},
+				});
+				expect(
+					db
+						.query("SELECT name FROM sqlite_master WHERE name = 'sessions'")
+						.get(),
+				).toBeNull();
+				expect(JSON.parse(out[0] ?? "{}").actions).toContain(
+					"repair state database",
+				);
+			} finally {
+				db.close();
+			}
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
 	test("daily sweep returns maintenance actions", async () => {
 		const root = mkdtempSync(join(tmpdir(), "sweep-daily-"));
 		try {

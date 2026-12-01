@@ -516,6 +516,12 @@ describe("kernel registry", () => {
 				description: "Refresh indexes and emit compact counts",
 			},
 			{
+				usage: "rebuild|rb --records [--json]",
+				sideEffect: "generated",
+				requires_approval: true,
+				description: "Refresh the optional standalone record search index",
+			},
+			{
 				usage: "rebuild|rb --json --verbose",
 				sideEffect: "generated",
 				requires_approval: true,

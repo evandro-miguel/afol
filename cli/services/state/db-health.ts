@@ -1,6 +1,7 @@
-import { Database } from "bun:sqlite";
+import type { Database } from "bun:sqlite";
 import { existsSync, statSync } from "node:fs";
 import { resolveProjectPaths } from "../project/paths";
+import { openReadOnlyDb } from "./db";
 import { validateState } from "./validate";
 
 const EXPECTED_TABLES = [
@@ -24,6 +25,7 @@ export type DbHealthReport = {
 	db_exists: boolean;
 	wal_enabled: boolean;
 	fts_ok: boolean;
+	fts_populated: boolean;
 	orphan_records: number;
 	stale_sources: number;
 	size_bytes: number;
@@ -83,7 +85,7 @@ function countStaleSources(root: string, db: Database): number {
 		.all() as Array<{ session_id: string }>;
 	return rows.reduce((total, row) => {
 		try {
-			const validation = validateState(root, row.session_id);
+			const validation = validateState(root, row.session_id, db);
 			return total + validation.mismatches.length;
 		} catch {
 			return total + 1;
@@ -105,6 +107,7 @@ export function checkDbHealth(root: string): DbHealthReport {
 			db_exists: false,
 			wal_enabled: false,
 			fts_ok: false,
+			fts_populated: false,
 			orphan_records: 0,
 			stale_sources: 0,
 			size_bytes,
@@ -112,15 +115,18 @@ export function checkDbHealth(root: string): DbHealthReport {
 		};
 	}
 
-	let db: Database | null = null;
+	let reader: ReturnType<typeof openReadOnlyDb> = null;
 	let schema_ok = true;
 	let wal_enabled = false;
 	let fts_ok = false;
+	let fts_populated = false;
 	let orphan_records = 0;
 	let stale_sources = 0;
 
 	try {
-		db = new Database(dbPath);
+		reader = openReadOnlyDb(root);
+		if (!reader) throw new Error(`missing state db: ${dbPath}`);
+		const { db } = reader;
 		const journalMode = scalarString(
 			db.query(`PRAGMA journal_mode;`).get() as Record<string, unknown> | null,
 		).toLowerCase();
@@ -163,6 +169,8 @@ export function checkDbHealth(root: string): DbHealthReport {
 		}
 
 		fts_ok = tables.has("state_fts");
+		fts_populated =
+			fts_ok && Boolean(db.query("SELECT 1 FROM state_fts LIMIT 1").get());
 		if (!fts_ok) {
 			findings.push({
 				severity: "warn",
@@ -191,7 +199,7 @@ export function checkDbHealth(root: string): DbHealthReport {
 		schema_ok = false;
 		findings.push({ severity: "fail", message: (error as Error).message });
 	} finally {
-		db?.close();
+		reader?.close();
 	}
 
 	return {
@@ -200,6 +208,7 @@ export function checkDbHealth(root: string): DbHealthReport {
 		db_exists: dbExists,
 		wal_enabled,
 		fts_ok,
+		fts_populated,
 		orphan_records,
 		stale_sources,
 		size_bytes,

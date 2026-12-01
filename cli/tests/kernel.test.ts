@@ -677,6 +677,13 @@ describe("kernel front-door", () => {
 						requires_approval: false,
 					},
 					{
+						usage: "--find <subject>",
+						sideEffect: "read",
+						description:
+							"Find standalone records by text or ID; --indexed uses a rebuilt catalog",
+						requires_approval: false,
+					},
+					{
 						usage: "--session <session-id>",
 						sideEffect: "read",
 						description: "Resolve status around a specific session",
@@ -685,7 +692,8 @@ describe("kernel front-door", () => {
 					{
 						usage: "--task-id <task-id>",
 						sideEffect: "read",
-						description: "Resolve a specific task in the selected session",
+						description:
+							"Resolve a task; add --proof -S <session> to check its evidence files",
 						requires_approval: false,
 					},
 				],

@@ -5,6 +5,7 @@ import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	renameSync,
 	writeFileSync,
@@ -622,6 +623,9 @@ describe("assisted proposal packet contract", () => {
 			]);
 			expect(saved.status).toBe(0);
 			const receipt = JSON.parse(saved.stdout).data as { path: string };
+			const stateDir = join(root, ".afol/state");
+			const inventory = () => readdirSync(stateDir, { recursive: true }).sort();
+			const savedState = inventory();
 			const fileName = receipt.path.split("/").at(-1) as string;
 
 			const read = runCli([
@@ -731,7 +735,7 @@ describe("assisted proposal packet contract", () => {
 			expect(readFileSync(join(root, ".afol/config.json"))).toEqual(
 				configBefore,
 			);
-			expect(existsSync(join(root, ".afol/state"))).toBe(false);
+			expect(inventory()).toEqual(savedState);
 		} finally {
 			removeEvolutionTestRoot(root);
 		}

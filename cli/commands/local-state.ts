@@ -24,6 +24,8 @@ import {
 	rebuildWorkBenchIndex,
 	validateWorkBenchIndex,
 } from "../services/local-state/workbench-index";
+import { rebuildRecordSearch } from "../services/state/record-search";
+import { isTerminalTaskState } from "../services/workbench/types";
 import { type CommandIo, DEFAULT_IO } from "./io";
 
 type LocalStateCommand = "rebuild" | "freshness";
@@ -113,7 +115,7 @@ function summarizeRebuild(snapshot: RebuildSnapshot): RebuildSummary {
 			sessions: snapshot.workbench.sessions.length,
 			tasks: snapshot.workbench.tasks.length,
 			open_tasks: snapshot.workbench.tasks.filter(
-				(task) => task.state !== "done" && task.state !== "moved",
+				(task) => !isTerminalTaskState(task.state),
 			).length,
 			problem_tasks: snapshot.workbench.tasks.filter(
 				(task) => task.state === "blocked" || task.state === "problem",
@@ -200,7 +202,10 @@ export async function runLocalStateCommand(
 	try {
 		const [rawCommand, ...rest] = args;
 		const command = normalizeCommand(rawCommand);
-		const parsed = parseArgs(rest);
+		const recordRebuild = command === "rebuild" && rest.includes("--records");
+		const parsed = parseArgs(
+			recordRebuild ? rest.filter((arg) => arg !== "--records") : rest,
+		);
 
 		if (command === "rebuild") {
 			if (requiresApproval(ctx)) {
@@ -221,6 +226,17 @@ export async function runLocalStateCommand(
 				return 2;
 			}
 			return withSessionLock(projectRoot, "local-state.rebuild", () => {
+				if (recordRebuild) {
+					const summary = rebuildRecordSearch(projectRoot);
+					io.stdout(
+						parsed.json
+							? stringifyEnvelope(
+									envelopeOk(summary, { action: "local-state.records" }),
+								)
+							: `record index: ${summary.indexed} indexed, ${summary.skipped} skipped`,
+					);
+					return 0;
+				}
 				assertValidEventLedger(projectRoot);
 				countHotPathOperation("workbench.local_state_refresh");
 				const workbench = rebuildWorkBenchIndex(projectRoot);

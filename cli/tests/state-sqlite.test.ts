@@ -3,14 +3,21 @@ import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
+	renameSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openDb } from "../services/state/db";
 import {
+	discoverHydratableSessions,
+	exportSessionState,
 	hydrateSession,
+	loadSessionState,
+	reconcileHydratedSessions,
 	validateSessionState,
 } from "../services/state/session-state";
 import { isStale } from "../services/state/validate";
@@ -110,6 +117,88 @@ function seedGeneratedTaskFiles(
 }
 
 describe("state sqlite", () => {
+	test("reads of a missing snapshot leave the state directory absent", () => {
+		const root = createFixture();
+		try {
+			expect(loadSessionState(root, "test-session")).toBeNull();
+			expect(exportSessionState(root, "test-session")).toBeNull();
+			expect(validateSessionState(root, "test-session").ok).toBe(false);
+			expect(existsSync(join(root, ".afol", "state"))).toBe(false);
+		} finally {
+			removeTestRoot(root);
+		}
+	});
+
+	test("reads of a checkpointed database leave WAL sidecars absent", () => {
+		const root = createFixture();
+		try {
+			hydrateSession(root, "test-session");
+			const dir = join(root, ".afol", "state");
+			const before = readdirSync(dir).sort();
+			expect(loadSessionState(root, "test-session")?.summary.taskRows).toBe(2);
+			expect(readdirSync(dir).sort()).toEqual(before);
+		} finally {
+			removeTestRoot(root);
+		}
+	});
+
+	test("abandoned tasks are terminal in hydrated and loaded summaries", () => {
+		const root = createFixture();
+		try {
+			writeFileSync(
+				join(root, ".afol", "wb", "test-session", "task.md"),
+				"| Task | State | Owner | Notes |\n| T-01 | abandoned | worker | stopped |\n",
+			);
+			const expected = { taskRows: 1, openTasks: 0, doneTasks: 0 };
+			expect(hydrateSession(root, "test-session").summary).toMatchObject(
+				expected,
+			);
+			expect(loadSessionState(root, "test-session")?.summary).toMatchObject(
+				expected,
+			);
+		} finally {
+			removeTestRoot(root);
+		}
+	});
+
+	test("canonical board columns determine projection and same-source repair", () => {
+		const root = createFixture();
+		try {
+			writeFileSync(
+				join(root, ".afol", "wb", "test-session", "task.md"),
+				[
+					"| Task | State | Owner | Notes |",
+					"| T-09 | done | example | unrelated |",
+					"## State Board",
+					"| State | Task | Owner | Notes | Extra |",
+					"| --- | --- | --- | --- | --- |",
+					"| pending | T-03 | | one\\|two | extra |",
+				].join("\n"),
+			);
+			const snapshot = hydrateSession(root, "test-session");
+			expect(snapshot.summary).toMatchObject({ taskRows: 1, openTasks: 1 });
+			const db = openDb(root);
+			try {
+				const task = db.query("SELECT task_id, state, owner, notes FROM tasks");
+				const expected = [
+					{ task_id: "T-03", state: "pending", owner: "", notes: "one\\|two" },
+				];
+				expect(task.all()).toEqual(expected);
+				db.exec("UPDATE tasks SET notes = 'old projection'");
+				expect(validateSessionState(root, "test-session").ok).toBe(false);
+				expect(hydrateSession(root, "test-session").sourceFiles).toEqual(
+					snapshot.sourceFiles,
+				);
+				expect(task.all()).toEqual(expected);
+				expect(validateSessionState(root, "test-session").ok).toBe(true);
+			} finally {
+				db.close();
+			}
+		} finally {
+			removeTestRoot(root);
+		}
+	});
+
 	test("duplicate task ids abort hydration before replacing the snapshot", () => {
 		const root = createFixture();
 		try {
@@ -473,4 +562,53 @@ describe("state sqlite", () => {
 			removeTestRoot(root);
 		}
 	});
+});
+
+test("bulk hydration includes archived owners and only prunes after complete discovery", () => {
+	const root = createFixture();
+	try {
+		const wb = join(root, ".afol/wb");
+		hydrateSession(root, "test-session");
+		mkdirSync(join(wb, "_archive"));
+		renameSync(join(wb, "test-session"), join(wb, "_archive/test-session"));
+		const ids = discoverHydratableSessions(root);
+		expect(ids).toEqual(["test-session"]);
+		expect(hydrateSession(root, "test-session").sessionPath).toBe(
+			join(wb, "_archive/test-session"),
+		);
+		symlinkSync(join(wb, "_archive"), join(wb, "suspicious"));
+		expect(() => reconcileHydratedSessions(root, [])).toThrow("Partial");
+		expect(loadSessionState(root, "test-session")).not.toBeNull();
+		rmSync(join(wb, "suspicious"));
+		rmSync(join(wb, "_archive/test-session"), { recursive: true });
+		expect(() => reconcileHydratedSessions(root, ids)).toThrow("changed");
+		reconcileHydratedSessions(root, discoverHydratableSessions(root));
+		expect(loadSessionState(root, "test-session")).toBeNull();
+	} finally {
+		removeTestRoot(root);
+	}
+});
+
+test("an older projection version with unchanged sources is stale until hydrated", () => {
+	const root = createFixture();
+	try {
+		hydrateSession(root, "test-session");
+		const db = openDb(root);
+		try {
+			db.exec("DROP TABLE session_projection_versions");
+		} finally {
+			db.close();
+		}
+		expect(
+			validateSessionState(root, "test-session").mismatches,
+		).toContainEqual({
+			path: "SQLite projection version",
+			stored: "0",
+			current: "2",
+		});
+		hydrateSession(root, "test-session");
+		expect(validateSessionState(root, "test-session").ok).toBe(true);
+	} finally {
+		removeTestRoot(root);
+	}
 });

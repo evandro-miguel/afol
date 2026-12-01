@@ -37,11 +37,9 @@ not watch or prevent arbitrary external harness writes.
 
 ## Inspect and resume
 
-Start by reading this file and the repository's own documentation, then run `afol s` once. One status
-check is enough to resume; with one active session, commands resolve without `--session` or `-S`.
-Pass either option only when targeting an explicit session. If a session or work item is active,
-resume it before creating overlapping work. Use `afol preflight` before operations that depend on
-project integrity.
+Trivial lookups need no AFOL administration. To resume work, run `afol s` once.
+Find an ephemeral handoff with `afol s --find <subject>`. Save one with `afol artifact save --standalone --kind handoff --text "<next check and owner status>"`.
+Resume active work before opening another task. Use `-S <session>` for explicit or ambiguous scope and `afol preflight` for integrity-sensitive operations.
 
 ## Coordinate writes
 
@@ -50,7 +48,7 @@ Workers follow assigned writes/lifecycle, report overlap/expansion, without glob
 
 ## Work lifecycle
 
-When a task fits one pass, use the one-shot path:
+Cancelled: `tr --state abandoned`. Blocked: `tr --state problem`. Give a reason with `-r`. One-shot:
 
 ```bash
 afol qt <theme> -t "<task>" -c "<check>"
@@ -90,7 +88,7 @@ code or skill file changes. AFOL does not execute packet validation commands or 
 
 ## Specs and evidence
 
-Capture durable supplementary notes with `afol artifact save --kind note --text "<content>" --record <record-id> --json`, or use `--standalone` to create a record without a session. An explicit `--session` targets that session's `artifacts/` directory. Capture never creates or completes lifecycle tasks. Standalone records use `paths.records_dir` (default `.afol/records`). Discover them with `afol evolve artifacts --records --json`; inspect a record with `--record <record-id>` and read its selected file with `--artifact <path>`. Continue content pages with the returned `--page-cursor`; keep owner, file, and source digest unchanged. Partial or withheld content is not complete evidence. Only unchanged verified references may support a proposal packet.
+Save notes with `afol artifact save --kind note --text "<content>" --record <record-id> --json`, or use `--standalone` to create a record without a session. An explicit `--session` targets that session's `artifacts/` directory. Capture leaves task state unchanged. Standalone records use `paths.records_dir` (default `.afol/records`). List owners with `afol evolve artifacts --records`; inspect with `--record <record-id>` and read its selected file with `--artifact <path>`. Continue content pages with the returned `--page-cursor`; keep owner, file, and source digest unchanged. Partial or withheld content is not complete evidence. Only unchanged verified references may support a proposal packet.
 
 - A spec defines the user-visible or system-visible contract.
 - Implementation follows the active spec. Update it when the contract changes.

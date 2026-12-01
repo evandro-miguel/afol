@@ -38,13 +38,17 @@ import {
 	resolveSession as resolveEffectiveSession,
 	withSessionContextLock,
 } from "../services/workbench/session-context";
+import { readSessionReadiness } from "../services/workbench/task-dependencies";
+import { isTerminalTaskState } from "../services/workbench/types";
 import { type CommandIo, DEFAULT_IO } from "./io";
 import {
 	ARCHIVE_CANDIDATE_PAGE_LIMIT,
 	type ParsedSessionArgs as ParsedArgs,
 	parseSessionArgs as parseArgs,
 } from "./session-args";
+import { runSessionDependenciesCommand } from "./session-dependencies";
 import { runSessionIntentCommand } from "./session-intent";
+import { runSessionPlanCommand } from "./session-plan";
 
 type ActionResult = {
 	data: Record<string, unknown>;
@@ -141,6 +145,9 @@ const RADAR_JSON_TASK_PATH_LIMIT = 4;
 const RADAR_JSON_TASK_WARNING_LIMIT = 6;
 const RADAR_EXIT_SEMANTICS =
 	"exit 0 means the advisory query completed and is not proof of no conflict; exit 1 only with --strict and critical warnings; exit 2 when the radar is unavailable";
+const SESSION_ACTION_HINT =
+	"use list, ready, depends, bind, switch, unbind, archive, restore, " +
+	"radar, intent, or plan";
 
 type RadarOptions = {
 	strict: boolean;
@@ -164,9 +171,7 @@ function severityWeight(value: string): number {
 }
 
 function isOpenTask(task: CoordinationRadarTask): boolean {
-	return (
-		task.archived !== true && task.state !== "done" && task.state !== "moved"
-	);
+	return task.archived !== true && !isTerminalTaskState(task.state);
 }
 
 function summarizeRadar(
@@ -596,6 +601,56 @@ function listSessions(projectRoot: string, debug: boolean): ActionResult {
 	};
 }
 
+function sessionReadiness(projectRoot: string, session: string): ActionResult {
+	const all = readSessionReadiness(projectRoot, session);
+	const readiness = {
+		...all,
+		startable: all.startable.slice(0, 12),
+		resumable: all.resumable.slice(0, 12),
+		blocked: all.blocked.slice(0, 12),
+		terminal: all.terminal.slice(0, 12),
+	};
+	const omitted =
+		all.startable.length +
+		all.resumable.length +
+		all.blocked.length +
+		all.terminal.length -
+		readiness.startable.length -
+		readiness.resumable.length -
+		readiness.blocked.length -
+		readiness.terminal.length;
+	const startIds = readiness.startable.map((task) => task.task_id);
+	const example = startIds.length
+		? `afol st ${startIds.slice(0, 2).join(",")} -S ${session}`
+		: null;
+	const formatList = (values: readonly string[]): string =>
+		values.length > 0 ? values.join(", ") : "(none)";
+	const blockedLines = readiness.blocked.map((task) => {
+		if (task.reason === "lifecycle") {
+			return `  - ${task.task_id} ${task.state} (lifecycle state is not startable)`;
+		}
+		const blockers = task.blockers
+			.map((blocker) => `${blocker.task_id} ${blocker.reason}`)
+			.join(", ");
+		return `  - ${task.task_id} ${task.state} (blocked by ${blockers})`;
+	});
+	return {
+		data: { ...readiness, omitted, start_command_example: example },
+		lines: [
+			`session ready: ${session}`,
+			`  startable: ${formatList(readiness.startable.map((task) => `${task.task_id} ${task.title}`))}`,
+			`  resumable: ${formatList(readiness.resumable.map((task) => `${task.task_id} ${task.title}`))}`,
+			"  blocked:",
+			...(blockedLines.length > 0 ? blockedLines : ["  (none)"]),
+			`  terminal: ${formatList(readiness.terminal.map((task) => `${task.task_id} ${task.state}`))}`,
+			...(example ? [`  start selected IDs, e.g. ${example}`] : []),
+			...(omitted ? [`  omitted: ${omitted}`] : []),
+			"  owner/platform execution gate: not assessed by task readiness",
+		],
+		exitCode: 0,
+	};
+}
+
 function prepareRadarResult(
 	report: CoordinationRadarReport,
 	options: RadarOptions,
@@ -993,13 +1048,23 @@ export async function runSessionCommand(
 	ctx: OperationContext = defaultOperationContext(),
 	runtime: SessionCommandRuntime = {},
 ): Promise<number> {
+	if (action === "depends") {
+		return runSessionDependenciesCommand(args, projectRoot, io, ctx);
+	}
 	if (action === "intent") {
 		// Task-level flags (-S, --owner, --write) have their own parser.
 		return runSessionIntentCommand(args, projectRoot, io, ctx);
 	}
+	if (action === "plan") {
+		return runSessionPlanCommand(args, projectRoot, io, ctx);
+	}
 	let parsed: ParsedArgs;
 	try {
-		parsed = parseArgs(args);
+		parsed = parseArgs(
+			action === "ready"
+				? args.map((argument) => (argument === "-S" ? "--session" : argument))
+				: args,
+		);
 	} catch (error) {
 		return writeSessionError(
 			error,
@@ -1027,6 +1092,22 @@ export async function runSessionCommand(
 			return emit(
 				listSessions(projectRoot, parsed.debug),
 				"session.list",
+				parsed.json,
+				io,
+			);
+		}
+		if (action === "ready") {
+			if (parsed.positional.length > 0) {
+				throw new Error(
+					`Unknown session ready argument: ${parsed.positional[0]}`,
+				);
+			}
+			if (!parsed.session) {
+				throw new Error("Missing --session for session ready.");
+			}
+			return emit(
+				sessionReadiness(projectRoot, parsed.session),
+				"session.ready",
 				parsed.json,
 				io,
 			);
@@ -1111,14 +1192,12 @@ export async function runSessionCommand(
 					envelopeErr("SESSION_ACTION_UNKNOWN", message, {
 						action: "session",
 						exitCode: 2,
-						hint: "use list, bind, switch, unbind, archive, restore, radar, or intent",
+						hint: SESSION_ACTION_HINT,
 					}),
 				),
 			);
 		} else {
-			io.stderr(
-				'err session-action-unknown hint="use list, bind, switch, unbind, archive, restore, radar, or intent"',
-			);
+			io.stderr(`err session-action-unknown hint="${SESSION_ACTION_HINT}"`);
 		}
 		return 2;
 	} catch (error) {

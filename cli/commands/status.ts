@@ -15,6 +15,7 @@ import {
 	collectSessionIds,
 	detectSessionHealth,
 	loadWorkBenchIndexSnapshot,
+	parseCanonicalStateBoardTasks,
 } from "../services/local-state/workbench-index";
 import {
 	type ProjectConfigSource,
@@ -29,13 +30,58 @@ import {
 	type CatchupReport,
 	computeCatchup,
 } from "../services/workbench/catchup";
+import { findStandaloneRecords } from "../services/workbench/find-records";
 import { sessionLifecycleState } from "../services/workbench/lifecycle";
 import {
 	defaultAllowGlobalFallback,
 	resolveSession as resolveEffectiveSession,
 } from "../services/workbench/session-context";
+import { readSessionPlan } from "../services/workbench/session-plan";
+import { sessionPaths } from "../services/workbench/session-reader";
+import { inspectTaskProof } from "../services/workbench/task-proof";
+import { isTerminalTaskState } from "../services/workbench/types";
 import { type CommandIo, DEFAULT_IO } from "./io";
 import { collectOpenWorkbenchSessions } from "./session";
+
+type TaskPlanSummary = {
+	revision: number;
+	integrity: string;
+	pending: string[];
+	transfers: { criterion: string; to_task: string; revision: number }[];
+	omitted: number;
+};
+
+function taskPlanSummary(
+	root: string,
+	session: string,
+	task: string,
+): TaskPlanSummary | undefined {
+	if (!existsSync(sessionPaths(root, session).planPath)) return undefined;
+	const view = readSessionPlan(root, session);
+	if (!view.revision && view.integrity === "current") return undefined;
+	const pending = view.pending_criteria.filter(
+		(item) => item.task_id === task && item.status === "pending",
+	);
+	const transfers = view.amendments.filter(
+		(item) =>
+			item.action === "transfer_pending_criterion" && item.from_task === task,
+	);
+	return {
+		revision: view.revision,
+		integrity: view.integrity,
+		pending:
+			view.integrity === "current"
+				? pending.slice(0, 5).map((item) => item.criterion)
+				: [],
+		transfers: transfers.slice(-5).map((item) => ({
+			criterion: item.criterion,
+			to_task: item.to_task,
+			revision: item.revision,
+		})),
+		omitted:
+			Math.max(0, pending.length - 5) + Math.max(0, transfers.length - 5),
+	};
+}
 
 type StatusSnapshot = {
 	status: string;
@@ -51,6 +97,8 @@ type StatusSnapshot = {
 	activeSessionPath: string;
 	taskFilePath?: string;
 	problemReason?: string;
+	cancellationReason?: string;
+	plan?: TaskPlanSummary;
 	safeNextAction?: string;
 	openSessions?: string[];
 	openSessionsOmitted?: number;
@@ -71,6 +119,7 @@ type StatusSessionInfo = {
 
 type StatusJsonData = {
 	coordination_hint: string;
+	task_action_hint?: string;
 	status: string;
 	task: string;
 	files_written: string[];
@@ -93,13 +142,17 @@ type StatusJsonData = {
 	session: StatusSessionInfo | undefined;
 	warnings: string[];
 	problem_reason?: string;
+	cancellation_reason?: string;
+	plan?: TaskPlanSummary;
 	safe_next_action?: string;
 	open_sessions?: string[];
 	open_sessions_omitted?: number;
 };
 
+const TASK_ACTION_HINT =
+	"Cancelled: afol tr <task> --state abandoned -r <reason>. Waiting on input: --state problem. Task IDs and dependencies: afol ss ready -S <session>.";
 const COORDINATION_HINT =
-	"who writes what: afol session radar --json (advisory; inspect coverage); register: afol help session";
+	"standalone handoffs: afol s --find <subject>; who writes what: afol session radar --json (advisory; inspect coverage); register: afol help session";
 const COMPACT_LIST_LIMIT = 5;
 
 const FIELD_HEADERS = [
@@ -110,8 +163,6 @@ const FIELD_HEADERS = [
 	"BLOCKERS",
 	"NEXT",
 ];
-const TASK_ROW_RE =
-	/^\|\s*(T-\d{2,3})\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*(.*?)\s*\|$/;
 const TASK_STATE_PRIORITY: Record<string, number> = {
 	in_progress: 0,
 	problem: 1,
@@ -120,6 +171,7 @@ const TASK_STATE_PRIORITY: Record<string, number> = {
 	pending: 4,
 	done: 50,
 	moved: 60,
+	abandoned: 60,
 };
 
 type TaskBoardRow = {
@@ -184,12 +236,18 @@ function writeStatusError(
 }
 
 function parseStatusArgs(args: string[]): {
+	find: string | null;
+	indexed: boolean;
+	proof: boolean;
 	json: boolean;
 	session: string | null;
 	health: boolean;
 	catchup: boolean;
 	taskId: string | null;
 } {
+	let find: string | null = null;
+	let indexed = false;
+	let proof = false;
 	let json = false;
 	let session: string | null = null;
 	let health = false;
@@ -218,6 +276,21 @@ function parseStatusArgs(args: string[]): {
 			index += 1;
 			continue;
 		}
+		if (value === "--proof") {
+			proof = true;
+			continue;
+		}
+		if (value === "--indexed") {
+			indexed = true;
+			continue;
+		}
+		if (value === "--find") {
+			const next = values[++index];
+			if (!next || next.startsWith("-") || find !== null)
+				throw new Error("Expected one subject for --find.");
+			find = next;
+			continue;
+		}
 		if (value === "--health") {
 			health = true;
 			continue;
@@ -226,7 +299,7 @@ function parseStatusArgs(args: string[]): {
 			catchup = true;
 			continue;
 		}
-		if (value === "--task-id") {
+		if (value === "--task-id" || value === "-T") {
 			const next = values[index + 1];
 			if (!next || next.startsWith("-")) {
 				throw new Error("Missing value for --task-id in status.");
@@ -245,7 +318,14 @@ function parseStatusArgs(args: string[]): {
 		throw new Error(`Unexpected status argument: ${value}`);
 	}
 
-	return { json, session, health, catchup, taskId };
+	if (find !== null && (session || health || catchup || taskId))
+		throw new Error(
+			"--find searches standalone records. Use it alone or with --json.",
+		);
+	if (indexed && !find) throw new Error("--indexed requires --find <subject>");
+	if (proof && (!session || !taskId || find || health || catchup))
+		throw new Error("--proof requires -S <session> -T <task>");
+	return { json, session, health, catchup, taskId, find, indexed, proof };
 }
 
 function resultEnvelope<T extends Record<string, unknown>>(
@@ -347,9 +427,10 @@ function unboundNextAction(root: string): string {
 	} catch {
 		return "afol ss list";
 	}
-	return open
-		? `afol ss switch ${open}`
-		: 'afol qt <theme> -t "<task>" -c "<cmd>"';
+	if (open) return `afol ss switch ${open}`;
+	if (existsSync(resolveProjectPaths(root).abs.recordsDir))
+		return "afol s --find <subject>";
+	return 'afol qt <theme> -t "<task>" -c "<cmd>"';
 }
 
 function extractFieldList(
@@ -430,35 +511,20 @@ function extractTaskId(
 	return "none";
 }
 
-function extractTaskState(content: string, taskId: string): string | null {
-	for (const line of content.split(/\r?\n/)) {
-		const match = line.trim().match(TASK_ROW_RE);
-		if (!match || match[1] !== taskId) {
-			continue;
-		}
-		return (match[2] ?? "").trim() || null;
-	}
-	return null;
-}
-
-function parseTaskBoardRows(content: string): TaskBoardRow[] {
-	const rows: TaskBoardRow[] = [];
-	for (const line of content.split(/\r?\n/)) {
-		const match = line.trim().match(TASK_ROW_RE);
-		if (!match?.[1]) {
-			continue;
-		}
-		rows.push({
-			taskId: match[1],
-			state: (match[2] ?? "").trim(),
-			notes: (match[4] ?? "").trim(),
-		});
-	}
-	return rows;
+function parseTaskBoardRows(
+	session: string,
+	path: string,
+	content: string,
+): TaskBoardRow[] {
+	return parseCanonicalStateBoardTasks(session, path, content).tasks.map(
+		(row) => ({ taskId: row.task_id, state: row.state, notes: row.notes }),
+	);
 }
 
 function taskReasonFromNotes(notes: string): string | undefined {
-	const encoded = /(?:^|\s)reason=([^\s]+)/.exec(notes)?.[1];
+	const encoded = Array.from(notes.matchAll(/(?:^|\s)reason=([^\s]+)/g)).at(
+		-1,
+	)?.[1];
 	if (!encoded) {
 		return undefined;
 	}
@@ -479,13 +545,13 @@ function selectTaskId(
 	content: string,
 	frontmatter: Record<string, string>,
 	fileName: string,
+	taskRows: TaskBoardRow[],
 	requestedTaskId?: string | null,
 ): string {
 	if (requestedTaskId) {
 		return requestedTaskId;
 	}
 
-	const taskRows = parseTaskBoardRows(content);
 	const selected = [...taskRows]
 		.sort((left, right) => {
 			const priorityDelta =
@@ -533,10 +599,11 @@ function pickTaskFile(
 				parseFrontmatter(content),
 				name,
 			).toLowerCase();
-			const hasTaskRow = parseTaskBoardRows(content).some(
+			const rows = parseTaskBoardRows(activeSession, path, content);
+			const hasTaskRow = rows.some(
 				(row) => row.taskId.toLowerCase() === targetTaskId,
 			);
-			if (fileTaskId === targetTaskId || hasTaskRow) {
+			if ((rows.length === 0 && fileTaskId === targetTaskId) || hasTaskRow) {
 				return path;
 			}
 		}
@@ -547,7 +614,7 @@ function pickTaskFile(
 		const path = join(sessionDir, name);
 		const content = readFileSync(path, "utf8");
 		const status = parseFrontmatter(content).status?.toLowerCase();
-		if (status && status !== "done" && status !== "moved") {
+		if (status && !isTerminalTaskState(status)) {
 			return path;
 		}
 	}
@@ -740,12 +807,26 @@ function readStatusSnapshot(
 	const content = readFileSync(taskFilePath, "utf8");
 	const frontmatter = parseFrontmatter(content);
 	const fileName = taskFilePath.split("/").at(-1) ?? "";
-	const task = selectTaskId(content, frontmatter, fileName, taskId);
-	const status =
-		extractTaskState(content, task) ?? frontmatter.status?.trim() ?? "none";
-	const taskRowNotes = parseTaskBoardRows(content).find(
-		(row) => row.taskId === task,
-	)?.notes;
+	const rows = parseTaskBoardRows(selectedSession, taskFilePath, content);
+	const task = selectTaskId(content, frontmatter, fileName, rows, taskId);
+	const row = rows.find((entry) => entry.taskId === task);
+	const status = row?.state ?? frontmatter.status?.trim() ?? "none";
+	const taskRowNotes = row?.notes;
+	const cancellationReason =
+		status === "abandoned" && taskRowNotes
+			? taskReasonFromNotes(taskRowNotes)
+			: undefined;
+	let plan: TaskPlanSummary | undefined;
+	if (taskId && freshnessSession) {
+		try {
+			plan = taskPlanSummary(project.root, selectedSession, task);
+		} catch {
+			warnings.push(
+				"Session plan unavailable; inspect afol session plan show -S " +
+					selectedSession,
+			);
+		}
+	}
 	const problemReason = compactProblemReason(status, taskRowNotes);
 	const safeNextAction = compactSafeNextAction(
 		extractFieldList(content, "NEXT"),
@@ -762,6 +843,8 @@ function readStatusSnapshot(
 		blockers: extractFieldList(content, "BLOCKERS"),
 		warnings,
 		next: mergeStatusEntries(extractFieldList(content, "NEXT"), []),
+		...(plan ? { plan } : {}),
+		...(cancellationReason ? { cancellationReason } : {}),
 		...(problemReason ? { problemReason } : {}),
 		...(safeNextAction ? { safeNextAction } : {}),
 		configPath: project.configPath,
@@ -787,6 +870,18 @@ function formatCompact(snapshot: StatusSnapshot): string {
 		"NEXT:",
 		...compactFieldLines(snapshot.next),
 	];
+	if (snapshot.plan) {
+		lines.push(
+			`PLAN: revision=${snapshot.plan.revision} integrity=${snapshot.plan.integrity} omitted=${snapshot.plan.omitted}`,
+			...snapshot.plan.pending.map((criterion) => `PENDING: ${criterion}`),
+			...snapshot.plan.transfers.map(
+				(item) =>
+					`TRANSFER r${item.revision}: ${item.criterion} -> ${item.to_task}`,
+			),
+		);
+	}
+	if (snapshot.cancellationReason)
+		lines.push(`CANCELLATION_REASON: ${snapshot.cancellationReason}`);
 	if (snapshot.problemReason) {
 		lines.push(`PROBLEM_REASON: ${snapshot.problemReason}`);
 	}
@@ -837,13 +932,7 @@ export function runStatusCommand(
 	loadedProject?: LoadedProjectRoot,
 ): number {
 	const finishMeasurement = beginHotPathMeasurement("status");
-	let parsed: {
-		json: boolean;
-		session: string | null;
-		health: boolean;
-		catchup: boolean;
-		taskId: string | null;
-	};
+	let parsed: ReturnType<typeof parseStatusArgs>;
 	try {
 		parsed = parseStatusArgs(args);
 	} catch (error) {
@@ -856,6 +945,43 @@ export function runStatusCommand(
 
 	let snapshot: StatusSnapshot;
 	try {
+		if (parsed.proof && parsed.session && parsed.taskId) {
+			const data = inspectTaskProof(projectRoot, parsed.session, parsed.taskId);
+			const output = parsed.json
+				? stringifyEnvelope(envelopeOk(data, { action: "status.proof" }))
+				: [
+						`HISTORICAL STATE: ${data.historical_state}; proofs=${data.proofs.length}; omitted=${data.omitted}`,
+						...data.proofs.map(
+							(p) => `${p.evidence_id} ${p.availability} ${p.path}`,
+						),
+					].join("\n");
+			io.stdout(output);
+			finishMeasurement(output);
+			return 0;
+		}
+		if (parsed.find !== null) {
+			const result = findStandaloneRecords(
+				projectRoot,
+				parsed.find,
+				parsed.indexed,
+			);
+			const output = parsed.json
+				? stringifyEnvelope(
+						envelopeOk(result, { action: "status.find", exitCode: 0 }),
+					)
+				: [
+						`STANDALONE RECORDS: ${result.matches.length} match(es); coverage=${result.coverage}`,
+						...result.matches.map(
+							(hit) => `${hit.record} ${hit.artifact} — ${hit.excerpt}`,
+						),
+						...(result.coverage === "partial"
+							? ["For further inspection: afol evolve artifacts --records"]
+							: []),
+					].join("\n");
+			io.stdout(output);
+			finishMeasurement(output);
+			return 0;
+		}
 		snapshot = readStatusSnapshot(
 			projectRoot,
 			parsed.session,
@@ -875,6 +1001,9 @@ export function runStatusCommand(
 		const next = capList(snapshot.next);
 		const data: StatusJsonData = {
 			coordination_hint: COORDINATION_HINT,
+			...(snapshot.task !== "none"
+				? { task_action_hint: TASK_ACTION_HINT }
+				: {}),
 			status: snapshot.status,
 			task: snapshot.task,
 			files_written: filesWritten.entries,
@@ -909,6 +1038,9 @@ export function runStatusCommand(
 					}
 				: undefined,
 		};
+		if (snapshot.plan) data.plan = snapshot.plan;
+		if (snapshot.cancellationReason)
+			data.cancellation_reason = snapshot.cancellationReason;
 		if (snapshot.problemReason) {
 			data.problem_reason = snapshot.problemReason;
 		}
@@ -941,7 +1073,11 @@ export function runStatusCommand(
 		return 0;
 	}
 
-	const output = `${formatCompact(snapshot)}\nCOORDINATION: ${COORDINATION_HINT}`;
+	const output = [
+		formatCompact(snapshot),
+		`COORDINATION: ${COORDINATION_HINT}`,
+		...(snapshot.task !== "none" ? [TASK_ACTION_HINT] : []),
+	].join("\n");
 	io.stdout(output);
 	finishMeasurement(output);
 	return 0;

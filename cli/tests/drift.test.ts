@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runValidateCommand } from "../commands/validate";
@@ -321,6 +327,19 @@ describe("drift validation", () => {
 			expect(checkPstrDrift(root)).toEqual([
 				expect.objectContaining({ id: "pstr:index:invalid" }),
 			]);
+		} finally {
+			removeTestRoot(root);
+		}
+	});
+
+	test("checkStateDrift preserves a missing state database", () => {
+		const root = mkdtempSync(join(tmpdir(), "missing-state-drift-"));
+		try {
+			expect(checkStateDrift(root)).toEqual([]);
+			expect(checkStateDrift(root, "missing")[0]?.id).toBe(
+				"state:session:missing:missing",
+			);
+			expect(existsSync(join(root, ".afol", "state", "afol.db"))).toBe(false);
 		} finally {
 			removeTestRoot(root);
 		}

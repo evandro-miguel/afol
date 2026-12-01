@@ -6,7 +6,7 @@ import { validateAdmMigration } from "../adm";
 import { findCanonicalSpecDocuments } from "../governance/spec-resolver";
 import { collectFreshnessReport } from "../local-state/freshness";
 import { resolveProjectPaths } from "../project/paths";
-import { openDb } from "../state/db";
+import { openReadOnlyDb } from "../state/db";
 import type { DriftFinding, DriftReport } from "./types";
 
 type StoredSessionRow = {
@@ -209,19 +209,16 @@ export function checkStateDrift(
 	root: string,
 	sessionId?: string,
 ): DriftFinding[] {
-	const db = openDb(root);
+	const reader = openReadOnlyDb(root);
 	try {
-		const sessions = sessionId
-			? (db
-					.query(
-						"SELECT session_id, session_path FROM sessions WHERE session_id = ?",
-					)
-					.all(sessionId) as StoredSessionRow[])
-			: (db
-					.query(
-						"SELECT session_id, session_path FROM sessions ORDER BY session_id ASC",
-					)
-					.all() as StoredSessionRow[]);
+		const sql = "SELECT session_id, session_path FROM sessions";
+		const sessions = reader
+			? ((sessionId
+					? reader.db.query(`${sql} WHERE session_id = ?`).all(sessionId)
+					: reader.db
+							.query(`${sql} ORDER BY session_id ASC`)
+							.all()) as StoredSessionRow[])
+			: [];
 		const findings: DriftFinding[] = [];
 		if (sessionId && sessions.length === 0) {
 			return [
@@ -236,6 +233,7 @@ export function checkStateDrift(
 				),
 			];
 		}
+		if (!reader) return findings;
 
 		for (const session of sessions) {
 			if (!existsSync(session.session_path)) {
@@ -253,7 +251,7 @@ export function checkStateDrift(
 				continue;
 			}
 
-			const sourceRows = db
+			const sourceRows = reader.db
 				.query(
 					"SELECT session_id, path, source_hash FROM source_files WHERE session_id = ? ORDER BY path ASC",
 				)
@@ -296,7 +294,7 @@ export function checkStateDrift(
 
 		return findings;
 	} finally {
-		db.close();
+		reader?.close();
 	}
 }
 

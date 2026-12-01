@@ -10,7 +10,12 @@ export type TaskState =
 	| "tested_needs_spec_validation"
 	| "problem"
 	| "done"
-	| "moved";
+	| "moved"
+	| "abandoned";
+
+export function isTerminalTaskState(state: string): boolean {
+	return state === "done" || state === "moved" || state === "abandoned";
+}
 
 export type EvidenceEntry = {
 	id: string;

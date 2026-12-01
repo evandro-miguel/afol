@@ -170,7 +170,8 @@ function readSelectedTask(
 	if (
 		lifecycle.kind === "closed" ||
 		row.state === "done" ||
-		row.state === "moved"
+		row.state === "moved" ||
+		row.state === "abandoned"
 	) {
 		return { kind: "closed", notes: row.notes };
 	}

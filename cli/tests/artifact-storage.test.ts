@@ -408,7 +408,7 @@ describe("artifact save and standalone record access", () => {
 					"--kind",
 					"handoff",
 					"--text",
-					"Handoff preserved without any session ceremony.",
+					"- Handoff preserved without any session ceremony.",
 					"--json",
 				],
 				root,
@@ -434,7 +434,7 @@ describe("artifact save and standalone record access", () => {
 			expect(saved).toContain('doc_type: "work_artifact"');
 			expect(saved).toContain(`kind: "handoff"`);
 			expect(saved).toContain(
-				"Handoff preserved without any session ceremony.",
+				"- Handoff preserved without any session ceremony.",
 			);
 
 			// Zero ceremony: no session, plan, task, spec, or active-session
@@ -654,6 +654,22 @@ describe("artifact save and standalone record access", () => {
 			expect(replay.artifact_id).toBe(first.artifact_id);
 			expect(replay.path).toBe(first.path);
 
+			const recovered = capture();
+			expect(
+				await runArtifactCommand(
+					"save",
+					["--recover", "req-1", "--json"],
+					root,
+					recovered.io,
+					agentOperationContext(),
+				),
+			).toBe(0);
+			expect(JSON.parse(recovered.stdout[0] ?? "{}").data).toMatchObject({
+				artifact_id: first.artifact_id,
+				path: first.path,
+				duplicate: true,
+				request_state: "committed",
+			});
 			const recordDir = resolveRecordDirectory(root, first.owner.id).recordDir;
 			const filesBefore = readdirSync(recordDir).length;
 			expect(() =>

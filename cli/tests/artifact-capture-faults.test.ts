@@ -3,7 +3,11 @@ import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { saveArtifact } from "../services/artifacts/storage";
+import {
+	pendingArtifacts,
+	recoverArtifact,
+	saveArtifact,
+} from "../services/artifacts/storage";
 import { removeEvolutionTestRoot } from "./evolution-test-support";
 
 function fixture(): string {
@@ -149,62 +153,99 @@ describe.skipIf(process.platform !== "linux")(
 			"afterIntent",
 			"afterPublication",
 			"beforeCompletion",
+			"afterCompletion",
 		]) {
-			test(`process termination at ${point} recovers the original request without duplication`, () => {
-				const root = fixture();
-				try {
-					const storage = join(
-						import.meta.dir,
-						"../services/artifacts/storage.ts",
-					);
-					const result = spawnSync(
-						process.execPath,
-						[
-							"-e",
-							`import { saveArtifact } from ${JSON.stringify(storage)}; saveArtifact(${JSON.stringify(input(root))}, { ${point}: () => process.exit(85) });`,
-						],
-						{ encoding: "utf8", timeout: 5_000 },
-					);
-					expect(result.status).toBe(85);
-					expect(result.stderr).toBe("");
-					expect(markdownFiles(root)).toHaveLength(
-						point === "afterIntent" ? 0 : 1,
-					);
-					// Model restart after the documented stale-lock grace period. Only
-					// this fixture's dead child locks are aged; live-lock tests are separate.
-					const aged = Date.now() - 60_000;
-					const locks = fs
-						.readdirSync(root, { recursive: true })
-						.filter(
-							(path) => typeof path === "string" && path.endsWith(".lock"),
+			test.each(["keyed", "unkeyed"])(
+				`%s process termination at ${point} recovers the original request without duplication`,
+				(mode) => {
+					const root = fixture();
+					try {
+						const original = input(root);
+						const { requestId, ...unkeyed } = original;
+						const request =
+							mode === "keyed" ? { ...unkeyed, requestId } : unkeyed;
+						const storage = join(
+							import.meta.dir,
+							"../services/artifacts/storage.ts",
 						);
-					expect(locks).toHaveLength(1);
-					for (const lock of locks) {
-						const path = join(root, String(lock));
-						const metadata = JSON.parse(fs.readFileSync(path, "utf8"));
-						expect(metadata.pid).toBe(result.pid);
-						fs.writeFileSync(
-							path,
-							JSON.stringify({
-								...metadata,
-								acquired_at: new Date(aged).toISOString(),
-							}),
+						const result = spawnSync(
+							process.execPath,
+							[
+								"-e",
+								`import { saveArtifact } from ${JSON.stringify(storage)}; saveArtifact(${JSON.stringify(request)}, { ${point}: () => process.exit(85) });`,
+							],
+							{ encoding: "utf8", timeout: 5_000 },
 						);
-						fs.utimesSync(path, aged / 1000, aged / 1000);
+						expect(result.status).toBe(85);
+						expect(result.stderr).toBe("");
+						expect(markdownFiles(root)).toHaveLength(
+							point === "afterIntent" ? 0 : 1,
+						);
+						if (point === "afterIntent")
+							expect(fs.existsSync(join(root, ".afol/records"))).toBe(false);
+						// Model restart after the documented stale-lock grace period. Only
+						// this fixture's dead child locks are aged; live-lock tests are separate.
+						const aged = Date.now() - 60_000;
+						const locks = fs
+							.readdirSync(root, { recursive: true })
+							.filter(
+								(path) => typeof path === "string" && path.endsWith(".lock"),
+							);
+						expect(locks).toHaveLength(1);
+						for (const lock of locks) {
+							const path = join(root, String(lock));
+							const metadata = JSON.parse(fs.readFileSync(path, "utf8"));
+							expect(metadata.pid).toBe(result.pid);
+							fs.writeFileSync(
+								path,
+								JSON.stringify({
+									...metadata,
+									acquired_at: new Date(aged).toISOString(),
+								}),
+							);
+							fs.utimesSync(path, aged / 1000, aged / 1000);
+						}
+						const receipts = join(root, ".afol/state/artifact-save-receipts");
+						const intents = fs.readdirSync(receipts);
+						expect(intents).toHaveLength(1);
+						if (!intents[0]) throw new Error("missing request intent");
+						const intent = JSON.parse(
+							fs.readFileSync(join(receipts, intents[0]), "utf8"),
+						);
+						if (mode === "unkeyed") expect(intent.request_id).toMatch(/^op-/);
+						const unfinished = pendingArtifacts(root);
+						expect(unfinished.coverage).toBe("complete");
+						expect(unfinished.pending.map((row) => row.request_id)).toEqual(
+							intent.state === "prepared" ? [intent.request_id] : [],
+						);
+						const replay = { ...request, requestId: intent.request_id };
+						if (point === "afterIntent") {
+							expect(() => recoverArtifact(root, intent.request_id)).toThrow(
+								"publication is incomplete",
+							);
+						}
+						const recovered =
+							point === "afterIntent"
+								? saveArtifact(replay)
+								: recoverArtifact(root, intent.request_id);
+						expect(recovered.persisted).toBe(true);
+						expect(recovered.request_state).toBe("committed");
+						expect(saveArtifact(replay)).toMatchObject({
+							path: recovered.path,
+							content_digest: recovered.content_digest,
+							duplicate: true,
+						});
+						expect(markdownFiles(root)).toEqual([recovered.path]);
+						if (mode === "unkeyed") {
+							const independent = saveArtifact(request);
+							expect(independent.request_id).not.toBe(recovered.request_id);
+							expect(independent.artifact_id).not.toBe(recovered.artifact_id);
+						}
+					} finally {
+						removeEvolutionTestRoot(root);
 					}
-					const recovered = saveArtifact(input(root));
-					expect(recovered.persisted).toBe(true);
-					expect(recovered.request_state).toBe("committed");
-					expect(saveArtifact(input(root))).toMatchObject({
-						path: recovered.path,
-						content_digest: recovered.content_digest,
-						duplicate: true,
-					});
-					expect(markdownFiles(root)).toEqual([recovered.path]);
-				} finally {
-					removeEvolutionTestRoot(root);
-				}
-			});
+				},
+			);
 		}
 	},
 );

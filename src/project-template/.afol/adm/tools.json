@@ -195,6 +195,11 @@
           "description": "Include global health findings"
         },
         {
+          "usage": "--find <subject>",
+          "side_effect": "read",
+          "description": "Find standalone records by text or ID; --indexed uses a rebuilt catalog"
+        },
+        {
           "usage": "--session <session-id>",
           "side_effect": "read",
           "description": "Resolve status around a specific session"
@@ -202,7 +207,7 @@
         {
           "usage": "--task-id <task-id>",
           "side_effect": "read",
-          "description": "Resolve a specific task in the selected session"
+          "description": "Resolve a task; add --proof -S <session> to check its evidence files"
         }
       ]
     },
@@ -457,6 +462,11 @@
           "usage": "--session <session-id> --task-id <task-id> --state <state> [--reason <text>]",
           "side_effect": "write",
           "description": "Apply one validated task-state transition"
+        },
+        {
+          "usage": "tr T-01 --state abandoned --reason \"<reason>\"",
+          "side_effect": "write",
+          "description": "Cancel a task with its reason and preserve its history"
         },
         {
           "usage": "tr T-01 --state problem --reason \"<blocker>\"",
@@ -852,6 +862,36 @@
           "usage": "save --kind <kind> (--text <text>|--file <path>) [--title <text>] [--session <id>] [--record <id>] [--standalone] [--request-id <id>] [--source-digest <sha256>] [--json]",
           "side_effect": "write",
           "description": "Capture a note, research, report, or handoff; standalone without a selector"
+        },
+        {
+          "usage": "work show <record> [-j]",
+          "side_effect": "read",
+          "description": "Inspect a standalone task or plan, its current revision and readiness"
+        },
+        {
+          "usage": "work new <task|plan> <title> [record] [-j]",
+          "side_effect": "write",
+          "description": "Track a new item or adopt an existing handoff under its original record ID"
+        },
+        {
+          "usage": "work link|unlink <record> <revision> <parent|depends|reference> <target> [-j]",
+          "side_effect": "write",
+          "description": "Update one typed relationship with history and revision checking"
+        },
+        {
+          "usage": "work resolve|reopen <record> <revision> <reason> [-j]",
+          "side_effect": "write",
+          "description": "Record an explicit tracking decision with its reason"
+        },
+        {
+          "usage": "save --pending [--json]",
+          "side_effect": "read",
+          "description": "List interrupted request IDs for capture recovery"
+        },
+        {
+          "usage": "save --recover <request-id> [--json]",
+          "side_effect": "write",
+          "description": "Verify the published bytes and recover the original capture receipt"
         }
       ]
     },
@@ -1074,6 +1114,11 @@
           "usage": "rebuild|rb --json",
           "side_effect": "generated",
           "description": "Refresh indexes and emit compact counts"
+        },
+        {
+          "usage": "rebuild|rb --records [--json]",
+          "side_effect": "generated",
+          "description": "Refresh the optional standalone record search index"
         },
         {
           "usage": "rebuild|rb --json --verbose",
@@ -2165,6 +2210,36 @@
           "usage": "list",
           "side_effect": "read",
           "description": "Show active session, context session, and bindings"
+        },
+        {
+          "usage": "ready --session <id> [--json]",
+          "side_effect": "read",
+          "description": "List startable, resumable, blocked, and terminal tasks from the State Board; owner/platform execution gates are not assessed"
+        },
+        {
+          "usage": "depends --session <id> --task-id <task-id> (--depends-on <task-id,...>... | --clear-dependencies) [--json]",
+          "side_effect": "write",
+          "description": "Declare optional task prerequisites in State Board notes; starts stay blocked until each prerequisite is done"
+        },
+        {
+          "usage": "plan show --session <id> [--json]",
+          "side_effect": "read",
+          "description": "Read the current plan hash, pending criteria, revision, and amendment history"
+        },
+        {
+          "usage": "plan amend --session <id> --add-criterion <name> --to-task <id> --expected-previous-hash <sha256> [--json]",
+          "side_effect": "write",
+          "description": "Add one pending criterion to an existing open task without creating evidence"
+        },
+        {
+          "usage": "plan amend --session <id> --criterion <name> --from-task <id> --to-task <id> --expected-previous-hash <sha256> [--json]",
+          "side_effect": "write",
+          "description": "Transfer one pending criterion; reject stale plans and preserve its pending state"
+        },
+        {
+          "usage": "plan amend --session <id> --accept-criterion <name> --to-task <id> --evidence <receipt-id> --expected-previous-hash <sha256> [--json]",
+          "side_effect": "write",
+          "description": "Accept one pending criterion using a successful existing task-attempt receipt; trusted local interactive operator required"
         },
         {
           "usage": "radar [--json] [--all] [--session <id>] [--strict]",

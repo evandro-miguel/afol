@@ -1658,3 +1658,62 @@ describe("status command", () => {
 		}
 	});
 });
+
+describe("standalone resumption", () => {
+	test("reports all matching fronts, preserves ambiguous decisions and points at the primary record", () => {
+		const root = createNoSessionFixture();
+		try {
+			for (const [id, body] of [
+				["rig-a", "Rig import still pending"],
+				["rig-b", "Rig retake requested"],
+				["poster", "Poster approved"],
+			] as const) {
+				const dir = join(root, ".afol", "records", `R-${id}`);
+				mkdirSync(dir, { recursive: true });
+				writeFileSync(join(dir, "handoff.md"), body);
+			}
+			const output = captureIo();
+			expect(runStatusCommand(root, ["--find", "rig", "-j"], output.io)).toBe(
+				0,
+			);
+			const data = JSON.parse(output.stdout[0] ?? "").data;
+			expect(data.coverage).toBe("complete");
+			expect(
+				data.matches.map((hit: { excerpt: string }) => hit.excerpt),
+			).toEqual(["Rig import still pending", "Rig retake requested"]);
+			const status = captureIo();
+			expect(runStatusCommand(root, ["-j"], status.io)).toBe(0);
+			expect(JSON.parse(status.stdout[0] ?? "").data.safe_next_action).toBe(
+				"afol s --find <subject>",
+			);
+		} finally {
+			rmSync(root, { recursive: true });
+		}
+	});
+
+	test("marks oversized records as partial and refuses ambiguous selectors", () => {
+		const root = createNoSessionFixture();
+		try {
+			const dir = join(root, ".afol", "records", "R-large");
+			mkdirSync(dir, { recursive: true });
+			writeFileSync(join(dir, "handoff.md"), "x".repeat(17 * 1024));
+			const output = captureIo();
+			expect(
+				runStatusCommand(root, ["--find", "absent", "-j"], output.io),
+			).toBe(0);
+			expect(JSON.parse(output.stdout[0] ?? "").data).toMatchObject({
+				coverage: "partial",
+				matches: [],
+			});
+			expect(
+				runStatusCommand(
+					root,
+					["--find", "absent", "-S", "other"],
+					captureIo().io,
+				),
+			).toBe(2);
+		} finally {
+			rmSync(root, { recursive: true });
+		}
+	});
+});

@@ -5,9 +5,16 @@ import {
 	isActionAllowed,
 	type OperationContext,
 } from "../core/operation-context";
-import { ArtifactSaveError, saveArtifact } from "../services/artifacts/storage";
+import {
+	ArtifactSaveError,
+	pendingArtifacts,
+	recoverArtifact,
+	saveArtifact,
+} from "../services/artifacts/storage";
 import type { ArtifactSaveReceipt } from "../services/artifacts/types";
 import { type CommandIo, DEFAULT_IO } from "./io";
+
+import { runRecordWork } from "./record-work";
 
 const POLICY = { action: "artifact.save", sideEffect: "write" as const };
 
@@ -33,9 +40,9 @@ function parseSaveArgs(args: readonly string[]): ParsedSaveArgs {
 	};
 	for (let index = 0; index < args.length; index += 1) {
 		const arg = args[index];
-		const next = (): string => {
+		const next = (literal = false): string => {
 			const value = args[index + 1];
-			if (value === undefined || value.startsWith("-"))
+			if (value === undefined || (!literal && value.startsWith("-")))
 				throw new Error(`artifact save ${arg} requires a value`);
 			index += 1;
 			return value;
@@ -43,7 +50,7 @@ function parseSaveArgs(args: readonly string[]): ParsedSaveArgs {
 		if (arg === "--json" || arg === "-j") parsed.json = true;
 		else if (arg === "--standalone") parsed.standalone = true;
 		else if (arg === "--kind") parsed.kind = next();
-		else if (arg === "--text") parsed.text = next();
+		else if (arg === "--text") parsed.text = next(true);
 		else if (arg === "--file") parsed.file = next();
 		else if (arg === "--title") parsed.title = next();
 		else if (arg === "--session") parsed.sessions.push(next());
@@ -63,6 +70,7 @@ function formatReceipt(receipt: ArtifactSaveReceipt): string {
 		`bytes=${receipt.bytes}`,
 		`persisted=${receipt.persisted} duplicate=${receipt.duplicate}`,
 		`index=${receipt.index.status}`,
+		...(receipt.request_id ? [`request_id=${receipt.request_id}`] : []),
 		...(receipt.request_state ? [`request=${receipt.request_state}`] : []),
 	].join("\n");
 }
@@ -77,12 +85,45 @@ export async function runArtifactCommand(
 	assertAdmittedOperationContext(operationContext);
 	const jsonRequested = args.some((arg) => arg === "--json" || arg === "-j");
 	const requestedAction = action || "save";
-	if (requestedAction !== "save")
+	if (requestedAction !== "save" && requestedAction !== "work")
 		throw new Error(`Unknown artifact action: ${requestedAction}`);
-	if (!isActionAllowed(operationContext, POLICY))
+	if (requestedAction === "save" && !isActionAllowed(operationContext, POLICY))
 		throw new Error("artifact save is not allowed for this caller");
-	const parsed = parseSaveArgs(args);
 	try {
+		if (requestedAction === "work")
+			return runRecordWork(projectRoot, args, io, operationContext);
+		if (args[0] === "--pending") {
+			if (args.slice(1).some((arg) => arg !== "-j" && arg !== "--json"))
+				throw new Error("use artifact save --pending [--json]");
+			const result = pendingArtifacts(projectRoot);
+			io.stdout(
+				jsonRequested
+					? stringifyEnvelope(
+							envelopeOk(result, { action: "artifact.pending" }),
+						)
+					: [
+							`pending captures: ${result.pending.length}; coverage=${result.coverage}`,
+							...result.pending.map(
+								(r) =>
+									`${r.request_id} ${r.owner.kind}:${r.owner.id} ${r.artifact_id}`,
+							),
+						].join("\n"),
+			);
+			return 0;
+		}
+		if (args[0] === "--recover") {
+			const [, requestId, ...flags] = args;
+			if (!requestId || flags.some((arg) => arg !== "--json" && arg !== "-j"))
+				throw new Error("use artifact save --recover <request-id> [--json]");
+			const receipt = recoverArtifact(projectRoot, requestId);
+			io.stdout(
+				flags.length
+					? stringifyEnvelope(envelopeOk(receipt, POLICY))
+					: formatReceipt(receipt),
+			);
+			return 0;
+		}
+		const parsed = parseSaveArgs(args);
 		if (parsed.kind === undefined)
 			throw new Error("artifact save requires --kind <kind>");
 		if (parsed.sessions.length > 1 || parsed.records.length > 1)
@@ -118,7 +159,7 @@ export async function runArtifactCommand(
 		const message = (error as Error).message;
 		const code =
 			error instanceof ArtifactSaveError ? error.code : "ARTIFACT_SAVE_FAILED";
-		if (jsonRequested || parsed.json) {
+		if (jsonRequested) {
 			io.stdout(
 				stringifyEnvelope(
 					envelopeErr(code, message, {

@@ -104,6 +104,12 @@ const COMMAND_SPECS: readonly CommandSpecInput[] = Object.freeze([
 				description: "Include global health findings",
 			},
 			{
+				usage: "--find <subject>",
+				sideEffect: "read",
+				description:
+					"Find standalone records by text or ID; --indexed uses a rebuilt catalog",
+			},
+			{
 				usage: "--session <session-id>",
 				sideEffect: "read",
 				description: "Resolve status around a specific session",
@@ -111,7 +117,8 @@ const COMMAND_SPECS: readonly CommandSpecInput[] = Object.freeze([
 			{
 				usage: "--task-id <task-id>",
 				sideEffect: "read",
-				description: "Resolve a specific task in the selected session",
+				description:
+					"Resolve a task; add --proof -S <session> to check its evidence files",
 			},
 		],
 	},
@@ -344,6 +351,11 @@ const COMMAND_SPECS: readonly CommandSpecInput[] = Object.freeze([
 					"--session <session-id> --task-id <task-id> --state <state> [--reason <text>]",
 				sideEffect: "write",
 				description: "Apply one validated task-state transition",
+			},
+			{
+				usage: 'tr T-01 --state abandoned --reason "<reason>"',
+				sideEffect: "write",
+				description: "Cancel a task with its reason and preserve its history",
 			},
 			{
 				usage: 'tr T-01 --state problem --reason "<blocker>"',
@@ -691,6 +703,41 @@ const COMMAND_SPECS: readonly CommandSpecInput[] = Object.freeze([
 				description:
 					"Capture a note, research, report, or handoff; standalone without a selector",
 			},
+			{
+				usage: "work show <record> [-j]",
+				sideEffect: "read",
+				description:
+					"Inspect a standalone task or plan, its current revision and readiness",
+			},
+			{
+				usage: "work new <task|plan> <title> [record] [-j]",
+				sideEffect: "write",
+				description:
+					"Track a new item or adopt an existing handoff under its original record ID",
+			},
+			{
+				usage:
+					"work link|unlink <record> <revision> <parent|depends|reference> <target> [-j]",
+				sideEffect: "write",
+				description:
+					"Update one typed relationship with history and revision checking",
+			},
+			{
+				usage: "work resolve|reopen <record> <revision> <reason> [-j]",
+				sideEffect: "write",
+				description: "Record an explicit tracking decision with its reason",
+			},
+			{
+				usage: "save --pending [--json]",
+				sideEffect: "read",
+				description: "List interrupted request IDs for capture recovery",
+			},
+			{
+				usage: "save --recover <request-id> [--json]",
+				sideEffect: "write",
+				description:
+					"Verify the published bytes and recover the original capture receipt",
+			},
 		],
 	},
 	{
@@ -885,6 +932,11 @@ const COMMAND_SPECS: readonly CommandSpecInput[] = Object.freeze([
 				usage: "rebuild|rb --json",
 				sideEffect: "generated",
 				description: "Refresh indexes and emit compact counts",
+			},
+			{
+				usage: "rebuild|rb --records [--json]",
+				sideEffect: "generated",
+				description: "Refresh the optional standalone record search index",
 			},
 			{
 				usage: "rebuild|rb --json --verbose",
@@ -1860,6 +1912,46 @@ const COMMAND_SPECS: readonly CommandSpecInput[] = Object.freeze([
 				usage: "list",
 				sideEffect: "read",
 				description: "Show active session, context session, and bindings",
+			},
+			{
+				usage: "ready --session <id> [--json]",
+				sideEffect: "read",
+				description:
+					"List startable, resumable, blocked, and terminal tasks from the State Board; owner/platform execution gates are not assessed",
+			},
+			{
+				usage:
+					"depends --session <id> --task-id <task-id> (--depends-on <task-id,...>... | --clear-dependencies) [--json]",
+				sideEffect: "write",
+				description:
+					"Declare optional task prerequisites in State Board notes; starts stay blocked until each prerequisite is done",
+			},
+			{
+				usage: "plan show --session <id> [--json]",
+				sideEffect: "read",
+				description:
+					"Read the current plan hash, pending criteria, revision, and amendment history",
+			},
+			{
+				usage:
+					"plan amend --session <id> --add-criterion <name> --to-task <id> --expected-previous-hash <sha256> [--json]",
+				sideEffect: "write",
+				description:
+					"Add one pending criterion to an existing open task without creating evidence",
+			},
+			{
+				usage:
+					"plan amend --session <id> --criterion <name> --from-task <id> --to-task <id> --expected-previous-hash <sha256> [--json]",
+				sideEffect: "write",
+				description:
+					"Transfer one pending criterion; reject stale plans and preserve its pending state",
+			},
+			{
+				usage:
+					"plan amend --session <id> --accept-criterion <name> --to-task <id> --evidence <receipt-id> --expected-previous-hash <sha256> [--json]",
+				sideEffect: "write",
+				description:
+					"Accept one pending criterion using a successful existing task-attempt receipt; trusted local interactive operator required",
 			},
 			{
 				usage: "radar [--json] [--all] [--session <id>] [--strict]",

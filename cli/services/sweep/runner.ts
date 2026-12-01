@@ -5,7 +5,8 @@ import { detectSessionHealth } from "../local-state/workbench-index";
 import { readMemory } from "../memory";
 import { resolveProjectPaths } from "../project/paths";
 import { checkPstrStale } from "../pstr";
-import { openDb, validateState } from "../state";
+import { validateState } from "../state";
+import { openReadOnlyDb } from "../state/db";
 
 type SweepReport = { checked: number; issues: number; actions: string[] };
 
@@ -32,22 +33,22 @@ function pstrCheck(root: string, report: SweepReport): void {
 }
 
 function dbCheck(root: string, report: SweepReport): void {
-	const stateDbPath = resolveProjectPaths(root).abs.stateDb;
-	if (!existsSync(stateDbPath)) {
-		addCheck(report, 1, 1, ["initialize state database"]);
-		return;
-	}
-	let db: ReturnType<typeof openDb> | null = null;
+	let reader: ReturnType<typeof openReadOnlyDb> = null;
 	try {
-		db = openDb(root);
-		db.query("SELECT 1").all();
+		reader = openReadOnlyDb(root);
+		if (!reader) {
+			addCheck(report, 1, 1, ["initialize state database"]);
+			return;
+		}
+		// Preparing the query verifies that the four projection tables exist.
+		reader.db
+			.query("SELECT 1 FROM sessions, source_files, tasks, evidence LIMIT 0")
+			.all();
 		addCheck(report, 1, 0, []);
 	} catch {
 		addCheck(report, 1, 1, ["repair state database"]);
 	} finally {
-		if (db) {
-			db.close();
-		}
+		reader?.close();
 	}
 }
 

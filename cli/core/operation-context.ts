@@ -280,6 +280,16 @@ const CANONICAL_ACTION_RULES: Readonly<
 		},
 		"session/archive": { mode: "dry-run", action: "session.archive" },
 		"session/restore": { mode: "dry-run", action: "session.restore" },
+		"session/plan+show": {
+			mode: "static",
+			action: "session.plan.show",
+			sideEffect: "read",
+		},
+		"session/plan+amend": {
+			mode: "static",
+			action: "session.plan.amend",
+			sideEffect: "write",
+		},
 		"evolve/suggest": {
 			mode: "static",
 			action: "evolve.suggest",

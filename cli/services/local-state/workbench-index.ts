@@ -20,6 +20,7 @@ import { atomicWriteText } from "../io/atomic";
 import { withSessionLock } from "../io/session-lock";
 import { resolveProjectPaths } from "../project/paths";
 import { parseMarkdownTableCells } from "../workbench/state-board";
+import { isTerminalTaskState } from "../workbench/types";
 import { resolveWorkbenchEventLogPath } from "./workbench-events";
 
 export type WorkbenchIndexTask = {
@@ -1052,9 +1053,7 @@ function summarizeSession(
 ): WorkbenchIndexSession {
 	const completed = tasks.filter((task) => task.state === "done").length;
 	const problem = tasks.filter((task) => task.state === "problem").length;
-	const open = tasks.filter(
-		(task) => task.state !== "done" && task.state !== "moved",
-	).length;
+	const open = tasks.filter((task) => !isTerminalTaskState(task.state)).length;
 	const touchedAt = tasks.reduce((latest, task) => {
 		const current = Date.parse(task.touched_at);
 		return Number.isFinite(current) ? Math.max(latest, current) : latest;
@@ -1354,9 +1353,8 @@ function isWorkbenchIndexSnapshotInput(
 			session.completed ===
 				sessionTasks.filter((task) => task.state === "done").length &&
 			session.open ===
-				sessionTasks.filter(
-					(task) => task.state !== "done" && task.state !== "moved",
-				).length &&
+				sessionTasks.filter((task) => !isTerminalTaskState(task.state))
+					.length &&
 			session.problem ===
 				sessionTasks.filter((task) => task.state === "problem").length
 		);
@@ -1849,7 +1847,7 @@ export function detectSessionHealth(
 			for (const file of taskFiles) {
 				const tasks = parseTaskRows(session, file).tasks;
 				for (const task of tasks) {
-					if (task.state !== "done" && task.state !== "moved") {
+					if (!isTerminalTaskState(task.state)) {
 						hasOpen = true;
 					}
 				}

@@ -6,6 +6,7 @@ import {
 } from "../local-state/workbench-index";
 import { resolveProjectPaths } from "../project/paths";
 import { loadProjectRoot } from "../project/root";
+import { readPlanCompletionGate } from "./plan-completion";
 import {
 	readVerificationRunLedgerAtSessionPath,
 	verificationRunRecordsAuthorize,
@@ -74,6 +75,7 @@ const SHELL_NOOP_EXEMPT = "-n";
 type CountedTaskState =
 	| "done"
 	| "moved"
+	| "abandoned"
 	| "pending"
 	| "in_progress"
 	| "implemented_untested"
@@ -83,6 +85,7 @@ type CountedTaskState =
 const RESULT_COUNT_KEY_BY_STATE = {
 	done: "completed",
 	moved: "moved",
+	abandoned: "abandoned",
 	pending: "pending",
 	in_progress: "inProgress",
 	implemented_untested: "implementedUntested",
@@ -108,6 +111,7 @@ export type VerifyIssue = {
 		| "failed_evidence"
 		| "invalid_evidence"
 		| "invalid_task_state"
+		| "pending_plan_criterion"
 		| "open_checklist_item"
 		| "missing_session"
 		| "missing_tasks"
@@ -129,6 +133,7 @@ export type VerifyResult = {
 	totalTasks: number;
 	completed: number;
 	moved: number;
+	abandoned: number;
 	pending: number;
 	inProgress: number;
 	implementedUntested: number;
@@ -187,6 +192,7 @@ function emptyResult(sessionPath: string, strict: boolean): VerifyResult {
 		totalTasks: 0,
 		completed: 0,
 		moved: 0,
+		abandoned: 0,
 		pending: 0,
 		inProgress: 0,
 		implementedUntested: 0,
@@ -884,6 +890,10 @@ export function verifyWorkbenchTasks(
 
 	const evidenceByScope = new Map<string, EvidenceLedger>();
 	const seenTaskIdsByScope = new Map<string, Map<string, VerifyTask>>();
+	const planGates = new Map<
+		string,
+		ReturnType<typeof readPlanCompletionGate>
+	>();
 
 	for (const taskFile of taskFiles) {
 		const content = readFileSync(taskFile, "utf8");
@@ -916,6 +926,23 @@ export function verifyWorkbenchTasks(
 					scopedEvidence?.byTask.get(task.id) ?? [],
 					evidenceScope,
 				);
+				try {
+					let gate = planGates.get(evidenceScope);
+					if (!gate) {
+						gate = readPlanCompletionGate(
+							join(evidenceScope, `${basename(evidenceScope)}_plan_01.md`),
+						);
+						planGates.set(evidenceScope, gate);
+					}
+					gate([task.id]);
+				} catch (error) {
+					result.issues.push({
+						type: "pending_plan_criterion",
+						taskId: task.id,
+						file: taskFile,
+						message: (error as Error).message,
+					});
+				}
 				if (issue) {
 					result.issues.push(issue);
 				}
@@ -943,6 +970,8 @@ export function formatVerifyReport(
 		`  Completed:       ${result.completed}`,
 	];
 
+	if (result.abandoned > 0)
+		lines.push(`  Abandoned:       ${result.abandoned}`);
 	if (result.moved > 0) {
 		lines.push(`  Moved:           ${result.moved}`);
 	}

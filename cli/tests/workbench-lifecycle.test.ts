@@ -75,6 +75,7 @@ import {
 	briefingUnavailableFor,
 	buildStartBriefing,
 } from "../services/workbench/start-briefing";
+import { inspectTaskProof } from "../services/workbench/task-proof";
 import { appendVerificationRunTerminal } from "../services/workbench/verification-runs";
 import { verifyWorkbenchTasks } from "../services/workbench/verify";
 
@@ -6187,6 +6188,65 @@ describe("task completion authorization and transitions", () => {
 		}
 	});
 
+	test("artifact policy retains exact temporary bytes after source cleanup", () => {
+		const root = mkRoot("artifact-policy");
+		try {
+			const created = newWorkstream(root, "artifact policy", {
+				noSpecRequiredReason: "test fixture",
+			});
+			const artifactPath = join(root, "tmp/result.bin");
+			mkdirSync(join(root, "tmp"));
+			const bytes = Buffer.alloc(
+				3 * 1024 * 1024 + 17,
+				Buffer.from([0xff, 0, 13, 10, 0x81]),
+			);
+			writeFileSync(artifactPath, bytes);
+			startTask(root, { session: created.session, taskId: "T-01" });
+			transitionTask(root, {
+				session: created.session,
+				taskId: "T-01",
+				state: "implemented_untested",
+				completionPolicy: "artifact",
+			});
+			const evidence = recordEvidenceRaw(root, {
+				session: created.session,
+				taskId: "T-01",
+				command: "artifact review",
+				result: "passed",
+				artifact: "tmp/result.bin",
+				provenance: "declared",
+			});
+			expect(
+				inspectTaskProof(root, created.session, "T-01").proofs[0]?.availability,
+			).toBe("verified");
+			expect(evidence.artifact_sha256).toMatch(/^[a-f0-9]{64}$/);
+			transitionTask(root, {
+				session: created.session,
+				taskId: "T-01",
+				state: "tested_needs_spec_validation",
+			});
+			unlinkSync(artifactPath);
+			expect(evidence.artifact).toContain(`/${created.session}/artifacts/`);
+			if (!evidence.artifact) throw new Error("missing retained proof");
+			expect(readFileSync(join(root, evidence.artifact))).toEqual(bytes);
+			expect(() =>
+				doneTask(root, { session: created.session, taskId: "T-01" }),
+			).not.toThrow();
+			writeFileSync(join(root, evidence.artifact), "replacement");
+			expect(inspectTaskProof(root, created.session, "T-01")).toMatchObject({
+				historical_state: "done",
+				proofs: [{ availability: "changed" }],
+			});
+			unlinkSync(join(root, evidence.artifact));
+			expect(inspectTaskProof(root, created.session, "T-01")).toMatchObject({
+				historical_state: "done",
+				proofs: [{ availability: "missing" }],
+			});
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
 	test("waiver policy requires reason and explicit local approval audit metadata", () => {
 		const root = mkRoot("waiver-policy");
 		try {
@@ -8057,4 +8117,42 @@ describe("durable lifecycle auxiliary failures", () => {
 			rmSync(root, { recursive: true, force: true });
 		}
 	});
+});
+
+test("abandonment preserves cancellation independently of delivery, transfer and temporary blockers", () => {
+	const root = mkRoot("abandoned");
+	try {
+		const created = newWorkstream(root, "fronts", { tasks: ["Rig", "Audio"] });
+		const ref = { session: created.session, taskId: "T-01" };
+		expect(() => transitionTask(root, { ...ref, state: "abandoned" })).toThrow(
+			"reason",
+		);
+		startTask(root, ref);
+		transitionTask(root, {
+			...ref,
+			state: "problem",
+			reason: "Review blocked",
+		});
+		expect(() => closeSession(root, ref.session)).toThrow();
+		transitionTask(root, {
+			...ref,
+			state: "abandoned",
+			reason: "Production cancelled",
+		});
+		const result = verifyWorkbenchTasks(created.sessionDir, true);
+		expect(result).toMatchObject({ abandoned: 1, completed: 0, moved: 0 });
+		expect(result.openTasks.map((task) => task.id)).toEqual(["T-02"]);
+		expect(() => startTask(root, ref)).toThrow();
+		expect(loadEvidenceEntries(created.evidencePath)).toHaveLength(0);
+		transitionTask(root, {
+			...ref,
+			taskId: "T-02",
+			state: "abandoned",
+			reason: "Cancelled",
+		});
+		closeSession(root, ref.session);
+		expect(isSessionClosed(root, ref.session)).toBe(true);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
 });

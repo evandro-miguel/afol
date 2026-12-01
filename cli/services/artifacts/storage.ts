@@ -1,3 +1,4 @@
+import { projectCapturedRecord } from "../state/record-search";
 /**
  * Durable artifact capture. Routing is explicit: a valid `--session` targets
  * that session's supplementary `artifacts/` directory, a valid `--record`
@@ -9,7 +10,7 @@
  */
 
 import { isUtf8 } from "node:buffer";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync, lstatSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { readBoundedSourceRange } from "../io/safe-source";
@@ -23,6 +24,7 @@ import {
 	resolveRecordDirectory,
 	stableJson,
 } from "./inventory";
+import { proofChunks, proofDigest } from "./proof-bytes";
 import {
 	ARTIFACT_SAVE_KINDS,
 	type ArtifactOwner,
@@ -45,6 +47,7 @@ export type ArtifactSaveHooks = {
 	afterPublication?: () => void;
 	afterTempOpen?: (fd: number) => void;
 	beforeCompletion?: () => void;
+	afterCompletion?: () => void;
 };
 
 export type SaveArtifactInput = {
@@ -381,7 +384,7 @@ function markerReceipt(
 function recoverPublicationTemp(
 	dir: CaptureDirectory,
 	name: string,
-	document: string,
+	expected: Buffer,
 ): void {
 	const tempName = `.${name}.tmp`;
 	const stat = dir.stat(tempName);
@@ -394,15 +397,14 @@ function recoverPublicationTemp(
 		stat.ino === final.ino;
 	if (
 		!stat.isFile() ||
-		stat.size > MAX_CAPTURE_BYTES ||
+		stat.size > expected.length ||
 		(!paired && (stat.nlink !== 1 || final))
 	)
 		fail(
 			"integrity-error",
 			"request publication temp integrity cannot be verified",
 		);
-	const file = dir.read(tempName, MAX_CAPTURE_BYTES, paired ? [2] : [1]);
-	const expected = Buffer.from(document);
+	const file = dir.read(tempName, expected.length, paired ? [2] : [1]);
 	if (!file) fail("integrity-error", "request publication temp is missing");
 	if (
 		!file.bytes.equals(expected.subarray(0, file.bytes.length)) ||
@@ -412,13 +414,62 @@ function recoverPublicationTemp(
 	dir.unlinkOwned(tempName, file.stat);
 }
 
+/** Retain exact proof bytes under the session lock before appending the evidence ledger. */
+export function retainTemporaryProof(
+	root: string,
+	sessionDir: string,
+	taskId: string,
+	sourcePath: string,
+): { path: string; digest: string } {
+	const digest = proofDigest(sourcePath);
+	const relativeDir = relative(root, join(sessionDir, "artifacts"));
+	const name = `${taskId}-proof-${digest}.bin`;
+	const directory = CaptureDirectory.open(root, relativeDir, true);
+	if (!directory) fail("unsafe-destination", "proof destination unavailable");
+	try {
+		const temp = `.${name}.tmp`;
+		const leftover = directory.stat(temp);
+		if (leftover) {
+			const final = directory.stat(name);
+			const paired =
+				final && leftover.ino === final.ino && leftover.dev === final.dev;
+			if (final && !paired)
+				fail("integrity-error", "unrelated proof publication temp");
+			const partial = directory.digest(temp, paired ? 2 : 1);
+			if (
+				partial.digest !==
+				(paired ? digest : proofDigest(sourcePath, partial.stat.size))
+			)
+				fail("integrity-error", "interrupted proof differs from its source");
+			directory.unlinkOwned(temp, partial.stat);
+		}
+		if (!directory.stat(name)) {
+			function* verifiedChunks() {
+				const hash = createHash("sha256");
+				for (const chunk of proofChunks(sourcePath)) {
+					hash.update(chunk);
+					yield chunk;
+				}
+				if (hash.digest("hex") !== digest)
+					fail("source-changed", "proof changed before publication");
+			}
+			directory.publish(name, verifiedChunks());
+		}
+		if (directory.digest(name).digest !== digest)
+			fail("integrity-error", "retained proof differs from its source");
+		return { path: join(relativeDir, name), digest };
+	} finally {
+		directory.close();
+	}
+}
+
 function saveLocked(
 	input: PreparedSaveInput,
 	body: string,
-	markerFile: string | undefined,
+	markerFile: string,
 	hooks: ArtifactSaveHooks,
 ): ArtifactSaveReceipt {
-	const marker = markerFile ? readMarker(input.root, markerFile) : null;
+	const marker = readMarker(input.root, markerFile);
 	const prior = marker
 		? markerReceipt(marker, input.requestId as string)
 		: undefined;
@@ -498,40 +549,44 @@ function saveLocked(
 	};
 	if (Buffer.byteLength(JSON.stringify(receipt), "utf8") > MAX_RECEIPT_BYTES)
 		fail("invalid-input", "artifact receipt exceeds the bounded size limit");
-	const directory = CaptureDirectory.open(
+	const markerDirectory = CaptureDirectory.open(
 		input.root,
-		destination.relativeDir,
+		relative(input.root, dirname(markerFile)),
 		true,
 	);
-	if (!directory)
-		fail("unsafe-destination", "artifact destination unavailable");
-	let markerDirectory: CaptureDirectory | null = null;
+	if (!markerDirectory)
+		fail("unsafe-destination", "request marker unavailable");
+	let publicationDirectory: CaptureDirectory | null = null;
 	try {
-		if (markerFile)
-			markerDirectory = CaptureDirectory.open(
-				input.root,
-				relative(input.root, dirname(markerFile)),
-				true,
-			);
 		const writeState = (state: "prepared" | "committed") => {
-			if (markerFile && markerDirectory)
-				markerDirectory.writeAtomic(
-					basename(markerFile),
-					`${JSON.stringify({
-						schema_version: 1,
-						state,
-						request_id: input.requestId,
-						payload_identity: identity,
-						receipt: {
-							...receipt,
-							persisted: state === "committed",
-							request_state: state,
-						},
-					})}\n`,
-				);
+			markerDirectory.writeAtomic(
+				basename(markerFile),
+				`${JSON.stringify({
+					schema_version: 1,
+					state,
+					request_id: input.requestId,
+					payload_identity: identity,
+					receipt: {
+						...receipt,
+						persisted: state === "committed",
+						request_state: state,
+					},
+				})}\n`,
+			);
 		};
+		if (!prior) {
+			writeState("prepared");
+			hooks.afterIntent?.();
+		}
+		const directory = CaptureDirectory.open(
+			input.root,
+			destination.relativeDir,
+			!prior || marker?.state === "prepared",
+		);
+		if (!directory)
+			fail("integrity-error", "saved artifact destination is missing");
+		publicationDirectory = directory;
 		const complete = (duplicate: boolean): ArtifactSaveReceipt => {
-			if (!markerFile) return { ...receipt, duplicate };
 			try {
 				hooks.beforeCompletion?.();
 				writeState("committed");
@@ -540,10 +595,15 @@ function saveLocked(
 				return { ...receipt, duplicate, request_state: "prepared" };
 			}
 			directory.assertAttached();
+			hooks.afterCompletion?.();
 			return { ...receipt, duplicate, request_state: "committed" };
 		};
 		if (prior && marker?.state === "prepared")
-			recoverPublicationTemp(directory, destination.fileName, document);
+			recoverPublicationTemp(
+				directory,
+				destination.fileName,
+				Buffer.from(document),
+			);
 		const existing = prior
 			? directory.read(destination.fileName, MAX_CAPTURE_BYTES)
 			: null;
@@ -555,8 +615,6 @@ function saveLocked(
 				);
 			return complete(true);
 		}
-		writeState("prepared");
-		hooks.afterIntent?.();
 		directory.publish(destination.fileName, document, hooks.afterTempOpen);
 		hooks.afterPublication?.();
 		const readBack = directory.read(destination.fileName, MAX_CAPTURE_BYTES);
@@ -567,9 +625,123 @@ function saveLocked(
 			);
 		return complete(false);
 	} finally {
-		markerDirectory?.close();
-		directory.close();
+		publicationDirectory?.close();
+		markerDirectory.close();
 	}
+}
+
+/** Discover interrupted captures even when the producer lost its generated request ID. */
+export function pendingArtifacts(root: string) {
+	const directory = dirname(markerPath(root, ""));
+	const handle = CaptureDirectory.open(root, relative(root, directory), false);
+	const pending: {
+		request_id: string;
+		owner: ArtifactSaveReceipt["owner"];
+		artifact_id: string;
+	}[] = [];
+	if (!handle) return { pending, coverage: "complete" };
+	try {
+		const page = handle.listNames(512);
+		let partial = page.partial;
+		for (const name of page.names) {
+			if (!/^[a-f0-9]{64}\.json$/.test(name)) {
+				partial = true;
+				continue;
+			}
+			const marker = readMarker(root, join(directory, name));
+			if (marker?.state !== "prepared") continue;
+			const id = marker.request_id;
+			if (typeof id !== "string" || `${digestBytes(id)}.json` !== name)
+				fail("request-marker-corrupt", "request marker identity mismatch");
+			const receipt = markerReceipt(marker, id);
+			if (pending.length === 8) {
+				partial = true;
+				break;
+			}
+			pending.push({
+				request_id: id,
+				owner: receipt.owner,
+				artifact_id: receipt.artifact_id,
+			});
+		}
+		return { pending, coverage: partial ? "partial" : "complete" };
+	} finally {
+		handle.close();
+	}
+}
+
+/** Recover a published operation from its durable intent without resubmitting the source. */
+export function recoverArtifact(
+	root: string,
+	requestId: string,
+): ArtifactSaveReceipt {
+	const path = markerPath(root, requestId);
+	return withResourceLocks(root, [path], () => {
+		const marker = readMarker(root, path);
+		if (!marker) fail("request-not-found", "artifact request was not found");
+		const prior = markerReceipt(marker, requestId);
+		const name = basename(prior.path);
+		const kind = name.slice(prior.artifact_id.length + 1, -3);
+		if (!SAVE_KINDS.has(kind))
+			fail("request-marker-corrupt", "invalid artifact kind in receipt");
+		const destination = destinationFor({
+			root,
+			owner: prior.owner,
+			artifactId: prior.artifact_id,
+			kind,
+		});
+		const canonical = relative(
+			root,
+			join(destination.dir, destination.fileName),
+		);
+		if (canonical !== prior.path)
+			fail("request-marker-corrupt", "invalid artifact path in receipt");
+		const directory = CaptureDirectory.open(
+			root,
+			destination.relativeDir,
+			false,
+		);
+		try {
+			const existing = directory?.read(destination.fileName, MAX_CAPTURE_BYTES);
+			if (!existing && marker.state === "prepared")
+				fail(
+					"retry-required",
+					"publication is incomplete; repeat artifact save with the original payload and --request-id",
+				);
+			if (
+				!existing ||
+				existing.bytes.length !== prior.bytes ||
+				digestBytes(existing.bytes) !== prior.content_digest
+			)
+				fail("integrity-error", "saved artifact no longer matches its receipt");
+			const receipt: ArtifactSaveReceipt = {
+				...prior,
+				persisted: true,
+				duplicate: true,
+				request_state: "committed",
+			};
+			if (marker.state === "prepared") {
+				const receipts = CaptureDirectory.open(
+					root,
+					relative(root, dirname(path)),
+					false,
+				);
+				if (!receipts)
+					fail("integrity-error", "request marker directory is missing");
+				try {
+					receipts.writeAtomic(
+						basename(path),
+						`${JSON.stringify({ ...marker, state: "committed", receipt })}\n`,
+					);
+				} finally {
+					receipts.close();
+				}
+			}
+			return projectCapturedRecord(root, receipt);
+		} finally {
+			directory?.close();
+		}
+	});
 }
 
 /** Save one durable artifact and return the bounded, verified receipt. */
@@ -619,15 +791,13 @@ export function saveArtifact(
 		};
 	}
 	resolveProjectPaths(input.root);
-	if (input.requestId === undefined)
-		return saveLocked(prepared, body, undefined, hooks);
-	if (
-		!input.requestId.trim() ||
-		Buffer.byteLength(input.requestId, "utf8") > 512
-	)
+	const requestId = input.requestId ?? `op-${randomUUID()}`;
+	prepared.requestId = requestId;
+	if (!requestId.trim() || Buffer.byteLength(requestId, "utf8") > 512)
 		fail("invalid-input", "request id must contain 1 to 512 bytes");
-	const path = markerPath(input.root, input.requestId);
-	return withResourceLocks(input.root, [path], () =>
+	const path = markerPath(input.root, requestId);
+	const receipt = withResourceLocks(input.root, [path], () =>
 		saveLocked(prepared, body, path, hooks),
 	);
+	return projectCapturedRecord(input.root, receipt);
 }

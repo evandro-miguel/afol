@@ -849,6 +849,7 @@ const TRANSITION_STATES = new Set<TaskState>([
 	"tested_needs_spec_validation",
 	"problem",
 	"moved",
+	"abandoned",
 ]);
 
 export async function runTransitionCommand(
@@ -894,8 +895,10 @@ export async function runTransitionCommand(
 		if (state === "problem" && !reason?.trim()) {
 			throw new Error("Transition to problem requires --reason.");
 		}
-		if (state !== "problem" && reason) {
-			throw new Error("--reason is only valid when transitioning to problem.");
+		if (state !== "abandoned" && state !== "problem" && reason) {
+			throw new Error(
+				"--reason is only valid when transitioning to problem or abandoned.",
+			);
 		}
 		const sessionArgs = reasonArgs.filter(
 			(_, index) => index !== stateIndex && index !== stateIndex + 1,

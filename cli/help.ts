@@ -41,7 +41,7 @@ const COMPACT_DESCRIPTIONS: Record<string, string> = {
 	bootstrap: "install elsewhere",
 	verify: "verify tasks",
 	"verify-tasks": "verify tasks",
-	session: "owners/files: radar, intent (help session)",
+	session: "ready/depends; owners/files: radar, intent (help session)",
 	rule: "inspect rules",
 	skill: "inspect skills",
 	"local-state": "indexes (ss lists sessions)",
@@ -81,6 +81,7 @@ export type HelpIntent = "planning" | "execution" | "maintenance";
 const HELP_INTENT_COMMANDS: Record<HelpIntent, readonly string[]> = {
 	planning: [
 		"status",
+		"session",
 		"preflight",
 		"ctx",
 		"pstr",
@@ -173,7 +174,8 @@ function formatVerboseEntry(spec: CommandSpec): string[] {
 	}
 	if (spec.subcommands?.length) {
 		lines.push("    subcommands:");
-		for (const subcommand of spec.subcommands) {
+		const visible = spec.subcommands.slice(0, 12);
+		for (const subcommand of visible) {
 			lines.push(
 				...wrapVerboseLine(
 					"      ",
@@ -181,6 +183,10 @@ function formatVerboseEntry(spec: CommandSpec): string[] {
 				),
 			);
 		}
+		if (visible.length < spec.subcommands.length)
+			lines.push(
+				`      Full list: afol help ${spec.command} (${spec.subcommands.length} subcommands)`,
+			);
 	}
 	return lines;
 }
@@ -280,7 +286,19 @@ export function formatCatalogJson(
 	}
 	const verbose = JSON.stringify(catalog);
 	const outputBytes = Buffer.byteLength(verbose, "utf8") + 1;
-	return `${outputBytes < JSON_OUTPUT_BYTE_LIMIT ? verbose : JSON.stringify(catalog.map(compactCatalogEntry))}\n`;
+	if (outputBytes < JSON_OUTPUT_BYTE_LIMIT) return `${verbose}\n`;
+	// Keep complete per-command details where they fit the scoped output budget.
+	const entries = catalog.map(compactCatalogEntry);
+	let bytes = Buffer.byteLength(JSON.stringify(entries)) + 1;
+	for (const [i, entry] of catalog.entries()) {
+		const cost =
+			Buffer.byteLength(JSON.stringify(entry)) -
+			Buffer.byteLength(JSON.stringify(entries[i]));
+		if (bytes + cost >= JSON_OUTPUT_BYTE_LIMIT) continue;
+		entries[i] = entry;
+		bytes += cost;
+	}
+	return `${JSON.stringify(entries)}\n`;
 }
 
 export function buildCommandHelpJson(
@@ -386,6 +404,8 @@ const ROOT_FAST_PATH_LINES: readonly string[] = [
 	'  afol st T-01 -> afol d T-01 -x "<check>" -> afol c',
 	"  s/status  n/new  qt/quick-task  st/start  d/done  c/close  v/validate",
 	"",
+	"  Cancel: afol tr T-01 --state abandoned -r <reason>; blocked: --state problem",
+	"  Parallel work: afol ss ready -S <session> (task IDs); afol ss depends; afol st T-01,T-02",
 	"Full catalog: afol help --for execution|planning|maintenance",
 	"  afol help <command> documents one command",
 	"",

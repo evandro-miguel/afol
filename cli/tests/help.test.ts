@@ -691,6 +691,13 @@ describe("help formatter", () => {
 					description: "Include global health findings",
 				},
 				{
+					usage: "--find <subject>",
+					sideEffect: "read",
+					requires_approval: false,
+					description:
+						"Find standalone records by text or ID; --indexed uses a rebuilt catalog",
+				},
+				{
 					usage: "--session <session-id>",
 					sideEffect: "read",
 					requires_approval: false,
@@ -700,7 +707,8 @@ describe("help formatter", () => {
 					usage: "--task-id <task-id>",
 					sideEffect: "read",
 					requires_approval: false,
-					description: "Resolve a specific task in the selected session",
+					description:
+						"Resolve a task; add --proof -S <session> to check its evidence files",
 				},
 			],
 		});
@@ -911,6 +919,12 @@ describe("help formatter", () => {
 					sideEffect: "generated",
 					requires_approval: true,
 					description: "Refresh indexes and emit compact counts",
+				},
+				{
+					usage: "rebuild|rb --records [--json]",
+					sideEffect: "generated",
+					description: "Refresh the optional standalone record search index",
+					requires_approval: true,
 				},
 				{
 					usage: "rebuild|rb --json --verbose",

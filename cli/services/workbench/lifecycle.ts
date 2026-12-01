@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import {
 	closeSync,
 	existsSync,
@@ -11,6 +11,8 @@ import {
 } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import type { OperationContext } from "../../core/operation-context";
+import { proofDigest } from "../artifacts/proof-bytes";
+import { retainTemporaryProof } from "../artifacts/storage";
 import {
 	appendEventLedgerRecords,
 	appendValidatedEventLedgerRecords,
@@ -60,6 +62,7 @@ import {
 	carryOpenMetadata,
 	carryOpenTransitionChain,
 } from "./continuation";
+import { assertPlanCriteriaSatisfied } from "./plan-completion";
 import { readArchivedSessionState } from "./session-archive-state";
 import {
 	isSessionClosed,
@@ -68,6 +71,7 @@ import {
 	scalarValue,
 } from "./session-lifecycle-state";
 import { loadEvidenceEntries, sessionPaths } from "./session-reader";
+import { assertTaskDependenciesSatisfied } from "./task-dependencies";
 import {
 	assertTaskIntentReadable,
 	normalizeTaskIntentPaths,
@@ -449,13 +453,18 @@ type IndexedTaskRow = TaskRow & {
 const TASK_STATE_TRANSITIONS: Readonly<
 	Record<TaskState, readonly TaskState[]>
 > = {
-	pending: ["in_progress", "moved"],
-	in_progress: ["implemented_untested", "problem", "moved"],
-	implemented_untested: ["tested_needs_spec_validation", "problem"],
-	tested_needs_spec_validation: ["done", "problem"],
-	problem: ["in_progress", "moved"],
+	pending: ["in_progress", "moved", "abandoned"],
+	in_progress: ["implemented_untested", "problem", "moved", "abandoned"],
+	implemented_untested: [
+		"tested_needs_spec_validation",
+		"problem",
+		"abandoned",
+	],
+	tested_needs_spec_validation: ["done", "problem", "abandoned"],
+	problem: ["in_progress", "moved", "abandoned"],
 	done: [],
 	moved: [],
+	abandoned: [],
 };
 
 function isTaskState(value: string): value is TaskState {
@@ -1390,6 +1399,7 @@ export function startTasks(
 		if (taskIds.length === 0) {
 			throw new Error("start requires at least one task.");
 		}
+		assertTaskDependenciesSatisfied(root, input.session, taskIds);
 		transitionTaskStateChains(
 			paths.taskPath,
 			taskIds.map((taskId) => ({
@@ -1426,6 +1436,8 @@ export function transitionTask(
 	},
 	runtime: InternalLifecycleAuxiliaryRuntime = {},
 ): string[] {
+	if (input.state === "abandoned" && !input.reason?.trim())
+		throw new Error("Transition to abandoned requires --reason.");
 	if (input.state === "done") {
 		throw new Error(
 			"Use done to enter the done state with evidence authorization.",
@@ -1435,6 +1447,9 @@ export function transitionTask(
 		const warnings: string[] = [];
 		const paths = sessionPaths(root, input.session);
 		ensureSessionOpenForMutation(root, input.session);
+		if (input.state === "in_progress") {
+			assertTaskDependenciesSatisfied(root, input.session, [input.taskId]);
+		}
 		const reason = input.reason
 			? sanitizeEvidenceText(input.reason)
 			: undefined;
@@ -1509,7 +1524,7 @@ export type TaskIntentRegistrationResult = {
 	warnings: string[];
 };
 
-const TASK_INTENT_TERMINAL_STATES = new Set(["done", "moved"]);
+const TASK_INTENT_TERMINAL_STATES = new Set(["done", "moved", "abandoned"]);
 
 function assertTaskIntentRequest(input: TaskIntentRegistration): void {
 	const requested =
@@ -1849,10 +1864,28 @@ export function recordEvidence(
 			if (sanitizedArtifact !== artifact) {
 				throw new Error("Artifact path contains redacted sensitive material.");
 			}
-			evidence.artifact = sanitizedArtifact;
-			evidence.artifact_sha256 = createHash("sha256")
-				.update(readFileSync(resolved.value.path))
-				.digest("hex");
+			const roots = resolveProjectPaths(root);
+			const temporary = [
+				roots.abs.tmpDir,
+				join(root, "tmp"),
+				join(root, ".tmp"),
+			].some((dir) => resolved.value.path.startsWith(`${dir}/`));
+			if (
+				temporary &&
+				!resolved.value.path.startsWith(`${paths.sessionDir}/`)
+			) {
+				const proof = retainTemporaryProof(
+					root,
+					paths.sessionDir,
+					input.taskId,
+					resolved.value.path,
+				);
+				evidence.artifact = proof.path;
+				evidence.artifact_sha256 = proof.digest;
+			} else {
+				evidence.artifact = sanitizedArtifact;
+				evidence.artifact_sha256 = proofDigest(resolved.value.path);
+			}
 		} else if (input.artifact) {
 			evidence.artifact = sanitizeEvidenceText(input.artifact);
 		}
@@ -2072,8 +2105,12 @@ export function taskAttemptSnapshot(
 	return withSessionLock(root, input.session, () => {
 		const paths = sessionPaths(root, input.session);
 		ensureSessionOpenForMutation(root, input.session);
-		return ensureTaskExists(paths.taskPath, input.session, input.taskId)
-			.attempt;
+		const task = ensureTaskExists(paths.taskPath, input.session, input.taskId);
+		assertPlanCriteriaSatisfied(sessionPaths(root, input.session).planPath, [
+			input.taskId,
+		]);
+		assertTaskDependenciesSatisfied(root, input.session, [input.taskId]);
+		return task.attempt;
 	});
 }
 
@@ -2482,6 +2519,8 @@ export function doneTask(
 		if (!runtime.sessionMutationValidated) {
 			ensureSessionOpenForMutation(root, input.session);
 		}
+		assertPlanCriteriaSatisfied(paths.planPath, [input.taskId]);
+		assertTaskDependenciesSatisfied(root, input.session, [input.taskId]);
 		const allEntries = (
 			runtime.authorizingEvidence
 				? [runtime.authorizingEvidence]
@@ -2559,9 +2598,7 @@ export function doneTask(
 				throw new Error(
 					`Authorizing artifact is missing: ${authorizingEntry.artifact}`,
 				);
-			const currentHash = createHash("sha256")
-				.update(readFileSync(resolved.value.path))
-				.digest("hex");
+			const currentHash = proofDigest(resolved.value.path);
 			if (currentHash !== authorizingEntry.artifact_sha256)
 				throw new Error(
 					`Authorizing artifact changed after evidence: ${authorizingEntry.artifact}`,
@@ -2656,6 +2693,8 @@ function assertObservedBatchTaskRows(
 	expectedAttempts?: Readonly<Record<string, number>>,
 ): Record<string, number> {
 	ensureSessionOpenForMutation(root, session);
+	assertPlanCriteriaSatisfied(sessionPaths(root, session).planPath, taskIds);
+	assertTaskDependenciesSatisfied(root, session, taskIds);
 	const paths = sessionPaths(root, session);
 	const rows = readTaskRows(paths.taskPath);
 	const attempts: Record<string, number> = {};
@@ -2729,6 +2768,10 @@ export function completeObservedTask(
 				);
 			}
 		}
+		assertPlanCriteriaSatisfied(sessionPaths(root, input.session).planPath, [
+			input.taskId,
+		]);
+		assertTaskDependenciesSatisfied(root, input.session, [input.taskId]);
 		const warnings: string[] = [];
 		const deferredEventRecords: Record<string, unknown>[] = [];
 		const evidence = recordEvidence(
@@ -2900,6 +2943,13 @@ export function closeSession(
 		}
 		const state = readTaskLifecycleState(paths.taskPath, session);
 		let taskRows = readTaskRows(paths.taskPath);
+		if (state.kind === "open")
+			assertPlanCriteriaSatisfied(
+				paths.planPath,
+				taskRows
+					.filter((row) => row.state !== "abandoned")
+					.map((row) => row.taskId),
+			);
 		let closeEventRecorded: boolean;
 		if (state.kind === "closed") {
 			markPlanMetadataClosed(paths.planPath, session, state.closedAt);

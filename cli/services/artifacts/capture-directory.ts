@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
 	closeSync,
 	constants,
@@ -7,6 +7,7 @@ import {
 	linkSync,
 	lstatSync,
 	mkdirSync,
+	opendirSync,
 	openSync,
 	readlinkSync,
 	readSync,
@@ -103,6 +104,26 @@ export class CaptureDirectory {
 		closeSync(this.fd);
 	}
 
+	listNames(limit: number): { names: string[]; partial: boolean } {
+		this.assertAttached();
+		const directory = opendirSync(`/proc/self/fd/${this.fd}`);
+		const names: string[] = [];
+		try {
+			for (
+				let entry = directory.readSync();
+				entry;
+				entry = directory.readSync()
+			) {
+				if (names.length === limit) return { names, partial: true };
+				names.push(entry.name);
+			}
+			return { names, partial: false };
+		} finally {
+			directory.closeSync();
+			this.assertAttached();
+		}
+	}
+
 	assertAttached(): void {
 		if (
 			readlinkSync(`/proc/self/fd/${this.fd}`) !== this.expectedPath ||
@@ -179,6 +200,44 @@ export class CaptureDirectory {
 		}
 	}
 
+	digest(name: string, allowedLinks = 1): { digest: string; stat: Stats } {
+		const fd = openSync(
+			this.leaf(name),
+			constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+		);
+		try {
+			const before = fstatSync(fd);
+			if (!before.isFile() || before.nlink !== allowedLinks)
+				throw new Error("Invalid artifact proof links");
+			const hash = createHash("sha256");
+			const block = Buffer.allocUnsafe(1024 * 1024);
+			let offset = 0;
+			while (offset < before.size) {
+				const read = readSync(
+					fd,
+					block,
+					0,
+					Math.min(before.size - offset, block.length),
+					offset,
+				);
+				if (!read) throw new Error("Artifact proof read incomplete");
+				hash.update(block.subarray(0, read));
+				offset += read;
+			}
+			const current = this.stat(name);
+			if (
+				!current ||
+				current.nlink !== allowedLinks ||
+				!sameFile(before, current) ||
+				!sameFile(current, fstatSync(fd))
+			)
+				throw new Error("Artifact proof changed during read");
+			return { digest: hash.digest("hex"), stat: current };
+		} finally {
+			closeSync(fd);
+		}
+	}
+
 	unlinkOwned(name: string, expected: Stats): void {
 		const current = this.stat(name);
 		if (
@@ -198,7 +257,6 @@ export class CaptureDirectory {
 			if (written <= 0) throw new Error("artifact write made no progress");
 			offset += written;
 		}
-		fsyncSync(fd);
 	}
 
 	writeAtomic(name: string, content: string): void {
@@ -212,6 +270,7 @@ export class CaptureDirectory {
 		);
 		try {
 			this.write(fd, Buffer.from(content));
+			fsyncSync(fd);
 			const current = this.stat(temp);
 			if (!current || !sameFile(current, fstatSync(fd)))
 				throw new Error("artifact marker temp integrity changed");
@@ -231,7 +290,7 @@ export class CaptureDirectory {
 
 	publish(
 		name: string,
-		content: string,
+		content: string | Buffer | Iterable<Buffer>,
 		afterTempOpen?: (fd: number) => void,
 	): void {
 		const temp = `.${name}.tmp`;
@@ -244,7 +303,10 @@ export class CaptureDirectory {
 		);
 		try {
 			afterTempOpen?.(fd);
-			this.write(fd, Buffer.from(content));
+			if (typeof content === "string" || Buffer.isBuffer(content))
+				this.write(fd, Buffer.from(content));
+			else for (const block of content) this.write(fd, block);
+			fsyncSync(fd);
 			const written = fstatSync(fd);
 			const tempStat = this.stat(temp);
 			if (!tempStat || !sameFile(written, tempStat) || tempStat.nlink !== 1)

@@ -46,6 +46,44 @@ afol d T-01 -x "<check>" -S <session-id>
 afol c -S <session-id>
 ```
 
+## Media handoffs and task decisions
+
+Use `afol artifact save --kind handoff --standalone --text "<candidate, next check, owner decision>"` for a short sessionless handoff. A receiving agent can run `afol s --find <subject>` to see matching record IDs, artifact paths and excerpts. A known record ID selects that owner directly. Search returns at most five matches. Partial coverage means additional records or bytes may exist. Keep the owner decision as recorded, even when another front has a newer review.
+
+For larger projects, `afol local-state rebuild --records` builds the optional record catalog in the project state database. `afol s --find <subject> --indexed` consults that catalog and checks candidate files again. External edits can introduce unseen candidates until another rebuild. During rebuild a save may report a durable primary artifact with a pending index. Replay `afol artifact save --recover <request-id>` to reconcile it. Use `afol artifact save --pending --json` to discover interrupted publication IDs, including generated IDs.
+
+Cancel an open task with `afol tr T-01 --state abandoned -r "<decision>"`. A temporary blocker uses `--state problem`. Verification counts cancelled tasks separately from completed work. Check recorded artifact bytes with `afol s --proof -S <session> -T T-01`. The result reports the historical task state alongside current proof availability. Temporary binary proof submitted under the artifact completion policy is retained in the session.
+
+Declare that packaging depends on two independent fronts and inspect work the team can start or resume:
+
+```text
+afol ss depends -S <session> -T T-03 --depends-on T-01,T-02
+afol ss ready -S <session> -j
+```
+
+Readiness describes task dependencies. Platform execution and owner acceptance require their own evidence.
+
+Read an active plan before amending it. Use the returned hash for optimistic concurrency. A coordinator can add a pending criterion to an existing task or transfer that criterion to another existing task. Pending criteria prevent task completion. To accept a criterion, identify an observed successful receipt from the current attempt for its assigned task and record the explicit decision. Resume the original task with `afol s -S <session> -T T-01` to inspect transfer history.
+
+```text
+afol ss plan show -S <session> -j
+afol ss plan amend -S <session> --add-criterion "Native review" --to-task T-01 --expected-previous-hash <hash>
+afol ss plan amend -S <session> --criterion "Native review" --from-task T-01 --to-task T-02 --expected-previous-hash <new-hash>
+afol ss plan amend -S <session> --accept-criterion "Native review" --to-task T-02 --evidence <receipt-id> --expected-previous-hash <current-hash>
+```
+
+For tracking outside a session, adopt a handoff under its existing record ID. Omit the final ID from `work new` for a fresh record. Each change returns the next revision and retains prior decisions.
+
+```text
+afol artifact work new task "Render check" <handoff-record> -j
+afol artifact work new plan "Trailer" -j
+afol artifact work link <handoff-record> <revision> parent <plan-record>
+afol artifact work show <handoff-record> -j
+afol artifact work resolve <handoff-record> <revision> "Operator returned the render"
+```
+
+Parent membership groups work, reference links provide context, and only `depends` links delay readiness. A tracking decision records the supplied reason. Workbench verification and external acceptance have their own evidence.
+
 ## Materialized state
 
 Hydrate a session before inspecting or exporting its derived state:
@@ -147,6 +185,13 @@ afol evolve artifacts --record <record-id> --search <literal> --json
 afol evolve artifacts --record <record-id> --search <literal> \
   --search-cursor <token> --json
 ```
+
+A save persists its request ID before publishing the artifact. Supply a stable
+`--request-id` when the caller needs to recover a lost response. Two saves
+without a supplied key receive distinct generated IDs. Use
+`afol artifact save --recover <request-id> --json` to verify published bytes
+and recover the receipt. If the writer stopped before publication, repeat the
+original save with the same payload, destination and request ID.
 
 To copy an explicitly reviewed file from temporary storage, confirm its
 SHA-256 and owner, then use `artifact save --file <path> --source-digest <sha256>`
