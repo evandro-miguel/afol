@@ -13,7 +13,7 @@ export type ParsedSessionArgs = {
 	reason: string | null;
 	olderThanDays: number;
 	candidates: boolean;
-	archiveOffset: number;
+	pageOffset: number;
 	archiveLimit: number;
 	session: string | null;
 	positional: string[];
@@ -21,7 +21,7 @@ export type ParsedSessionArgs = {
 
 function numericFlag(
 	name: string,
-	key: "olderThanDays" | "archiveOffset" | "archiveLimit",
+	key: "olderThanDays" | "pageOffset" | "archiveLimit",
 	valid: (value: number) => boolean,
 	error: string,
 ): FlagDef<ParsedSessionArgs> {
@@ -62,7 +62,7 @@ const FLAGS: readonly FlagDef<ParsedSessionArgs>[] = [
 	),
 	numericFlag(
 		"--offset",
-		"archiveOffset",
+		"pageOffset",
 		(value) => Number.isInteger(value) && value >= 0,
 		"--offset must be a non-negative integer.",
 	),
@@ -97,7 +97,7 @@ export function parseSessionArgs(args: string[]): ParsedSessionArgs {
 			reason: null,
 			olderThanDays: 90,
 			candidates: false,
-			archiveOffset: 0,
+			pageOffset: 0,
 			archiveLimit: ARCHIVE_CANDIDATE_PAGE_LIMIT,
 			session: null,
 			positional: [],

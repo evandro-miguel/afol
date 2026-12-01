@@ -61,7 +61,7 @@ afol ss depends -S <session> -T T-03 --depends-on T-01,T-02
 afol ss ready -S <session> -j
 ```
 
-Readiness describes task dependencies. Platform execution and owner acceptance require their own evidence.
+Each readiness page lists up to 12 tasks per class in State Board order. Follow the displayed next command (`next_command` in JSON) until it is absent or null. The zero-based `--offset` applies to each class independently. Each call reads the current board, so restart at offset zero if tasks change during paging. Readiness describes task dependencies. Platform execution and owner acceptance require their own evidence.
 
 Read an active plan before amending it. Use the returned hash for optimistic concurrency. A coordinator can add a pending criterion to an existing task or transfer that criterion to another existing task. Pending criteria prevent task completion. To accept a criterion, identify an observed successful receipt from the current attempt for its assigned task and record the explicit decision. Resume the original task with `afol s -S <session> -T T-01` to inspect transfer history.
 

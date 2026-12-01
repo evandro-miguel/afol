@@ -222,7 +222,7 @@
 			"session plan amend --session <id> --accept-criterion <name> --to-task <id> --evidence <receipt-id> --expected-previous-hash <sha256> [--json]",
 			"session plan amend --session <id> --add-criterion <name> --to-task <id> --expected-previous-hash <sha256> [--json]",
 			"session plan amend --session <id> --criterion <name> --from-task <id> --to-task <id> --expected-previous-hash <sha256> [--json]",
-			"session ready --session <id> [--json]",
+			"session ready --session <id> [--offset <n>] [--json]",
 			"session depends --session <id> --task-id <task-id> (--depends-on <task-id,...>... | --clear-dependencies) [--json]",
 			"session bind --session <id> --dry-run",
 			"session bind --session <id> --actor <name>",

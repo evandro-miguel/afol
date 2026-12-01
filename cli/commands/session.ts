@@ -601,24 +601,29 @@ function listSessions(projectRoot: string, debug: boolean): ActionResult {
 	};
 }
 
-function sessionReadiness(projectRoot: string, session: string): ActionResult {
+const READINESS_PAGE_SIZE = 12;
+
+function sessionReadiness(
+	projectRoot: string,
+	session: string,
+	offset: number,
+): ActionResult {
 	const all = readSessionReadiness(projectRoot, session);
+	const end = offset + READINESS_PAGE_SIZE;
 	const readiness = {
 		...all,
-		startable: all.startable.slice(0, 12),
-		resumable: all.resumable.slice(0, 12),
-		blocked: all.blocked.slice(0, 12),
-		terminal: all.terminal.slice(0, 12),
+		startable: all.startable.slice(offset, end),
+		resumable: all.resumable.slice(offset, end),
+		blocked: all.blocked.slice(offset, end),
+		terminal: all.terminal.slice(offset, end),
 	};
-	const omitted =
-		all.startable.length +
-		all.resumable.length +
-		all.blocked.length +
-		all.terminal.length -
-		readiness.startable.length -
-		readiness.resumable.length -
-		readiness.blocked.length -
-		readiness.terminal.length;
+	const omitted = [
+		all.startable,
+		all.resumable,
+		all.blocked,
+		all.terminal,
+	].reduce((count, tasks) => count + Math.max(0, tasks.length - end), 0);
+	const next = omitted ? `afol ss ready -S ${session} --offset ${end}` : null;
 	const startIds = readiness.startable.map((task) => task.task_id);
 	const example = startIds.length
 		? `afol st ${startIds.slice(0, 2).join(",")} -S ${session}`
@@ -635,7 +640,15 @@ function sessionReadiness(projectRoot: string, session: string): ActionResult {
 		return `  - ${task.task_id} ${task.state} (blocked by ${blockers})`;
 	});
 	return {
-		data: { ...readiness, omitted, start_command_example: example },
+		data: {
+			...readiness,
+			offset,
+			page_size_per_class: READINESS_PAGE_SIZE,
+			omitted,
+			next_offset: next ? end : null,
+			next_command: next ? `${next} -j` : null,
+			start_command_example: example,
+		},
 		lines: [
 			`session ready: ${session}`,
 			`  startable: ${formatList(readiness.startable.map((task) => `${task.task_id} ${task.title}`))}`,
@@ -644,7 +657,7 @@ function sessionReadiness(projectRoot: string, session: string): ActionResult {
 			...(blockedLines.length > 0 ? blockedLines : ["  (none)"]),
 			`  terminal: ${formatList(readiness.terminal.map((task) => `${task.task_id} ${task.state}`))}`,
 			...(example ? [`  start selected IDs, e.g. ${example}`] : []),
-			...(omitted ? [`  omitted: ${omitted}`] : []),
+			...(next ? [`  omitted: ${omitted}`, `  next page: ${next}`] : []),
 			"  owner/platform execution gate: not assessed by task readiness",
 		],
 		exitCode: 0,
@@ -892,7 +905,7 @@ function archiveSessions(
 		const page = listSessionArchiveCandidatePage(
 			projectRoot,
 			parsed.olderThanDays,
-			{ offset: parsed.archiveOffset, limit: parsed.archiveLimit },
+			{ offset: parsed.pageOffset, limit: parsed.archiveLimit },
 		);
 		return {
 			data: {
@@ -1079,7 +1092,7 @@ export async function runSessionCommand(
 				reason: null,
 				olderThanDays: 90,
 				candidates: false,
-				archiveOffset: 0,
+				pageOffset: 0,
 				archiveLimit: ARCHIVE_CANDIDATE_PAGE_LIMIT,
 				session: null,
 				positional: [],
@@ -1106,7 +1119,7 @@ export async function runSessionCommand(
 				throw new Error("Missing --session for session ready.");
 			}
 			return emit(
-				sessionReadiness(projectRoot, parsed.session),
+				sessionReadiness(projectRoot, parsed.session, parsed.pageOffset),
 				"session.ready",
 				parsed.json,
 				io,

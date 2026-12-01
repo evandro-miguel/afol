@@ -14,7 +14,7 @@ describe("session argument compatibility", () => {
 			reason: null,
 			olderThanDays: 90,
 			candidates: false,
-			archiveOffset: 0,
+			pageOffset: 0,
 			archiveLimit: 10,
 			session: null,
 			positional: ["S-01", "--unknown", "--"],
@@ -73,10 +73,10 @@ describe("session argument compatibility", () => {
 				"--limit",
 				"0x10",
 			]),
-		).toMatchObject({ olderThanDays: 0, archiveOffset: 0, archiveLimit: 16 });
+		).toMatchObject({ olderThanDays: 0, pageOffset: 0, archiveLimit: 16 });
 		expect(
 			parseSessionArgs(["--older-than-days", "1.5", "--offset", "2e1"]),
-		).toMatchObject({ olderThanDays: 1.5, archiveOffset: 20 });
+		).toMatchObject({ olderThanDays: 1.5, pageOffset: 20 });
 	});
 
 	for (const [flag, error, invalid] of [

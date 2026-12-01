@@ -1914,10 +1914,10 @@ const COMMAND_SPECS: readonly CommandSpecInput[] = Object.freeze([
 				description: "Show active session, context session, and bindings",
 			},
 			{
-				usage: "ready --session <id> [--json]",
+				usage: "ready --session <id> [--offset <n>] [--json]",
 				sideEffect: "read",
 				description:
-					"List startable, resumable, blocked, and terminal tasks from the State Board; owner/platform execution gates are not assessed",
+					"Page startable, resumable, blocked, and terminal State Board tasks (12 per class, zero-based offset); owner/platform execution gates are not assessed",
 			},
 			{
 				usage:

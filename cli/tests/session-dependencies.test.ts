@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import {
 	existsSync,
+	mkdirSync,
 	mkdtempSync,
 	readFileSync,
 	rmSync,
@@ -189,6 +191,88 @@ describe("session task dependencies", () => {
 				(task) => task.task_id,
 			),
 		).toEqual(["T-03"]);
+	});
+
+	test("native ready continuation pages each classification through the final task", async () => {
+		const { root, created } = createWorkstream(
+			"readiness-pages",
+			Array.from({ length: 53 }, (_, index) => `task ${index + 1}`),
+		);
+		const ids = Array.from(
+			{ length: 53 },
+			(_, index) => `T-${String(index + 1).padStart(2, "0")}`,
+		);
+		for (const id of ids.slice(13, 27))
+			setState(created.taskPath, id, "in_progress");
+		for (const id of ids.slice(27, 40))
+			setState(created.taskPath, id, "abandoned");
+
+		for (const id of ids.slice(40)) {
+			expect(
+				(await declareDependencies(root, created.session, id, ["T-01"])).code,
+			).toBe(0);
+		}
+
+		const cli = (...args: string[]) => {
+			const result = spawnSync(
+				process.execPath,
+				[join(import.meta.dir, "..", "main.ts"), ...args],
+				{
+					cwd: root,
+					encoding: "utf8",
+				},
+			);
+			expect(result.status, result.stderr + result.stdout).toBe(0);
+			return result.stdout;
+		};
+		writeFileSync(
+			join(root, ".afol", "config.json"),
+			JSON.stringify({ schema_version: 1, project: { name: "pages" } }),
+		);
+		mkdirSync(join(root, ".agents"), { recursive: true });
+		writeFileSync(
+			join(root, ".agents", "lock.json"),
+			JSON.stringify({ schema_version: 1, locked: true }),
+		);
+		const args = ["ss", "ready", "-S", created.session];
+		const first = JSON.parse(cli(...args, "-j")).data;
+		expect(first).toMatchObject({
+			offset: 0,
+			omitted: 5,
+			next_offset: 12,
+			execution_gate: "not_assessed",
+		});
+		expect(first.startable).toHaveLength(12);
+		expect(first.resumable).toHaveLength(12);
+		expect(first.terminal).toHaveLength(12);
+		expect(first.blocked).toHaveLength(12);
+		expect(first.next_command).toBe(
+			`afol ss ready -S ${created.session} --offset 12 -j`,
+		);
+		expect(cli(...args)).toContain(
+			`next page: afol ss ready -S ${created.session} --offset 12`,
+		);
+
+		const last = JSON.parse(
+			cli(...first.next_command.split(" ").slice(1)),
+		).data;
+		expect(last).toMatchObject({
+			offset: 12,
+			omitted: 0,
+			next_offset: null,
+			next_command: null,
+			startable: [{ task_id: "T-13" }],
+			resumable: [{ task_id: "T-26" }, { task_id: "T-27" }],
+			blocked: [
+				{
+					task_id: "T-53",
+					blockers: [{ task_id: "T-01", state: "pending", reason: "not_done" }],
+				},
+			],
+			terminal: [{ task_id: "T-40" }],
+			execution_gate: "not_assessed",
+		});
+		expect(cli(...args, "--offset", "12")).not.toContain("next page:");
 	});
 
 	test("start blocks unresolved and abandoned prerequisites, then accepts done", async () => {
