@@ -107,7 +107,7 @@ const COMMAND_SPECS: readonly CommandSpecInput[] = Object.freeze([
 				usage: "--find <subject>",
 				sideEffect: "read",
 				description:
-					"Find standalone records by text or ID; --indexed uses a rebuilt catalog",
+					"Find standalone records; narrow with --scope <record-id> or -S <session>; --indexed uses a rebuilt catalog",
 			},
 			{
 				usage: "--session <session-id>",

@@ -1,8 +1,16 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { changeRecordWork } from "../services/artifacts/record-work";
 import { recoverArtifact, saveArtifact } from "../services/artifacts/storage";
+import { openDb, openReadOnlyDb } from "../services/state/db";
 import { rebuildRecordSearch } from "../services/state/record-search";
 import { findStandaloneRecords } from "../services/workbench/find-records";
 
@@ -64,5 +72,131 @@ test("indexed resumption verifies primary bytes, captures incremental saves and 
 		expect(findStandaloneRecords(root, "matte", true).matches).toHaveLength(1);
 	} finally {
 		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("search ranks open owners before the limit and excludes changed sources", () => {
+	const root = mkdtempSync(join(tmpdir(), "record-rank-"));
+	try {
+		mkdirSync(join(root, ".afol"));
+		for (let i = 0; i < 34; i++) {
+			const item = changeRecordWork(
+				root,
+				`R-${String(i).padStart(2, "0")}`,
+				"new",
+				{ op: "create", kind: "task", title: "Windows archive" },
+			);
+			changeRecordWork(root, item.record, item.revision, {
+				op: "resolve",
+				reason: "checked",
+			});
+		}
+		const item = changeRecordWork(root, "R-z", "new", {
+			op: "create",
+			kind: "task",
+			title: "Windows audio",
+		});
+		rebuildRecordSearch(root);
+		expect(
+			findStandaloneRecords(root, "windows", true).matches[0],
+		).toMatchObject({ record: item.record, state: "open" });
+		const dir = join(root, ".afol/records/R-z");
+		writeFileSync(join(dir, "work-item.md"), "# Windows external edit");
+		expect(
+			findStandaloneRecords(root, "windows", true).matches.some(
+				(hit) => hit.record === item.record,
+			),
+		).toBe(false);
+	} finally {
+		rmSync(root, { recursive: true });
+	}
+});
+
+test("legacy catalog migrates atomically; scoped reads verify source and durable links on incremental changes", () => {
+	const root = mkdtempSync(join(tmpdir(), "record-scopes-"));
+	try {
+		const session = "rig-work";
+		const directory = join(root, ".afol/wb", session);
+		mkdirSync(directory, { recursive: true });
+		writeFileSync(join(directory, `${session}_task_01.md`), "original");
+		const db = openDb(root);
+		db.exec(
+			"CREATE TABLE record_search(owner TEXT,file TEXT,terms TEXT NOT NULL,PRIMARY KEY(owner,file))",
+		);
+		db.close();
+		const scope = { session };
+		const capture = saveArtifact({
+			root,
+			record: "R-bound",
+			kind: "handoff",
+			text: "Windows rig skinning: inspect frame 7",
+		});
+		const work = changeRecordWork(root, "R-bound", "new", {
+			op: "create",
+			kind: "task",
+			title: "Rig",
+		});
+		for (let i = 0; i < 34; i++)
+			saveArtifact({
+				root,
+				record: `R-decoy-${i}`,
+				kind: "handoff",
+				text: "Windows UI contrast",
+			});
+		rebuildRecordSearch(root);
+		expect(findStandaloneRecords(root, "Windows", true, scope).matches).toEqual(
+			[],
+		);
+		const linked = changeRecordWork(root, "R-bound", work.revision, {
+			op: "attach",
+			session,
+		});
+		expect(linked.index.status).toBe("ok");
+		const hits = findStandaloneRecords(root, "Windows", true, scope).matches;
+		expect(hits).toMatchObject([
+			{
+				record: "R-bound",
+				id: capture.artifact_id,
+				kind: "handoff",
+				state: "open",
+				sessions: [session],
+				digest: capture.content_digest,
+				path: capture.path,
+			},
+		]);
+		const snapshot = openReadOnlyDb(root);
+		try {
+			expect(
+				snapshot?.db
+					.query(
+						"SELECT DISTINCT owner FROM record_search WHERE instr(terms,?) > 0 ORDER BY owner LIMIT 32",
+					)
+					.all("skinning"),
+			).toEqual([{ owner: "R-bound" }]);
+		} finally {
+			snapshot?.close();
+		}
+		const file = join(root, capture.path);
+		writeFileSync(
+			file,
+			readFileSync(file, "utf8").replace("frame 7", "frame 8"),
+		);
+		expect(findStandaloneRecords(root, "Windows", true, scope)).toMatchObject({
+			outcome: "insufficient_coverage",
+			matches: [],
+		});
+		rebuildRecordSearch(root);
+		expect(
+			findStandaloneRecords(root, "frame 8", true, scope).matches,
+		).toHaveLength(1);
+		changeRecordWork(root, "R-bound", linked.revision, {
+			op: "detach",
+			session,
+		});
+		expect(findStandaloneRecords(root, "Windows", true, scope).matches).toEqual(
+			[],
+		);
+	} finally {
+		rmSync(root, { recursive: true });
 	}
 });

@@ -1,13 +1,15 @@
 import type { Database } from "bun:sqlite";
 import { existsSync, opendirSync } from "node:fs";
-import { basename } from "node:path";
+import { basename, join, relative } from "node:path";
 import {
 	enumerateOwnerDirectory,
 	OWNER_ID_RE,
-	readArtifactPage,
+	readArtifactSafeSource,
 	recordsDirectory,
+	resolveOwnerArtifactFile,
 	resolveRecordDirectory,
 } from "../artifacts/inventory";
+import { readRecordWorkMetadata } from "../artifacts/record-work";
 import type { ArtifactSaveReceipt } from "../artifacts/types";
 import { openDb, openProjectionWriter, openReadOnlyDb } from "./db";
 
@@ -25,56 +27,125 @@ export function recordReadLimit(name: string) {
 	return name === "work-item.md" ? 512 * 1024 : 16 * 1024;
 }
 
-export function readRecordText(root: string, dir: string, name: string) {
-	const result = readArtifactPage({
+type Metadata = ReturnType<typeof readRecordWorkMetadata>;
+export type RecordScope = { owner?: string; session?: string };
+export function readRecordText(
+	root: string,
+	dir: string,
+	name: string,
+	size: number,
+) {
+	if (size > recordReadLimit(name)) return null;
+	const result = readArtifactSafeSource({
 		root,
 		ownerDir: dir,
 		relativePath: name,
 		label: name,
-		maxBytes: recordReadLimit(name),
+		expectedBytes: size,
 	});
-	if (!result.wholeSource || result.redactionStatus !== "complete") return null;
+	if (result.content === undefined) return null;
 	const source =
 		name === "work-item.md"
-			? (result.page.content.split("\n<!-- afol-record-history-v1 -->\n")[0] ??
-				"")
-			: result.page.content;
+			? (result.content.split("\n<!-- afol-record-history-v1 -->\n")[0] ?? "")
+			: result.content;
 	const end = source.startsWith("---\n") ? source.indexOf("\n---\n", 4) : -1;
+	const header = end < 0 ? "" : source.slice(0, end);
+	function field(key: string) {
+		const raw = header.match(new RegExp(`^${key}: (.+)$`, "m"))?.[1];
+		if (!raw) return "";
+		try {
+			const value: unknown = JSON.parse(raw);
+			return typeof value === "string" ? value : "";
+		} catch {
+			return raw;
+		}
+	}
+	const body = (end < 0 ? source : source.slice(end + 5))
+		.trim()
+		.replace(/\s+/g, " ");
 	return {
+		body,
 		title:
-			end < 0 ? "" : (source.slice(0, end).match(/^title: (.+)$/m)?.[1] ?? ""),
-		body: (end < 0 ? source : source.slice(end + 5))
-			.trim()
-			.replace(/\s+/g, " "),
+			field("title") ||
+			(name === "work-item.md" ? (source.match(/^# (.+)$/m)?.[1] ?? "") : ""),
+		id: field("id"),
+		kind:
+			field("kind") ||
+			(/(?:^|-)handoff\.md$/.test(name) ? "handoff" : "document"),
+		created: field("created_at"),
+		digest: result.rawDigest,
+		path: relative(root, join(dir, name)),
 	};
 }
-
 function indexFile(
 	db: Database,
 	root: string,
 	id: string,
 	dir: string,
 	file: string,
+	bytes: number,
+	work: Metadata,
 ) {
-	const text = readRecordText(root, dir, file);
-	if (!text) return false;
-	db.query(
-		"INSERT OR REPLACE INTO record_search(owner, file, terms) VALUES(?,?,?)",
-	).run(id, file, [id, file, text.title, text.body].join("\n").toLowerCase());
+	const text = readRecordText(root, dir, file, bytes);
+	if (!text || (file === "work-item.md" && work?.revision !== text.digest))
+		return false;
+	const kind = file === "work-item.md" ? work?.kind : text.kind;
+	db.query(`INSERT OR REPLACE INTO record_search(owner,file,terms,artifact_id,kind,state,subject,excerpt,path,digest,work_revision,updated_at)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+		id,
+		file,
+		[id, file, text.id, text.title, text.body].join("\n").toLowerCase(),
+		text.id || id,
+		kind ?? "document",
+		work?.state ?? "context",
+		text.title,
+		text.body.slice(0, 320),
+		text.path,
+		text.digest,
+		work?.revision ?? "",
+		work?.updatedAt || text.created,
+	);
 	return true;
 }
-
+const orderBy = `CASE state WHEN 'open' THEN 0 WHEN 'context' THEN 1 ELSE 2 END,
+	updated_at DESC,owner,(kind='handoff') DESC,file`;
+const schema = `CREATE TABLE IF NOT EXISTS record_search(owner TEXT NOT NULL,file TEXT NOT NULL,terms TEXT NOT NULL,
+	artifact_id TEXT NOT NULL,kind TEXT NOT NULL,state TEXT NOT NULL,subject TEXT NOT NULL,excerpt TEXT NOT NULL,path TEXT NOT NULL,
+	digest TEXT NOT NULL,work_revision TEXT NOT NULL,updated_at TEXT NOT NULL,PRIMARY KEY(owner,file));
+	CREATE TABLE IF NOT EXISTS record_search_sessions(session TEXT NOT NULL,owner TEXT NOT NULL,PRIMARY KEY(session,owner));
+	CREATE INDEX IF NOT EXISTS record_search_rank ON record_search(${orderBy})`;
+function currentSchema(db: Database) {
+	return Boolean(
+		db
+			.query(
+				"SELECT 1 FROM pragma_table_info('record_search') WHERE name='work_revision'",
+			)
+			.get(),
+	);
+}
+function updateScopes(db: Database, owner: string, work: Metadata) {
+	db.query("DELETE FROM record_search_sessions WHERE owner=?").run(owner);
+	for (const session of work?.sessions ?? [])
+		db.query("INSERT INTO record_search_sessions VALUES(?,?)").run(
+			session,
+			owner,
+		);
+}
 /** The whole projection is replaced in one transaction. Readers see either generation. */
 export function rebuildRecordSearch(root: string) {
 	const records = recordsDirectory(root);
 	const db = openDb(root);
 	try {
-		db.exec(
-			"CREATE TABLE IF NOT EXISTS record_search(owner TEXT, file TEXT, terms TEXT NOT NULL, PRIMARY KEY(owner,file))",
-		);
+		// Announce the first build before obtaining the long rebuild lock. A racing
+		// capture can then report a pending projection while its source stays durable.
+		if (!enabled(db)) db.exec(schema);
 		return db
 			.transaction(() => {
-				db.exec("DELETE FROM record_search");
+				if (!currentSchema(db)) db.exec("DROP TABLE IF EXISTS record_search");
+				db.exec(schema);
+				db.exec(
+					"DELETE FROM record_search; DELETE FROM record_search_sessions",
+				);
 				let scanned = 0;
 				let indexed = 0;
 				let skipped = 0;
@@ -94,6 +165,8 @@ export function rebuildRecordSearch(root: string) {
 							continue;
 						}
 						const { recordDir } = resolveRecordDirectory(root, entry.name);
+						const work = readRecordWorkMetadata(root, entry.name);
+						updateScopes(db, entry.name, work);
 						const inventory = enumerateOwnerDirectory({
 							dir: recordDir,
 							maxEntries: 16,
@@ -107,7 +180,17 @@ export function rebuildRecordSearch(root: string) {
 							bytes += file.bytes;
 							if (bytes > 512 * 1024 * 1024)
 								throw new Error("Record catalog rebuild exceeds 512 MiB");
-							if (indexFile(db, root, entry.name, recordDir, file.name))
+							if (
+								indexFile(
+									db,
+									root,
+									entry.name,
+									recordDir,
+									file.name,
+									file.bytes,
+									work,
+								)
+							)
 								indexed++;
 							else skipped++;
 						}
@@ -124,20 +207,51 @@ export function rebuildRecordSearch(root: string) {
 }
 
 /** A candidate list can omit direct external writes. Every returned hit is read from its source. */
-export function indexedRecordOwners(
+export function indexedRecords(
 	root: string,
 	query: string,
-): string[] | null {
+	scope: RecordScope,
+	preview: boolean,
+) {
 	const snapshot = openReadOnlyDb(root);
 	if (!snapshot) return null;
 	try {
-		if (!enabled(snapshot.db)) return null;
+		if (!currentSchema(snapshot.db)) return null;
+		const clauses = [];
+		const args = [];
+		if (query) {
+			clauses.push("instr(terms,?) > 0");
+			args.push(query);
+		}
+		if (scope.owner) {
+			clauses.push("owner=?");
+			args.push(scope.owner);
+		}
+		if (scope.session) {
+			clauses.push(
+				"owner IN (SELECT owner FROM record_search_sessions WHERE session=?)",
+			);
+			args.push(scope.session);
+		}
+		if (preview)
+			clauses.push(
+				"state!='resolved' AND (kind='handoff' OR file='work-item.md')",
+			);
+		const candidates = `SELECT owner,file,digest,work_revision,state,updated_at,kind
+			FROM record_search WHERE ${clauses.join(" AND ")}`;
+		// A single owner with many handoffs cannot consume the entire menu.
+		const source = preview
+			? `SELECT * FROM (SELECT *, ROW_NUMBER() OVER
+			(PARTITION BY owner ORDER BY ${orderBy}) AS position FROM (${candidates})) WHERE position=1`
+			: candidates;
 		return snapshot.db
-			.query<{ owner: string }, [string]>(
-				"SELECT DISTINCT owner FROM record_search WHERE instr(terms,?) > 0 ORDER BY owner LIMIT 32",
+			.query<
+				{ owner: string; file: string; digest: string; work_revision: string },
+				string[]
+			>(
+				`SELECT owner,file,digest,work_revision FROM (${source}) ORDER BY ${orderBy} LIMIT 32`,
 			)
-			.all(query)
-			.map((row) => row.owner);
+			.all(...args);
 	} finally {
 		snapshot.close();
 	}
@@ -173,7 +287,28 @@ export function refreshRecordSearch(
 		const db = openProjectionWriter(root);
 		try {
 			const { recordDir } = resolveRecordDirectory(root, record);
-			const ok = indexFile(db, root, record, recordDir, file);
+			const ok = db
+				.transaction(() => {
+					if (!currentSchema(db)) return false;
+					const work = readRecordWorkMetadata(root, record);
+					const target = resolveOwnerArtifactFile({
+						dir: recordDir,
+						relativePath: file,
+					});
+					if (
+						!target ||
+						!indexFile(db, root, record, recordDir, file, target.bytes, work)
+					)
+						return false;
+					updateScopes(db, record, work);
+					// The canonical work item governs every artifact owned by this record.
+					if (work)
+						db.query(
+							"UPDATE record_search SET state=?,work_revision=?,updated_at=? WHERE owner=?",
+						).run(work.state, work.revision, work.updatedAt, record);
+					return true;
+				})
+				.immediate();
 			return { status: ok ? "ok" : "pending" };
 		} finally {
 			db.close();

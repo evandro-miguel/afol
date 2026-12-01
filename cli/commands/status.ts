@@ -30,7 +30,10 @@ import {
 	type CatchupReport,
 	computeCatchup,
 } from "../services/workbench/catchup";
-import { findStandaloneRecords } from "../services/workbench/find-records";
+import {
+	findStandaloneRecords,
+	previewStandaloneRecords,
+} from "../services/workbench/find-records";
 import { sessionLifecycleState } from "../services/workbench/lifecycle";
 import {
 	defaultAllowGlobalFallback,
@@ -84,6 +87,7 @@ function taskPlanSummary(
 }
 
 type StatusSnapshot = {
+	standalone?: ReturnType<typeof previewStandaloneRecords>;
 	status: string;
 	task: string;
 	filesWritten: string[];
@@ -118,6 +122,7 @@ type StatusSessionInfo = {
 };
 
 type StatusJsonData = {
+	standalone?: ReturnType<typeof previewStandaloneRecords>;
 	coordination_hint: string;
 	task_action_hint?: string;
 	status: string;
@@ -237,6 +242,7 @@ function writeStatusError(
 
 function parseStatusArgs(args: string[]): {
 	find: string | null;
+	owner: string | undefined;
 	indexed: boolean;
 	proof: boolean;
 	json: boolean;
@@ -246,6 +252,7 @@ function parseStatusArgs(args: string[]): {
 	taskId: string | null;
 } {
 	let find: string | null = null;
+	let owner: string | undefined;
 	let indexed = false;
 	let proof = false;
 	let json = false;
@@ -284,6 +291,13 @@ function parseStatusArgs(args: string[]): {
 			indexed = true;
 			continue;
 		}
+		if (value === "--scope") {
+			const next = values[++index];
+			if (owner || !next || next.startsWith("-"))
+				throw new Error("Expected one record ID for --scope.");
+			owner = next;
+			continue;
+		}
 		if (value === "--find") {
 			const next = values[++index];
 			if (!next || next.startsWith("-") || find !== null)
@@ -318,14 +332,24 @@ function parseStatusArgs(args: string[]): {
 		throw new Error(`Unexpected status argument: ${value}`);
 	}
 
-	if (find !== null && (session || health || catchup || taskId))
+	if ((find !== null || owner) && (health || catchup || taskId))
 		throw new Error(
-			"--find searches standalone records. Use it alone or with --json.",
+			"Standalone search accepts --scope <record-id>, -S <session>, and --json.",
 		);
 	if (indexed && !find) throw new Error("--indexed requires --find <subject>");
 	if (proof && (!session || !taskId || find || health || catchup))
 		throw new Error("--proof requires -S <session> -T <task>");
-	return { json, session, health, catchup, taskId, find, indexed, proof };
+	return {
+		json,
+		session,
+		health,
+		catchup,
+		taskId,
+		find,
+		indexed,
+		proof,
+		owner,
+	};
 }
 
 function resultEnvelope<T extends Record<string, unknown>>(
@@ -959,11 +983,26 @@ export function runStatusCommand(
 			finishMeasurement(output);
 			return 0;
 		}
+		const wantRecords = !parsed.health && !parsed.catchup && !parsed.taskId;
+		const recordsExist =
+			wantRecords &&
+			existsSync(resolveProjectPaths(projectRoot).abs.recordsDir);
+		const session =
+			parsed.session ??
+			(!parsed.owner && recordsExist
+				? resolveEffectiveSession(projectRoot, { allowGlobalFallback: false })
+						?.session
+				: undefined);
+		const scope = {
+			...(parsed.owner ? { owner: parsed.owner } : {}),
+			...(session ? { session } : {}),
+		};
 		if (parsed.find !== null) {
 			const result = findStandaloneRecords(
 				projectRoot,
 				parsed.find,
 				parsed.indexed,
+				scope,
 			);
 			const retryHint =
 				!parsed.indexed &&
@@ -981,7 +1020,8 @@ export function runStatusCommand(
 				: [
 						`STANDALONE RECORDS: ${result.matches.length} match(es); coverage=${result.coverage}`,
 						...result.matches.map(
-							(hit) => `${hit.record} ${hit.artifact} — ${hit.excerpt}`,
+							(hit) =>
+								`${hit.record} [${hit.state}, ${hit.kind}] ${hit.artifact} — ${hit.excerpt}`,
 						),
 						...(retryHint ? [retryHint] : []),
 						...(result.coverage === "partial"
@@ -1000,6 +1040,21 @@ export function runStatusCommand(
 			parsed.catchup,
 			loadedProject,
 		);
+		if (wantRecords && (recordsExist || parsed.owner)) {
+			const preview = previewStandaloneRecords(projectRoot, scope);
+			if (
+				preview.matches.length === 1 &&
+				snapshot.safeNextAction === "afol s --find <subject>"
+			)
+				snapshot.safeNextAction = `afol s --scope ${preview.matches[0]?.record}`;
+			if (
+				preview.matches.length ||
+				preview.coverage === "partial" ||
+				parsed.owner ||
+				parsed.session
+			)
+				snapshot.standalone = preview;
+		}
 	} catch (error) {
 		return writeStatusError(error, parsed.json, io);
 	}
@@ -1011,6 +1066,7 @@ export function runStatusCommand(
 		const next = capList(snapshot.next);
 		const data: StatusJsonData = {
 			coordination_hint: COORDINATION_HINT,
+			...(snapshot.standalone ? { standalone: snapshot.standalone } : {}),
 			...(snapshot.task !== "none"
 				? { task_action_hint: TASK_ACTION_HINT }
 				: {}),
@@ -1085,6 +1141,15 @@ export function runStatusCommand(
 
 	const output = [
 		formatCompact(snapshot),
+		...(snapshot.standalone
+			? [
+					`STANDALONE: ${snapshot.standalone.outcome}; coverage=${snapshot.standalone.coverage}`,
+					...snapshot.standalone.matches.map(
+						(hit) =>
+							`${hit.record} [${hit.state}, ${hit.kind}] ${hit.artifact} — ${hit.excerpt}`,
+					),
+				]
+			: []),
 		`COORDINATION: ${COORDINATION_HINT}`,
 		...(snapshot.task !== "none" ? [TASK_ACTION_HINT] : []),
 	].join("\n");

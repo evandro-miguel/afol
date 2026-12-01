@@ -2,10 +2,17 @@
 
 ## Purpose
 
-This repository uses AFOL to keep work, decisions, and evidence resumable across coding-agent harnesses.
+AFOL keeps work, decisions, and evidence resumable across coding-agent harnesses.
 Project code and docs remain the product; AFOL stores operational context needed to continue work.
 
 Replace this section with the project's purpose, users, and primary constraints.
+
+## Inspect and resume
+
+Trivial lookups need no AFOL administration. To resume work, run `afol s` once.
+Find a handoff with `afol s --find <subject>`. Scope by `-S <session>` or `--scope <record>`.
+Save a handoff with `afol artifact save --standalone --kind handoff --text "<next check and owner status>"`.
+Resume the active task before starting another. Use `afol preflight` for integrity-sensitive work.
 
 ## Canonical paths
 
@@ -34,12 +41,6 @@ builds, and fixtures may use disposable scratch; retained acceptance logs/result
 associated session. `afol v project` checks known session-linked declarations in configured temporary
 roots: confirmed misplaced artifacts fail, uncertain legacy candidates warn. This bounded check does
 not watch or prevent arbitrary external harness writes.
-
-## Inspect and resume
-
-Trivial lookups need no AFOL administration. To resume work, run `afol s` once.
-Find an ephemeral handoff with `afol s --find <subject>`. Save one with `afol artifact save --standalone --kind handoff --text "<next check and owner status>"`.
-Resume active work before opening another task. Use `-S <session>` for explicit or ambiguous scope and `afol preflight` for integrity-sensitive operations.
 
 ## Coordinate writes
 

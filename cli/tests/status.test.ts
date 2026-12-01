@@ -15,6 +15,8 @@ import {
 	setCatchupComputerForTests,
 	setHealthComputerForTests,
 } from "../commands/status";
+import { changeRecordWork } from "../services/artifacts/record-work";
+import { saveArtifact } from "../services/artifacts/storage";
 import {
 	readHotPathCountersForTests,
 	readHotPathMeasurementsForTests,
@@ -25,6 +27,7 @@ import * as workbenchIndexModule from "../services/local-state/workbench-index";
 import { rebuildWorkBenchIndex } from "../services/local-state/workbench-index";
 import * as projectRootModule from "../services/project/root";
 import { rebuildPstrIndex } from "../services/pstr/builder";
+import { rebuildRecordSearch } from "../services/state/record-search";
 import { collectGlobalStatusFindings } from "../services/status/global-findings";
 import type { CatchupReport } from "../services/workbench/catchup";
 import { bindSession } from "../services/workbench/session-context";
@@ -1660,6 +1663,89 @@ describe("status command", () => {
 });
 
 describe("standalone resumption", () => {
+	test("plain status returns a unique handoff and owner-scoped status skips unrelated fronts", () => {
+		const root = createNoSessionFixture();
+		try {
+			const query = (args: string[]) => {
+				const output = captureIo();
+				expect(runStatusCommand(root, [...args, "-j"], output.io)).toBe(0);
+				return JSON.parse(output.stdout[0] ?? "").data;
+			};
+			const put = (id: string, text: string) => {
+				const dir = join(root, ".afol/records", id);
+				mkdirSync(dir, { recursive: true });
+				writeFileSync(join(dir, "handoff.md"), text);
+			};
+			put("R-rig", "Run the deformation preview");
+			expect(query([]).standalone?.matches).toMatchObject([
+				{
+					record: "R-rig",
+					excerpt: "Run the deformation preview",
+					state: "context",
+				},
+			]);
+			put("R-ui", "Check panel contrast");
+			expect(query([]).standalone?.outcome).toBe("alternatives");
+			expect(query(["--scope", "R-rig"]).standalone?.matches).toMatchObject([
+				{ record: "R-rig" },
+			]);
+			expect(query(["--find", "contrast", "--scope", "R-rig"]).matches).toEqual(
+				[],
+			);
+		} finally {
+			rmSync(root, { recursive: true });
+		}
+	});
+
+	test("explicit session previews its handoff despite a newer unrelated front", () => {
+		const root = createNoSessionFixture();
+		try {
+			const session = "rig-session";
+			createOpenSession(root, session);
+			const rig = saveArtifact({
+				root,
+				record: "R-rig",
+				kind: "handoff",
+				text: "Windows rig: inspect frame 9",
+			});
+			const work = changeRecordWork(root, "R-rig", "new", {
+				op: "create",
+				kind: "task",
+				title: "Windows",
+			});
+			changeRecordWork(root, work.record, work.revision, {
+				op: "attach",
+				session,
+			});
+			saveArtifact({
+				root,
+				record: "R-ui",
+				kind: "handoff",
+				text: "Windows UI: inspect contrast",
+			});
+			function inspect() {
+				const captured = captureIo();
+				expect(runStatusCommand(root, ["-S", session, "-j"], captured.io)).toBe(
+					0,
+				);
+				return JSON.parse(captured.stdout[0] ?? "").data.standalone;
+			}
+			const primary = inspect();
+			expect(primary.matches).toMatchObject([
+				{
+					id: rig.artifact_id,
+					record: "R-rig",
+					excerpt: "Windows rig: inspect frame 9",
+					state: "open",
+				},
+			]);
+			rebuildRecordSearch(root);
+			expect(inspect().matches).toEqual(primary.matches);
+		} finally {
+			rmSync(root, { recursive: true });
+		}
+	});
+
 	test("reports all matching fronts, preserves ambiguous decisions and points at the primary record", () => {
 		const root = createNoSessionFixture();
 		try {
@@ -1726,7 +1812,7 @@ describe("standalone resumption", () => {
 			expect(
 				runStatusCommand(
 					root,
-					["--find", "absent", "-S", "other"],
+					["--find", "absent", "--health"],
 					captureIo().io,
 				),
 			).toBe(2);
