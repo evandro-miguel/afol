@@ -9,8 +9,9 @@ import {
 	recordsDirectory,
 	resolveOwnerArtifactFile,
 	resolveRecordDirectory,
+	sanitizeArtifactSource,
 } from "../artifacts/inventory";
-import { readRecordWorkMetadata } from "../artifacts/record-work";
+import { readRecordWorkSnapshot } from "../artifacts/record-work";
 import type { ArtifactSaveReceipt } from "../artifacts/types";
 import { openDb, openProjectionWriter, openReadOnlyDb } from "./db";
 
@@ -28,27 +29,35 @@ export function recordReadLimit(name: string) {
 	return name === "work-item.md" ? 512 * 1024 : 16 * 1024;
 }
 
-type Metadata = ReturnType<typeof readRecordWorkMetadata>;
+type WorkSnapshot = ReturnType<typeof readRecordWorkSnapshot>;
 export type RecordScope = { owner?: string; session?: string };
 export function readRecordText(
 	root: string,
 	dir: string,
 	name: string,
 	size: number,
+	work: WorkSnapshot,
 ) {
 	if (size > recordReadLimit(name)) return null;
-	const result = readArtifactSafeSource({
-		root,
-		ownerDir: dir,
-		relativePath: name,
-		label: name,
-		expectedBytes: size,
-	});
+	const isWorkItem = name === "work-item.md";
+	if (isWorkItem && work?.bytes.length !== size) return null;
+	const result =
+		isWorkItem && work
+			? {
+					content: sanitizeArtifactSource(work.bytes),
+					rawDigest: work.revision,
+				}
+			: readArtifactSafeSource({
+					root,
+					ownerDir: dir,
+					relativePath: name,
+					label: name,
+					expectedBytes: size,
+				});
 	if (result.content === undefined) return null;
-	const source =
-		name === "work-item.md"
-			? (result.content.split("\n<!-- afol-record-history-v1 -->\n")[0] ?? "")
-			: result.content;
+	const source = isWorkItem
+		? (result.content.split("\n<!-- afol-record-history-v1 -->\n")[0] ?? "")
+		: result.content;
 	const end = source.startsWith("---\n") ? source.indexOf("\n---\n", 4) : -1;
 	const header = end < 0 ? "" : source.slice(0, end);
 	function field(key: string) {
@@ -85,9 +94,9 @@ function indexFile(
 	dir: string,
 	file: string,
 	bytes: number,
-	work: Metadata,
+	work: WorkSnapshot,
 ) {
-	const text = readRecordText(root, dir, file, bytes);
+	const text = readRecordText(root, dir, file, bytes, work);
 	if (!text || (file === "work-item.md" && work?.revision !== text.digest))
 		return false;
 	const kind = file === "work-item.md" ? work?.kind : text.kind;
@@ -124,7 +133,7 @@ function currentSchema(db: Database) {
 			.get(),
 	);
 }
-function updateScopes(db: Database, owner: string, work: Metadata) {
+function updateScopes(db: Database, owner: string, work: WorkSnapshot) {
 	db.query("DELETE FROM record_search_sessions WHERE owner=?").run(owner);
 	for (const session of work?.sessions ?? [])
 		db.query("INSERT INTO record_search_sessions VALUES(?,?)").run(
@@ -149,7 +158,7 @@ function rebuildOwner(
 	budget: RebuildBudget,
 ): { indexed: number; skipped: number } {
 	const { recordDir } = resolveRecordDirectory(root, owner);
-	const work = readRecordWorkMetadata(root, owner);
+	const work = readRecordWorkSnapshot(root, owner);
 	const previous = db
 		.query<{ file: string }, [string]>(
 			"SELECT file FROM record_search WHERE owner=?",
@@ -164,14 +173,14 @@ function rebuildOwner(
 	});
 	let indexed = 0;
 	let skipped = inventory.unsupportedCount + Number(!inventory.complete);
-	const files = [...inventory.files];
+	const files: { name: string; bytes: number }[] = [...inventory.files];
 	const listed = new Set(files.map((file) => file.name));
 	for (const name of previous) {
 		if (listed.has(name)) continue;
-		const target = resolveOwnerArtifactFile({
-			dir: recordDir,
-			relativePath: name,
-		});
+		const target =
+			name === "work-item.md" && work
+				? { name, bytes: work.bytes.length }
+				: resolveOwnerArtifactFile({ dir: recordDir, relativePath: name });
 		if (target) {
 			files.push(target);
 			listed.add(name);
@@ -351,7 +360,7 @@ export function refreshRecordSearch(
 			const ok = db
 				.transaction(() => {
 					if (!currentSchema(db)) return false;
-					const work = readRecordWorkMetadata(root, record);
+					const work = readRecordWorkSnapshot(root, record);
 					const target = resolveOwnerArtifactFile({
 						dir: recordDir,
 						relativePath: file,

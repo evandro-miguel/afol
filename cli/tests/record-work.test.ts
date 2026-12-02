@@ -237,16 +237,37 @@ test("an interrupted work-item publish stays readable and an exact retry settles
 			title: "Healthy",
 		});
 		const dir = join(root, ".afol/records/R-crash");
+		expect(rebuildRecordSearch(root).indexed).toBe(2);
 		// Process death between publish's link and its temp cleanup.
 		linkSync(join(dir, "work-item.md"), join(dir, ".work-item.md.tmp"));
 		expect(showRecordWork(root, "R-crash")).toMatchObject({
 			title: "Crashed",
 			revision: created.revision,
 		});
-		expect(() => rebuildRecordSearch(root)).not.toThrow();
+		for (const indexed of [false, true]) {
+			expect(findStandaloneRecords(root, "Crashed", indexed).matches).toEqual([
+				expect.objectContaining({
+					record: "R-crash",
+					digest: created.revision,
+				}),
+			]);
+		}
+		expect(rebuildRecordSearch(root).indexed).toBe(2);
+		expect(findStandaloneRecords(root, "Crashed", true).matches).toHaveLength(
+			1,
+		);
 		expect(create()).toMatchObject({ replayed: true });
 		expect(existsSync(join(dir, ".work-item.md.tmp"))).toBe(false);
 		expect(fs.statSync(join(dir, "work-item.md")).nlink).toBe(1);
+
+		// An unrelated hard link is not a publication pair.
+		linkSync(join(dir, "work-item.md"), join(dir, ".unrelated.tmp"));
+		writeFileSync(join(dir, ".work-item.md.tmp"), "not the same inode");
+		expect(() => showRecordWork(root, "R-crash")).toThrow(/unexpected links/);
+		for (const indexed of [false, true])
+			expect(findStandaloneRecords(root, "Crashed", indexed).matches).toEqual(
+				[],
+			);
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}

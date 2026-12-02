@@ -1031,37 +1031,38 @@ export function readArtifactSafeSource(input: {
 	);
 	if (full.range.totalBytes !== input.expectedBytes)
 		throw new ArtifactSourceChangedError();
-	const totalBytes = full.range.totalBytes;
+	const bytes = full.range.bytes;
+	const content = sanitizeArtifactSource(bytes);
+	return {
+		redactionStatus:
+			content === undefined ? "withheld_invalid_utf8" : "complete",
+		...(content === undefined ? {} : { content }),
+		rawDigest: digestBytes(bytes),
+		readBytes: bytes.byteLength,
+		sourceBytes: full.range.totalBytes,
+		scannedBytes: bytes.byteLength,
+		sourceIdentityDigest: full.identity,
+	};
+}
+
+/** Sanitize a complete, already verified artifact snapshot. */
+export function sanitizeArtifactSource(bytes: Buffer): string | undefined {
+	if (bytes.byteLength > MAX_REDACTION_CONTEXT_BYTES)
+		throw new Error("artifact source exceeds the redaction context budget");
 	try {
-		const decoded = decodeCompleteUtf8(full.range.bytes);
+		const decoded = decodeCompleteUtf8(bytes);
 		const spans = byteRedactionSpans(
 			decoded.text,
 			decoded.unitStartByte,
 			decoded.unitEndByte,
 		);
-		const safeBytes = redactedPageBytes(full.range.bytes, 0, spans);
-		return {
-			redactionStatus: "complete",
-			content: new TextDecoder("utf-8", {
-				fatal: true,
-				ignoreBOM: true,
-			}).decode(safeBytes),
-			rawDigest: digestBytes(full.range.bytes),
-			readBytes: full.range.bytes.byteLength,
-			sourceBytes: totalBytes,
-			scannedBytes: full.range.bytes.byteLength,
-			sourceIdentityDigest: full.identity,
-		};
+		return new TextDecoder("utf-8", {
+			fatal: true,
+			ignoreBOM: true,
+		}).decode(redactedPageBytes(bytes, 0, spans));
 	} catch (error) {
 		if (!(error instanceof TypeError)) throw error;
-		return {
-			redactionStatus: "withheld_invalid_utf8",
-			rawDigest: digestBytes(full.range.bytes),
-			readBytes: full.range.bytes.byteLength,
-			sourceBytes: totalBytes,
-			scannedBytes: full.range.bytes.byteLength,
-			sourceIdentityDigest: full.identity,
-		};
+		return undefined;
 	}
 }
 

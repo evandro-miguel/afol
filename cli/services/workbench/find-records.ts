@@ -5,7 +5,7 @@ import {
 	resolveOwnerArtifactFile,
 	resolveRecordDirectory,
 } from "../artifacts/inventory";
-import { readRecordWorkMetadata } from "../artifacts/record-work";
+import { readRecordWorkSnapshot } from "../artifacts/record-work";
 import {
 	indexedRecords,
 	type RecordScope,
@@ -84,7 +84,7 @@ function searchRecords(
 				partial ||= Boolean(rows);
 				continue;
 			}
-			const work = readRecordWorkMetadata(root, record);
+			const work = readRecordWorkSnapshot(root, record);
 			if (scope.session && !work?.sessions.includes(scope.session)) continue;
 			if (preview && work?.state === "resolved") continue;
 			const indexedFiles = rows?.filter((row) => row.owner === record);
@@ -97,7 +97,12 @@ function searchRecords(
 			const files =
 				inventory?.files ??
 				indexedFiles?.map((row) =>
-					resolveOwnerArtifactFile({ dir: recordDir, relativePath: row.file }),
+					row.file === "work-item.md" && work
+						? { name: row.file, bytes: work.bytes.length }
+						: resolveOwnerArtifactFile({
+								dir: recordDir,
+								relativePath: row.file,
+							}),
 				) ??
 				[];
 			for (const file of files) {
@@ -110,7 +115,13 @@ function searchRecords(
 					continue;
 				}
 				remaining -= file.bytes;
-				const text = readRecordText(root, recordDir, file.name, file.bytes);
+				const text = readRecordText(
+					root,
+					recordDir,
+					file.name,
+					file.bytes,
+					work,
+				);
 				const expected = indexedFiles?.find((row) => row.file === file.name);
 				if (
 					!text ||

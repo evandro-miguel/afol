@@ -115,14 +115,19 @@ function load(root: string, record: string) {
 		);
 		if (data.record !== record || format(data) !== raw)
 			throw new Error("Work record identity or rendered state diverged.");
-		return { data, revision: digestBytes(read.bytes), item: project(data) };
+		return {
+			data,
+			revision: digestBytes(read.bytes),
+			item: project(data),
+			bytes: read.bytes,
+		};
 	} finally {
 		handle?.close();
 	}
 }
 
-/** Read only validated primary work history, including every linked execution session. */
-export function readRecordWorkMetadata(root: string, record: string) {
+/** Read a validated snapshot of primary work history and its search metadata. */
+export function readRecordWorkSnapshot(root: string, record: string) {
 	const current = load(root, record);
 	if (!current) return null;
 	return {
@@ -130,6 +135,7 @@ export function readRecordWorkMetadata(root: string, record: string) {
 		kind: current.item.kind,
 		sessions: current.item.execution_sessions,
 		revision: current.revision,
+		bytes: current.bytes,
 		updatedAt: current.data.events.at(-1)?.at ?? "",
 	};
 }
