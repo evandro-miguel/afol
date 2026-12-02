@@ -36,6 +36,7 @@ import { PendingCriteriaError } from "../services/workbench/plan-completion";
 import {
 	acceptPendingPlanCriterion,
 	addPendingPlanCriterion,
+	dropPendingCriteriaForTask,
 	PLAN_HISTORY_ANCHOR_FILE,
 	planCriteriaForCompletion,
 	readSessionPlan,
@@ -1488,6 +1489,93 @@ describe("legacy plans and scoped plan problems", () => {
 			rmSync(root, { recursive: true, force: true });
 		}
 	});
+
+	test.each(["add", "transfer", "accept", "drop"] as const)(
+		"first amendment preserves legacy settlements (%s)",
+		(operation) => {
+			const root = createRoot("legacy-amendment");
+			try {
+				const { session, planPath } = cliSession(root, [
+					"implementation",
+					"review",
+				]);
+				writeFileSync(
+					planPath,
+					readFileSync(planPath, "utf8") +
+						"\n## Pending Criteria\n\n- [x] T-01: Legacy review\n- [-] T-02: Legacy drop\n- [ ] T-02: Pending review\n",
+				);
+				const request = {
+					session,
+					criterion: "Pending review",
+					toTask: "T-02",
+					expectedPreviousHash: readSessionPlan(root, session).plan_hash,
+				};
+				switch (operation) {
+					case "add":
+						addPendingPlanCriterion(root, {
+							...request,
+							criterion: "New review",
+						});
+						break;
+					case "transfer":
+						transferPendingPlanCriterion(root, {
+							...request,
+							fromTask: "T-02",
+							toTask: "T-01",
+						});
+						break;
+					case "accept": {
+						startTask(root, { session, taskId: "T-02" });
+						const evidence = recordEvidence(root, {
+							session,
+							taskId: "T-02",
+							command: "ls",
+							result: "passed",
+							exitCode: 0,
+							provenance: "observed",
+						});
+						acceptPendingPlanCriterion(root, {
+							...request,
+							evidenceId: evidence.id,
+						});
+						break;
+					}
+					case "drop":
+						expect(
+							dropPendingCriteriaForTask(root, {
+								session,
+								taskId: "T-02",
+								reason: "Owner cancelled",
+							})?.dropped,
+						).toEqual(["Pending review"]);
+						break;
+				}
+				expect(readSessionPlan(root, session)).toMatchObject({
+					integrity: "current",
+					revision: 1,
+				});
+				addPendingPlanCriterion(root, {
+					...request,
+					criterion: "Follow-up",
+					expectedPreviousHash: readSessionPlan(root, session).plan_hash,
+				});
+				expect(readSessionPlan(root, session)).toMatchObject({
+					integrity: "current",
+					revision: 2,
+				});
+				const plan = readFileSync(planPath, "utf8");
+				expect(plan).toContain("- [x] T-01: Legacy review");
+				expect(plan).toContain("- [-] T-02: Legacy drop");
+				writeFileSync(
+					planPath,
+					plan.replace("- [ ] T-02: Follow-up", "- [x] T-02: Follow-up"),
+				);
+				expect(readSessionPlan(root, session).integrity).toBe("diverged");
+			} finally {
+				rmSync(root, { recursive: true, force: true });
+			}
+		},
+	);
 
 	test.each([
 		"## Pending Criteria\n\n- [ ] T-01: Must review natively\n",

@@ -82,6 +82,8 @@ export type SessionPlanAmendment = {
 	previous_criteria_hash?: string;
 	/** Digest of the criteria entries after this amendment (absent in v1 rows). */
 	criteria_hash?: string;
+	/** First amendment only: digest of criteria already settled in the legacy plan. */
+	legacy_settled_hash?: string;
 	request_hash: string;
 	action:
 		| "add_pending_criterion"
@@ -485,8 +487,8 @@ function parsePlan(text: string): ParsedPlan {
 	const criteriaHash = criteriaDigest(criteria);
 	const last = amendments.at(-1);
 	// Once AFOL manages the plan, a closed criterion needs the history row that
-	// closed it. Legacy plans without any history marker keep hand-checked entries.
-	const unrecorded = criteria.find(
+	// closed it, or must belong to the exact legacy baseline recorded on migration.
+	const unrecorded = criteria.filter(
 		(entry) =>
 			anyHistoryMarker &&
 			entry.status !== "pending" &&
@@ -500,8 +502,12 @@ function parsePlan(text: string): ParsedPlan {
 							: "drop_pending_criterion"),
 			),
 	);
-	const problem = unrecorded
-		? `criterion ${JSON.stringify(unrecorded.criterion)} for ${unrecorded.task_id} is marked ${unrecorded.status} without a matching AFOL ${unrecorded.status === "complete" ? "acceptance" : "drop"} in the plan history; restore "- [ ]" on line ${unrecorded.lineIndex + 1} and record the decision with afol ss plan amend.`
+	const unmatched =
+		amendments[0]?.legacy_settled_hash === criteriaDigest(unrecorded)
+			? undefined
+			: unrecorded[0];
+	const problem = unmatched
+		? `criterion ${JSON.stringify(unmatched.criterion)} for ${unmatched.task_id} is marked ${unmatched.status} without a matching AFOL ${unmatched.status === "complete" ? "acceptance" : "drop"} in the plan history; restore "- [ ]" on line ${unmatched.lineIndex + 1} and record the decision with afol ss plan amend.`
 		: null;
 	const integrity =
 		!problem &&
@@ -679,6 +685,10 @@ function parseHistoryEntry(input: unknown, line: number): SessionPlanAmendment {
 		(value.criteria_hash !== undefined &&
 			(!validHash(value.criteria_hash) ||
 				!validHash(value.previous_criteria_hash))) ||
+		(value.legacy_settled_hash !== undefined &&
+			(value.revision !== 1 ||
+				!validHash(value.criteria_hash) ||
+				!validHash(value.legacy_settled_hash))) ||
 		(action !== "add_pending_criterion" &&
 			action !== "transfer_pending_criterion" &&
 			action !== "accept_pending_criterion" &&
@@ -711,6 +721,9 @@ function parseHistoryEntry(input: unknown, line: number): SessionPlanAmendment {
 					previous_criteria_hash: value.previous_criteria_hash as string,
 					criteria_hash: value.criteria_hash,
 				}
+			: {}),
+		...(typeof value.legacy_settled_hash === "string"
+			? { legacy_settled_hash: value.legacy_settled_hash }
 			: {}),
 		request_hash: value.request_hash as string,
 		action: action as SessionPlanAmendment["action"],
@@ -1222,6 +1235,9 @@ function applyChange(
 		edited = `${edited}${parsed.newline}`;
 	}
 	const editedParsed = parsePlan(edited);
+	const legacySettled = parsed.history
+		? []
+		: parsed.criteria.filter((entry) => entry.status !== "pending");
 	const amendment: SessionPlanAmendment = {
 		revision: parsed.amendments.length + 1,
 		previous_hash: sha256(plan),
@@ -1233,6 +1249,9 @@ function applyChange(
 		),
 		previous_criteria_hash: parsed.criteriaHash,
 		criteria_hash: editedParsed.criteriaHash,
+		...(legacySettled.length > 0
+			? { legacy_settled_hash: criteriaDigest(legacySettled) }
+			: {}),
 		request_hash: requestHash,
 		action:
 			change.kind === "add"
