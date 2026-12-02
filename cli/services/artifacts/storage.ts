@@ -667,10 +667,7 @@ export function pendingArtifacts(root: string, after?: string) {
 		}[] = [];
 		handle.visitNames((name) => {
 			if (after !== undefined && name <= after) return;
-			if (!/^[a-f0-9]{64}\.json$/.test(name)) {
-				partial = true;
-				return;
-			}
+			if (!/^[a-f0-9]{64}\.json$/.test(name)) return;
 			let candidate: (typeof candidates)[number] | undefined;
 			try {
 				const marker = readMarker(root, join(directory, name));

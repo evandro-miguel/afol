@@ -347,6 +347,7 @@ describe.skipIf(process.platform !== "linux")(
 						}),
 					);
 				}
+				fs.writeFileSync(join(directory, "zz-not-a-marker"), "stray");
 				const first = pendingArtifacts(root);
 				expect(first.pending).toHaveLength(8);
 				expect(first.coverage).toBe("partial");
@@ -357,6 +358,7 @@ describe.skipIf(process.platform !== "linux")(
 				expect(second.pending).toHaveLength(1);
 				expect(second.coverage).toBe("complete");
 				expect(second.next_cursor).toBeNull();
+				expect(second.skipped_markers).toBe(0);
 			} finally {
 				removeEvolutionTestRoot(root);
 			}
