@@ -1489,6 +1489,36 @@ describe("legacy plans and scoped plan problems", () => {
 		}
 	});
 
+	test.each([
+		"## Pending Criteria\n\n- [ ] T-01: Must review natively\n",
+		"- [ ] T-01: Must review natively\n",
+	])("an unclosed fence cannot hide criteria from done (%j)", (hidden) => {
+		const root = createRoot("unclosed-fence");
+		try {
+			const session = cliSession(root, ["implementation", "unrelated"]);
+			writeFileSync(
+				session.planPath,
+				readFileSync(session.planPath, "utf8") +
+					"\n## Notes\n\n```text\nexample\n\n" +
+					hidden,
+			);
+			for (const taskId of ["T-01", "T-02"]) {
+				startTask(root, { session: session.session, taskId });
+			}
+			const complete = (taskId: string) =>
+				completeObservedTask(root, {
+					session: session.session,
+					taskId,
+					command: "ls",
+					exitCode: 0,
+				});
+			expect(() => complete("T-01")).toThrow(/unclosed code fence/);
+			expect(complete("T-02").done).toBeDefined();
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
 	test("wrapping the history in a fence stays detected once criteria exist", async () => {
 		const root = createRoot("fence-hides-history");
 		try {

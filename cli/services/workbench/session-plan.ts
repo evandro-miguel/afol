@@ -349,6 +349,19 @@ function parsePlan(text: string): ParsedPlan {
 				: `session plan amendment history marker at line ${fenced + 1} is inside the code fence opened at line ${fenceLine}; remove the quoted marker or move the history block out of the fence.`,
 		);
 	}
+	if (unclosedFenceIndex !== null) {
+		const hidden = lines.findIndex(
+			(line) =>
+				line.fenceIndex === unclosedFenceIndex &&
+				(line.text.trim() === PENDING_CRITERIA_HEADING ||
+					CRITERION_RE.test(line.text)),
+		);
+		if (hidden >= 0) {
+			conflict(
+				`session plan criteria at line ${hidden + 1} are hidden by the unclosed code fence opened at line ${unclosedFenceIndex + 1}; close that fence.`,
+			);
+		}
+	}
 	let history: ParsedPlan["history"] = null;
 	const amendments: SessionPlanAmendment[] = [];
 	const openIndex = openIndexes[0];

@@ -159,7 +159,8 @@ export function readPlanCriteriaGate(
 		!anchored &&
 		!(
 			text?.includes("## Pending Criteria") ||
-			text?.includes("<!-- afol:session-plan-history:v1")
+			text?.includes("<!-- afol:session-plan-history:v1") ||
+			(text && /^\s*- \[[ xX-]\] T-\d{2,3}: .+$/m.test(text))
 		)
 	) {
 		return EMPTY_GATE;
