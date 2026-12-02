@@ -52,6 +52,13 @@ describe("help formatter", () => {
 			"Full catalog: afol help --for execution|planning|maintenance",
 		);
 		expect(help).toContain("afol help <command>");
+		expect(help).toContain(
+			"Plan changes: afol ss plan show -S <session> -j; afol help ss",
+		);
+		expect(help).toContain(
+			"Session proof: afol ss -j, then afol s --proof -S <session> -T <task> -j",
+		);
+
 		expect(help).toContain("Flags");
 		expect(help).toContain("Side effects");
 		expect(help).toContain("read=none");

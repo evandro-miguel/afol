@@ -1833,6 +1833,29 @@ describe("standalone resumption", () => {
 		}
 	});
 
+	test("an empty standalone search points to session proof without changing coverage", () => {
+		const root = createNoSessionFixture();
+		try {
+			const commands = ["--find", "missing proof"];
+			const json = captureIo();
+			expect(runStatusCommand(root, [...commands, "-j"], json.io)).toBe(0);
+			expect(JSON.parse(json.stdout[0] ?? "{}").data).toMatchObject({
+				scope: "standalone_records",
+				coverage: "complete",
+				outcome: "no_candidate",
+				matches: [],
+				session_proof_hint: expect.stringContaining("afol ss -j"),
+			});
+			const text = captureIo();
+			expect(runStatusCommand(root, commands, text.io)).toBe(0);
+			expect(text.stdout[0]).toContain(
+				"afol s --proof -S <session> -T <task> -j",
+			);
+		} finally {
+			rmSync(root, { recursive: true });
+		}
+	});
+
 	test("marks oversized records as partial and refuses ambiguous selectors", () => {
 		const root = createNoSessionFixture();
 		try {

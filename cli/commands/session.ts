@@ -49,6 +49,7 @@ import {
 import { runSessionDependenciesCommand } from "./session-dependencies";
 import { runSessionIntentCommand } from "./session-intent";
 import { runSessionPlanCommand } from "./session-plan";
+import { SESSION_PROOF_COMMAND } from "./workbench/hints";
 
 type ActionResult = {
 	data: Record<string, unknown>;
@@ -549,6 +550,9 @@ function listSessions(projectRoot: string, debug: boolean): ActionResult {
 		is_global_active: globalActiveSession === binding.session,
 	}));
 	const openSessions = collectOpenWorkbenchSessions(projectRoot);
+	const proofHint = openSessions.length
+		? `Retained proof: ${SESSION_PROOF_COMMAND}. Task IDs: afol ss ready -S <session> -j.`
+		: undefined;
 	const openSessionsLine = formatOpenSessionsLine(openSessions);
 	return {
 		data: {
@@ -571,6 +575,7 @@ function listSessions(projectRoot: string, debug: boolean): ActionResult {
 				openSessions.length - OPEN_SESSION_LIST_LIMIT,
 			),
 			bindings,
+			...(proofHint ? { proof_hint: proofHint } : {}),
 		},
 		lines: [
 			"session list:",
@@ -580,6 +585,7 @@ function listSessions(projectRoot: string, debug: boolean): ActionResult {
 			`  context session: ${contextSession ?? "(none)"}${contextSessionState && contextSessionState !== "open" ? ` (ignored: ${contextSessionState})` : ""}`,
 			`  effective session: ${effective ? `${effective.session} (${effective.source})` : "(none)"}`,
 			...(openSessionsLine ? [openSessionsLine] : []),
+			...(proofHint ? [`  ${proofHint}`] : []),
 			...(contextFileState === "corrupt"
 				? [
 						"  context file: corrupt (bindings unavailable; switch repairs it, and new repairs it in a Git context)",

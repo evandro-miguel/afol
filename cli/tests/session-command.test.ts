@@ -1319,6 +1319,7 @@ describe("afol session command", () => {
 			expect(await runSessionCommand("list", [], root, text.io)).toBe(0);
 			const textOutput = text.stdout.join("\n");
 			expect(textOutput).toContain("open sessions: OPEN-A, OPEN-B");
+			expect(textOutput).toContain("afol s --proof -S <session> -T <task> -j");
 			expect(textOutput).toContain("- OPEN-A branch=");
 			expect(textOutput).not.toContain("CLOSED-HIST");
 			expect(textOutput).not.toContain("BROKEN-DIR");
@@ -1335,6 +1336,10 @@ describe("afol session command", () => {
 				};
 			};
 			expect(payload.data.open_sessions).toEqual(["OPEN-A", "OPEN-B"]);
+			expect(payload.data).toHaveProperty(
+				"proof_hint",
+				expect.stringContaining("afol ss ready"),
+			);
 			expect(payload.data.open_sessions_omitted).toBe(0);
 			expect(payload.data.bindings.map((binding) => binding.session)).toEqual([
 				"OPEN-A",

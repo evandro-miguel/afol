@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { runSessionCommand } from "../commands/session";
+import { runStatusCommand } from "../commands/status";
 import {
 	agentOperationContext,
 	defaultOperationContext,
@@ -400,10 +401,36 @@ describe("native session plan amendments", () => {
 				from_task: "T-01",
 				to_task: "T-02",
 			});
+			const scopedStatus = captureIo();
+			const resumeCommand = `afol s -S ${session} -T T-01 -j`;
+			expect(
+				runStatusCommand(
+					root,
+					resumeCommand.split(" ").slice(2),
+					scopedStatus.io,
+				),
+			).toBe(0);
+			const implicitStatus = captureIo();
+			expect(
+				runStatusCommand(root, ["-T", "T-01", "-j"], implicitStatus.io),
+			).toBe(0);
+			for (const status of [scopedStatus, implicitStatus]) {
+				expect(JSON.parse(status.stdout[0] ?? "{}").data).toMatchObject({
+					status: "pending",
+					task: "T-01",
+					plan: {
+						transfers: [
+							{ criterion: "Visual review", to_task: "T-02", revision: 2 },
+						],
+					},
+				});
+			}
 			expect(readFileSync(newEnvelope.data.taskPath, "utf8")).toBe(taskBefore);
 			expect(readFileSync(newEnvelope.data.evidencePath, "utf8")).toBe(
 				evidenceBefore,
 			);
+
+			expect(transferred.data).toHaveProperty("next_command", resumeCommand);
 
 			const showIo = captureIo();
 			expect(

@@ -45,6 +45,7 @@ import { inspectTaskProof } from "../services/workbench/task-proof";
 import { isTerminalTaskState } from "../services/workbench/types";
 import { type CommandIo, DEFAULT_IO } from "./io";
 import { collectOpenWorkbenchSessions } from "./session";
+import { SESSION_PROOF_COMMAND } from "./workbench/hints";
 
 type TaskPlanSummary = {
 	revision: number;
@@ -841,7 +842,7 @@ function readStatusSnapshot(
 			? taskReasonFromNotes(taskRowNotes)
 			: undefined;
 	let plan: TaskPlanSummary | undefined;
-	if (taskId && freshnessSession) {
+	if (taskId) {
 		try {
 			plan = taskPlanSummary(project.root, selectedSession, task);
 		} catch {
@@ -1010,10 +1011,18 @@ export function runStatusCommand(
 				!result.matches.length
 					? "If a records index is enabled, retry with --indexed: afol s --find <subject> --indexed"
 					: undefined;
+			const sessionProofHint =
+				!scope.owner && result.matches.length === 0
+					? `Session evidence is separate. List sessions with afol ss -j, then inspect with ${SESSION_PROOF_COMMAND}.`
+					: undefined;
 			const output = parsed.json
 				? stringifyEnvelope(
 						envelopeOk(
-							{ ...result, retry_hint: retryHint },
+							{
+								...result,
+								retry_hint: retryHint,
+								session_proof_hint: sessionProofHint,
+							},
 							{ action: "status.find", exitCode: 0 },
 						),
 					)
@@ -1024,6 +1033,7 @@ export function runStatusCommand(
 								`${hit.record} [${hit.state}, ${hit.kind}] ${hit.artifact} — ${hit.excerpt}`,
 						),
 						...(retryHint ? [retryHint] : []),
+						...(sessionProofHint ? [sessionProofHint] : []),
 						...(result.coverage === "partial"
 							? ["For further inspection: afol evolve artifacts --records"]
 							: []),

@@ -325,13 +325,17 @@ export function runSessionPlanCommand(
 							evidenceId: fields.evidence,
 							expectedPreviousHash: fields.expectedPreviousHash,
 						});
+		const nextCommand =
+			fields.operation === "transfer"
+				? `afol s -S ${session.trim()} -T ${fields.fromTask} -j`
+				: undefined;
 		if (parsed.json) {
 			io.stdout(
 				stringifyEnvelope(
-					envelopeOk(result, {
-						action: actionFor(subcommand),
-						exitCode: 0,
-					}),
+					envelopeOk(
+						nextCommand ? { ...result, next_command: nextCommand } : result,
+						{ action: actionFor(subcommand), exitCode: 0 },
+					),
 				),
 			);
 		} else {
@@ -345,6 +349,7 @@ export function runSessionPlanCommand(
 						? `  pending criterion ${JSON.stringify(fields.criterion)} moved ${fields.fromTask} -> ${fields.toTask}; evidence written=no`
 						: `  criterion ${JSON.stringify(fields.criterion)} accepted for ${fields.toTask} using existing evidence ${fields.evidence}; evidence written=no`,
 			);
+			if (nextCommand) io.stdout(`  inspect original task: ${nextCommand}`);
 		}
 		return 0;
 	} catch (error) {

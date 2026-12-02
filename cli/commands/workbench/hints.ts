@@ -1,3 +1,5 @@
+export const SESSION_PROOF_COMMAND = "afol s --proof -S <session> -T <task> -j";
+
 export type WorkbenchHintContext = {
 	session?: string;
 	taskId?: string;

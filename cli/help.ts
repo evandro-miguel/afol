@@ -1,3 +1,4 @@
+import { SESSION_PROOF_COMMAND } from "./commands/workbench/hints";
 import {
 	type CommandCategory,
 	type CommandSpec,
@@ -41,7 +42,7 @@ const COMPACT_DESCRIPTIONS: Record<string, string> = {
 	bootstrap: "install elsewhere",
 	verify: "verify tasks",
 	"verify-tasks": "verify tasks",
-	session: "ready/depends; owners/files: radar, intent (help session)",
+	session: "plan changes, ready/depends, radar, intent (help ss)",
 	rule: "inspect rules",
 	skill: "inspect skills",
 	"local-state": "indexes (ss lists sessions)",
@@ -406,6 +407,8 @@ const ROOT_FAST_PATH_LINES: readonly string[] = [
 	"",
 	"  Cancel: afol tr T-01 --state abandoned -r <reason>; blocked: --state problem",
 	"  Parallel work: afol ss ready -S <session> (task IDs); afol ss depends; afol st T-01,T-02",
+	"  Plan changes: afol ss plan show -S <session> -j; afol help ss",
+	`  Session proof: afol ss -j, then ${SESSION_PROOF_COMMAND}`,
 	"Full catalog: afol help --for execution|planning|maintenance",
 	"  afol help <command> documents one command",
 	"",
