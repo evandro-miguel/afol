@@ -827,11 +827,15 @@ describe("validate command", () => {
 			const captured = captureIo();
 			expect(await runValidateCommand(root, ["--json"], captured.io)).toBe(1);
 			const payload = JSON.parse(captured.stdout[0] ?? "{}") as {
-				checks?: Array<{ id: string; ok: boolean }>;
+				checks?: Array<{ id: string; ok: boolean; message?: string }>;
 			};
-			expect(
-				payload.checks?.find((entry) => entry.id === "session_evidence")?.ok,
-			).toBe(false);
+			const check = payload.checks?.find(
+				(entry) => entry.id === "session_evidence",
+			);
+			expect(check?.ok).toBe(false);
+			// The failing check names the first affected session, task and a next action.
+			expect(check?.message).toContain(`first: ${session} T-01 `);
+			expect(check?.message).toContain(`inspect: afol verify -S ${session}`);
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}

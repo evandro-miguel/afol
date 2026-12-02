@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { loadJsonObject } from "../../core/schema";
 import {
 	scanTemplateForbiddenPaths,
@@ -18,7 +18,11 @@ import {
 	detectSessionHealth,
 	loadWorkBenchIndexSnapshot,
 } from "../local-state/workbench-index";
-import { isBlockingVerifyIssue, verifyAllSessions } from "../workbench/verify";
+import {
+	isBlockingVerifyIssue,
+	type VerifyIssue,
+	verifyAllSessions,
+} from "../workbench/verify";
 import { admitsEvidenceTransitionIssue } from "./evidence-transition-admission";
 import {
 	admitsLegacyEvidenceIssue,
@@ -602,6 +606,10 @@ export async function validateProjectStructure(
 			const baseline = validLegacyEvidenceBaseline(projectRoot);
 			let waivedLegacyIssues = 0;
 			let admittedTransitionDebt = 0;
+			// Assigned inside the reducer; the assertion keeps TypeScript from narrowing it to undefined.
+			let firstBlocking = undefined as
+				| { sessionPath: string; issue: VerifyIssue }
+				| undefined;
 			const { blocking: totalIssues, checklist: checklistIssues } =
 				results.reduce(
 					(acc, result) => {
@@ -625,8 +633,10 @@ export async function validateProjectStructure(
 							return !admitted && !transitionAdmitted;
 						});
 						for (const issue of unadmitted) {
-							if (isBlockingVerifyIssue(issue)) acc.blocking += 1;
-							else acc.checklist += 1;
+							if (isBlockingVerifyIssue(issue)) {
+								acc.blocking += 1;
+								firstBlocking ??= { sessionPath: result.sessionPath, issue };
+							} else acc.checklist += 1;
 						}
 						return acc;
 					},
@@ -645,10 +655,18 @@ export async function validateProjectStructure(
 				};
 			}
 			if (totalIssues > 0) {
+				let firstNote = "";
+				if (firstBlocking) {
+					const session = basename(firstBlocking.sessionPath);
+					const task = firstBlocking.issue.taskId
+						? ` ${firstBlocking.issue.taskId}`
+						: "";
+					firstNote = `; first: ${session}${task} ${firstBlocking.issue.type}: ${firstBlocking.issue.message}; inspect: afol verify -S ${session}`;
+				}
 				return {
 					id: "session_evidence" as const,
 					ok: false,
-					message: `${totalIssues} evidence issues across ${results.length} sessions${checklistNote}`,
+					message: `${totalIssues} evidence issues across ${results.length} sessions${firstNote}${checklistNote}`,
 				};
 			}
 			if (openTaskSessions.length > 0) {
