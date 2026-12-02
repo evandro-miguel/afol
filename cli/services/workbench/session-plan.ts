@@ -1,7 +1,11 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { atomicWriteText } from "../io/atomic";
-import { assertSafeSourceFile, readBoundedSourceFile } from "../io/safe-source";
+import {
+	assertSafeSourceFile,
+	readBoundedSourceFile,
+	validateBoundedSourceText,
+} from "../io/safe-source";
 import { withSessionLock } from "../io/session-lock";
 import { parseCanonicalStateBoardTasks } from "../local-state/workbench-index";
 import {
@@ -897,6 +901,7 @@ function amendSessionPlan(
 			[...source.planHistory.amendments, amendment],
 			newline,
 		);
+		validateAmendedPlan(nextPlan);
 
 		const currentPlan = readBoundedSourceFile(source.planPath, "session plan", {
 			maxBytes: MAX_PLAN_BYTES,
@@ -948,4 +953,17 @@ function amendSessionPlan(
 			evidence_written: false,
 		};
 	});
+}
+
+function validateAmendedPlan(plan: string): void {
+	parsePlanHistory(plan);
+	try {
+		validateBoundedSourceText(plan, "session plan", {
+			maxBytes: MAX_PLAN_BYTES,
+			maxLines: MAX_PLAN_LINES,
+			maxCandidates: MAX_PLAN_CANDIDATES,
+		});
+	} catch {
+		conflict("session plan amendment exceeds the safe source limits");
+	}
 }

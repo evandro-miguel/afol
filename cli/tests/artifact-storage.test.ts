@@ -634,6 +634,29 @@ describe("artifact save and standalone record access", () => {
 		}
 	});
 
+	test("accepts leading JSON on pending and identifies work errors", async () => {
+		const root = fixtureRoot();
+		try {
+			const pending = capture();
+			expect(
+				await runArtifactCommand("save", ["-j", "--pending"], root, pending.io),
+			).toBe(0);
+			expect(JSON.parse(pending.stdout[0] ?? "{}").action).toBe(
+				"artifact.pending",
+			);
+			const work = capture();
+			expect(
+				await runArtifactCommand("work", ["show", "-j"], root, work.io),
+			).toBe(2);
+			expect(JSON.parse(work.stdout[0] ?? "{}")).toMatchObject({
+				action: "artifact.work",
+				error: { code: "ARTIFACT_WORK_FAILED" },
+			});
+		} finally {
+			removeEvolutionTestRoot(root);
+		}
+	});
+
 	test("request-id replays the same receipt and conflicts on a different payload without a second write", async () => {
 		const root = fixtureRoot();
 		try {
@@ -658,7 +681,7 @@ describe("artifact save and standalone record access", () => {
 			expect(
 				await runArtifactCommand(
 					"save",
-					["--recover", "req-1", "--json"],
+					["--json", "--recover", "req-1"],
 					root,
 					recovered.io,
 					agentOperationContext(),

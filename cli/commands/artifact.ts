@@ -92,10 +92,20 @@ export async function runArtifactCommand(
 	try {
 		if (requestedAction === "work")
 			return runRecordWork(projectRoot, args, io, operationContext);
-		if (args[0] === "--pending") {
-			if (args.slice(1).some((arg) => arg !== "-j" && arg !== "--json"))
-				throw new Error("use artifact save --pending [--json]");
-			const result = pendingArtifacts(projectRoot);
+		const isJsonFlag = (arg: string) => arg === "-j" || arg === "--json";
+		const modeIndex = args.findIndex((arg) => !isJsonFlag(arg));
+		const modeArgs = args.slice(modeIndex);
+		if (modeArgs[0] === "--pending") {
+			const pendingArgs = modeArgs.slice(1).filter((arg) => !isJsonFlag(arg));
+			const [flag, cursor] = pendingArgs;
+			if (
+				pendingArgs.length !== 0 &&
+				(pendingArgs.length !== 2 || flag !== "--after" || !cursor)
+			)
+				throw new Error(
+					"use artifact save --pending [--after <cursor>] [--json]",
+				);
+			const result = pendingArtifacts(projectRoot, cursor);
 			io.stdout(
 				jsonRequested
 					? stringifyEnvelope(
@@ -107,17 +117,22 @@ export async function runArtifactCommand(
 								(r) =>
 									`${r.request_id} ${r.owner.kind}:${r.owner.id} ${r.artifact_id}`,
 							),
+							...(result.next_cursor
+								? [
+										`Continue with: afol artifact save --pending --after ${result.next_cursor}`,
+									]
+								: []),
 						].join("\n"),
 			);
 			return 0;
 		}
-		if (args[0] === "--recover") {
-			const [, requestId, ...flags] = args;
-			if (!requestId || flags.some((arg) => arg !== "--json" && arg !== "-j"))
+		if (modeArgs[0] === "--recover") {
+			const [, requestId, ...flags] = modeArgs;
+			if (!requestId || !flags.every(isJsonFlag))
 				throw new Error("use artifact save --recover <request-id> [--json]");
 			const receipt = recoverArtifact(projectRoot, requestId);
 			io.stdout(
-				flags.length
+				modeIndex > 0 || flags.length > 0
 					? stringifyEnvelope(envelopeOk(receipt, POLICY))
 					: formatReceipt(receipt),
 			);
@@ -157,13 +172,16 @@ export async function runArtifactCommand(
 		return 0;
 	} catch (error) {
 		const message = (error as Error).message;
-		const code =
-			error instanceof ArtifactSaveError ? error.code : "ARTIFACT_SAVE_FAILED";
+		const fallbackCode =
+			requestedAction === "work"
+				? "ARTIFACT_WORK_FAILED"
+				: "ARTIFACT_SAVE_FAILED";
+		const code = error instanceof ArtifactSaveError ? error.code : fallbackCode;
 		if (jsonRequested) {
 			io.stdout(
 				stringifyEnvelope(
 					envelopeErr(code, message, {
-						action: "artifact.save",
+						action: `artifact.${requestedAction}`,
 						exitCode: 2,
 					}),
 				),

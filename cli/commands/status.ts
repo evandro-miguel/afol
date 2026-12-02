@@ -989,7 +989,7 @@ export function runStatusCommand(
 			existsSync(resolveProjectPaths(projectRoot).abs.recordsDir);
 		const session =
 			parsed.session ??
-			(!parsed.owner && recordsExist
+			(parsed.find === null && !parsed.owner && recordsExist
 				? resolveEffectiveSession(projectRoot, { allowGlobalFallback: false })
 						?.session
 				: undefined);

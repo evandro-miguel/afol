@@ -1,5 +1,6 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -51,6 +52,10 @@ function errno(code: string): Error {
 
 function isPublicationFd(fd: number): boolean {
 	return fs.readlinkSync(`/proc/self/fd/${fd}`).endsWith(".md.tmp");
+}
+
+function markerName(requestId: string): string {
+	return `${createHash("sha256").update(requestId).digest("hex")}.json`;
 }
 
 describe.skipIf(process.platform !== "linux")(
@@ -151,6 +156,8 @@ describe.skipIf(process.platform !== "linux")(
 
 		for (const point of [
 			"afterIntent",
+			"afterTempOpen",
+			"afterLink",
 			"afterPublication",
 			"beforeCompletion",
 			"afterCompletion",
@@ -179,7 +186,7 @@ describe.skipIf(process.platform !== "linux")(
 						expect(result.status).toBe(85);
 						expect(result.stderr).toBe("");
 						expect(markdownFiles(root)).toHaveLength(
-							point === "afterIntent" ? 0 : 1,
+							["afterIntent", "afterTempOpen"].includes(point) ? 0 : 1,
 						);
 						if (point === "afterIntent")
 							expect(fs.existsSync(join(root, ".afol/records"))).toBe(false);
@@ -219,15 +226,16 @@ describe.skipIf(process.platform !== "linux")(
 							intent.state === "prepared" ? [intent.request_id] : [],
 						);
 						const replay = { ...request, requestId: intent.request_id };
-						if (point === "afterIntent") {
+						if (point === "afterIntent" || point === "afterTempOpen") {
 							expect(() => recoverArtifact(root, intent.request_id)).toThrow(
-								"publication is incomplete",
+								point === "afterIntent"
+									? "publication is incomplete"
+									: "publication is incomplete",
 							);
 						}
-						const recovered =
-							point === "afterIntent"
-								? saveArtifact(replay)
-								: recoverArtifact(root, intent.request_id);
+						const recovered = ["afterIntent", "afterTempOpen"].includes(point)
+							? saveArtifact(replay)
+							: recoverArtifact(root, intent.request_id);
 						expect(recovered.persisted).toBe(true);
 						expect(recovered.request_state).toBe("committed");
 						expect(saveArtifact(replay)).toMatchObject({
@@ -247,5 +255,111 @@ describe.skipIf(process.platform !== "linux")(
 				},
 			);
 		}
+
+		test("pending discovery scans past committed markers beyond the first 512", () => {
+			const root = fixture();
+			try {
+				saveArtifact(input(root));
+				const directory = join(root, ".afol/state/artifact-save-receipts");
+				const existingName = fs.readdirSync(directory)[0];
+				if (!existingName) throw new Error("missing seed request marker");
+				const seed = JSON.parse(
+					fs.readFileSync(join(directory, existingName), "utf8"),
+				);
+				const committedIds = Array.from(
+					{ length: 520 },
+					(_, index) => `committed-${index}`,
+				);
+				for (const requestId of committedIds) {
+					fs.writeFileSync(
+						join(directory, markerName(requestId)),
+						JSON.stringify({ ...seed, request_id: requestId }),
+					);
+				}
+				const directoryHandle = fs.opendirSync(directory);
+				const names: string[] = [];
+				try {
+					for (
+						let entry = directoryHandle.readSync();
+						entry;
+						entry = directoryHandle.readSync()
+					)
+						names.push(entry.name);
+				} finally {
+					directoryHandle.closeSync();
+				}
+				const lateName = names
+					.slice(512)
+					.find((candidate) =>
+						committedIds.some(
+							(requestId) => markerName(requestId) === candidate,
+						),
+					);
+				if (!lateName) throw new Error("missing late request marker");
+				const requestId = committedIds.find(
+					(candidate) => markerName(candidate) === lateName,
+				);
+				if (!requestId) throw new Error("late marker has no test request id");
+				const name = markerName(requestId);
+				fs.writeFileSync(
+					join(directory, lateName),
+					JSON.stringify({ ...seed, state: "prepared", request_id: requestId }),
+				);
+				expect(lateName).toBe(name);
+				expect(names.indexOf(lateName)).toBeGreaterThanOrEqual(512);
+				const result = pendingArtifacts(root);
+				expect(result).toMatchObject({
+					coverage: "complete",
+					pending: [
+						{
+							request_id: requestId,
+							owner: seed.receipt.owner,
+							artifact_id: seed.receipt.artifact_id,
+						},
+					],
+				});
+			} finally {
+				removeEvolutionTestRoot(root);
+			}
+		});
+
+		test("pending discovery exposes a cursor for more than eight captures", () => {
+			const root = fixture();
+			try {
+				saveArtifact(input(root));
+				const directory = join(root, ".afol/state/artifact-save-receipts");
+				const existingName = fs.readdirSync(directory)[0];
+				if (!existingName) throw new Error("missing seed request marker");
+				const seed = JSON.parse(
+					fs.readFileSync(join(directory, existingName), "utf8"),
+				);
+				const requestIds = Array.from(
+					{ length: 9 },
+					(_, index) => `interrupted-${index}`,
+				);
+				for (const requestId of requestIds) {
+					fs.writeFileSync(
+						join(directory, markerName(requestId)),
+						JSON.stringify({
+							...seed,
+							state: "prepared",
+							request_id: requestId,
+						}),
+					);
+				}
+				const first = pendingArtifacts(root);
+				expect(first.pending).toHaveLength(8);
+				expect(first.coverage).toBe("partial");
+				expect(first.next_cursor).toBe(
+					markerName(first.pending.at(-1)?.request_id ?? ""),
+				);
+				const second = pendingArtifacts(root, first.next_cursor ?? undefined);
+				expect(second.pending).toHaveLength(1);
+				expect(second.coverage).toBe("complete");
+				expect(second.next_cursor).toBeNull();
+			} finally {
+				removeEvolutionTestRoot(root);
+			}
+		});
 	},
 );

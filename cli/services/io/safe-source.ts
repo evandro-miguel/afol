@@ -129,6 +129,19 @@ function countCandidates(text: string): number {
 	return text.split(/\r?\n/).filter((line) => line.trim().length > 0).length;
 }
 
+export function validateBoundedSourceText(
+	text: string,
+	label: string,
+	limits: BoundedSourceLimits,
+): void {
+	if (Buffer.byteLength(text, "utf8") > limits.maxBytes)
+		throw new Error(`${label} exceeds the byte limit`);
+	if (countLines(text) > limits.maxLines)
+		throw new Error(`${label} exceeds the line limit`);
+	if (countCandidates(text) > limits.maxCandidates)
+		throw new Error(`${label} exceeds the candidate limit`);
+}
+
 /** Read bounded UTF-8 source bytes using a descriptor and re-check its identity. */
 export function readBoundedSourceFileWithBytes(
 	path: string,
@@ -194,10 +207,7 @@ export function readBoundedSourceFileWithBytes(
 		} catch {
 			throw new Error(`${label} is not valid UTF-8`);
 		}
-		if (countLines(text) > limits.maxLines)
-			throw new Error(`${label} exceeds the line limit`);
-		if (countCandidates(text) > limits.maxCandidates)
-			throw new Error(`${label} exceeds the candidate limit`);
+		validateBoundedSourceText(text, label, limits);
 		return { bytes, text };
 	} finally {
 		closeSync(fd);

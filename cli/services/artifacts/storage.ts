@@ -45,6 +45,7 @@ const SOURCE_LIMITS = {
 export type ArtifactSaveHooks = {
 	afterIntent?: () => void;
 	afterPublication?: () => void;
+	afterLink?: () => void;
 	afterTempOpen?: (fd: number) => void;
 	beforeCompletion?: () => void;
 	afterCompletion?: () => void;
@@ -618,7 +619,12 @@ function saveLocked(
 				);
 			return complete(true);
 		}
-		directory.publish(destination.fileName, document, hooks.afterTempOpen);
+		directory.publish(
+			destination.fileName,
+			document,
+			hooks.afterTempOpen,
+			hooks.afterLink,
+		);
 		hooks.afterPublication?.();
 		const readBack = directory.read(destination.fileName, MAX_CAPTURE_BYTES);
 		if (readBack === null || digestBytes(readBack.bytes) !== contentDigest)
@@ -634,7 +640,9 @@ function saveLocked(
 }
 
 /** Discover interrupted captures even when the producer lost its generated request ID. */
-export function pendingArtifacts(root: string) {
+export function pendingArtifacts(root: string, after?: string) {
+	if (after !== undefined && !/^[a-f0-9]{64}\.json$/.test(after))
+		fail("invalid-input", "pending cursor must be a request marker name");
 	const directory = dirname(markerPath(root, ""));
 	const handle = CaptureDirectory.open(root, relative(root, directory), false);
 	const pending: {
@@ -642,32 +650,52 @@ export function pendingArtifacts(root: string) {
 		owner: ArtifactSaveReceipt["owner"];
 		artifact_id: string;
 	}[] = [];
-	if (!handle) return { pending, coverage: "complete" };
+	if (!handle)
+		return {
+			pending,
+			coverage: "complete",
+			next_cursor: null as string | null,
+		};
 	try {
-		const page = handle.listNames(512);
-		let partial = page.partial;
-		for (const name of page.names) {
+		let partial = false;
+		const candidates: {
+			name: string;
+			request_id: string;
+			receipt: ArtifactSaveReceipt;
+		}[] = [];
+		handle.visitNames((name) => {
+			if (after !== undefined && name <= after) return;
 			if (!/^[a-f0-9]{64}\.json$/.test(name)) {
 				partial = true;
-				continue;
+				return;
 			}
 			const marker = readMarker(root, join(directory, name));
-			if (marker?.state !== "prepared") continue;
+			if (marker?.state !== "prepared") return;
 			const id = marker.request_id;
 			if (typeof id !== "string" || `${digestBytes(id)}.json` !== name)
 				fail("request-marker-corrupt", "request marker identity mismatch");
 			const receipt = markerReceipt(marker, id);
-			if (pending.length === 8) {
-				partial = true;
-				break;
-			}
+			candidates.push({ name, request_id: id, receipt });
+			candidates.sort((left, right) =>
+				left.name < right.name ? -1 : left.name > right.name ? 1 : 0,
+			);
+			if (candidates.length > 9) candidates.pop();
+		});
+		partial ||= candidates.length > 8;
+		for (const candidate of candidates.slice(0, 8)) {
 			pending.push({
-				request_id: id,
-				owner: receipt.owner,
-				artifact_id: receipt.artifact_id,
+				request_id: candidate.request_id,
+				owner: candidate.receipt.owner,
+				artifact_id: candidate.receipt.artifact_id,
 			});
 		}
-		return { pending, coverage: partial ? "partial" : "complete" };
+		const nextCursor =
+			candidates.length > 8 ? (candidates[7]?.name ?? null) : null;
+		return {
+			pending,
+			coverage: partial ? "partial" : "complete",
+			next_cursor: nextCursor,
+		};
 	} finally {
 		handle.close();
 	}
@@ -705,7 +733,31 @@ export function recoverArtifact(
 			false,
 		);
 		try {
-			const existing = directory?.read(destination.fileName, MAX_CAPTURE_BYTES);
+			const finalStat = directory?.stat(destination.fileName);
+			const tempName = `.${destination.fileName}.tmp`;
+			const tempStat = directory?.stat(tempName);
+			const pairedTemp = Boolean(
+				marker.state === "prepared" &&
+					finalStat &&
+					tempStat &&
+					finalStat.isFile() &&
+					tempStat.isFile() &&
+					finalStat.nlink === 2 &&
+					tempStat.nlink === 2 &&
+					finalStat.dev === tempStat.dev &&
+					finalStat.ino === tempStat.ino,
+			);
+			if (marker.state === "prepared" && finalStat && tempStat && !pairedTemp) {
+				fail(
+					"integrity-error",
+					"request publication temp integrity cannot be verified",
+				);
+			}
+			const existing = directory?.read(
+				destination.fileName,
+				MAX_CAPTURE_BYTES,
+				pairedTemp ? [2] : [1],
+			);
 			if (!existing && marker.state === "prepared")
 				fail(
 					"retry-required",
@@ -717,6 +769,24 @@ export function recoverArtifact(
 				digestBytes(existing.bytes) !== prior.content_digest
 			)
 				fail("integrity-error", "saved artifact no longer matches its receipt");
+			if (pairedTemp && tempStat && directory) {
+				if (
+					existing.stat.dev !== tempStat.dev ||
+					existing.stat.ino !== tempStat.ino
+				)
+					fail(
+						"integrity-error",
+						"published artifact identity changed during recovery",
+					);
+				directory.unlinkOwned(tempName, tempStat);
+				const verified = directory.digest(destination.fileName);
+				if (
+					verified.stat.dev !== tempStat.dev ||
+					verified.stat.ino !== tempStat.ino ||
+					verified.digest !== prior.content_digest
+				)
+					fail("integrity-error", "published artifact changed during recovery");
+			}
 			const receipt: ArtifactSaveReceipt = {
 				...prior,
 				persisted: true,

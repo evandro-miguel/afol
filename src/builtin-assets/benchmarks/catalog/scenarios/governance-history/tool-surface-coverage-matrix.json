@@ -247,7 +247,7 @@
 			"artifact work rename <record> <revision> <title> [-j]",
 			"artifact work attach|detach <record> <revision> <session> [-j]",
 			"artifact work resolve|reopen <record> <revision> <reason> [-j]",
-			"artifact save --pending [--json]",
+			"artifact save --pending [--after <cursor>] [--json]",
 			"artifact save --recover <request-id> [--json]",
 			"artifact save --kind <kind> (--text <text>|--file <path>) [--title <text>] [--session <id>] [--record <id>] [--standalone] [--request-id <id>] [--source-digest <sha256>] [--json]",
 			"evolve artifacts [--records [--records-cursor <token>]] [--record <id> [--file-cursor <token> | --search <query> [--search-cursor <token>] | --artifact <path>... [--page-cursor <token> | --byte-offset <n>]]] [--session <id>]... [--cursor <token>] [--limit <n>] [--json]",

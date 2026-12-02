@@ -40,7 +40,7 @@ const INDIRECT_HEAD =
 
 function observeShell(source: string): CommandObservation {
 	const tokens =
-		/[ \t\r]+|[\n;|]|&&|#[^\n]*|(?:[^\s"'\\;&|`()<]+|"(?:[^"\\]|\\[\s\S])*"|'[^']*'|\\[\s\S])+|<(?!<)/gy;
+		/[ \t\r]+|[\n;|]|&&|\d*>&\d+(?=$|[\s;&|])|#[^\n]*|(?:[^\s"'\\;&|`()<]+|"(?:[^"\\]|\\[\s\S])*"|'[^']*'|\\[\s\S])+|<(?!<)/gy;
 	let atHead = true;
 	let operations = 0;
 	let type: BenchToolType = "shell";
@@ -49,7 +49,7 @@ function observeShell(source: string): CommandObservation {
 	for (const match of source.matchAll(tokens)) {
 		const token = match[0];
 		consumed = match.index + token.length;
-		if (/^[ \t\r#]/.test(token)) continue;
+		if (/^[ \t\r#]/.test(token) || /^\d*>&\d+$/.test(token)) continue;
 		if (/^[\n;|&]/.test(token)) {
 			atHead = true;
 			continue;

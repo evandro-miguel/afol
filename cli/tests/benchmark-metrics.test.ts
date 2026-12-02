@@ -62,6 +62,9 @@ describe("benchmark observed metrics", () => {
 		[["printf", "%s", "afol s && afol c"], 0],
 		[["/bin/sh", "-lc", 'AFOL=/opt/bin/afol; "$AFOL" s && afol c'], 2],
 		[["bash", "-lc", "cat <<'END'\nafol s\nEND"], null],
+		[["bash", "-lc", "afol s 2>&1"], 1],
+		[["bash", "-lc", "2>&1 afol s && afol c 2>&1"], 2],
+		[["bash", "-lc", "afol s & afol c"], null],
 		[[], null],
 	] as const)("prefers structured argv %j", (argv, expected) => {
 		const event = command("structured");

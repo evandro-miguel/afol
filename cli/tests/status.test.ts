@@ -1663,6 +1663,61 @@ describe("status command", () => {
 });
 
 describe("standalone resumption", () => {
+	test("find ignores implicit session scope in scan and indexed searches", () => {
+		const root = createNoSessionFixture();
+		const priorSession = process.env.AFOL_SESSION;
+		try {
+			const recordDir = join(root, ".afol", "records", "R-rig");
+			mkdirSync(recordDir, { recursive: true });
+			writeFileSync(
+				join(recordDir, "handoff.md"),
+				"Rig review is ready",
+				"utf8",
+			);
+			process.env.AFOL_SESSION = "unrelated-session";
+
+			const query = (args: string[]) => {
+				const output = captureIo();
+				expect(runStatusCommand(root, [...args, "-j"], output.io)).toBe(0);
+				return JSON.parse(output.stdout[0] ?? "").data;
+			};
+			const scanned = query(["--find", "rig"]);
+			expect(
+				scanned.matches.map((hit: { record: string }) => hit.record),
+			).toEqual(["R-rig"]);
+			const scoped = query(["--find", "rig", "-S", "unrelated-session"]);
+			expect(scoped.matches).toEqual([]);
+
+			rebuildRecordSearch(root);
+			const indexed = query(["--find", "rig", "--indexed"]);
+			expect(
+				indexed.matches.map((hit: { record: string }) => hit.record),
+			).toEqual(["R-rig"]);
+
+			delete process.env.AFOL_SESSION;
+			initGitRoot(root);
+			const boundSession = "bound-session";
+			createOpenSession(root, boundSession);
+			const branch = spawnSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], {
+				cwd: root,
+				encoding: "utf8",
+			}).stdout.trim();
+			bindSession(root, { session: boundSession, branch, worktree: root });
+			const boundScan = query(["--find", "rig"]);
+			expect(
+				boundScan.matches.map((hit: { record: string }) => hit.record),
+			).toEqual(["R-rig"]);
+			const boundIndex = query(["--find", "rig", "--indexed"]);
+			expect(
+				boundIndex.matches.map((hit: { record: string }) => hit.record),
+			).toEqual(["R-rig"]);
+		} finally {
+			if (priorSession === undefined) delete process.env.AFOL_SESSION;
+			else process.env.AFOL_SESSION = priorSession;
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
 	test("plain status returns a unique handoff and owner-scoped status skips unrelated fronts", () => {
 		const root = createNoSessionFixture();
 		try {

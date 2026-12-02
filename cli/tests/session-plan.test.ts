@@ -31,6 +31,7 @@ import {
 } from "../services/workbench/lifecycle";
 import {
 	acceptPendingPlanCriterion,
+	addPendingPlanCriterion,
 	planCriteriaForCompletion,
 	readSessionPlan,
 	transferPendingPlanCriterion,
@@ -249,6 +250,43 @@ function runTransferChild(
 }
 
 describe("native session plan amendments", () => {
+	test("rejects malformed history and over-limit results before writing", () => {
+		for (const [name, preparePlan, criterion] of [
+			[
+				"history-marker",
+				(plan: string) => plan,
+				"<!-- /afol:session-plan-history:v1 -->",
+			],
+			[
+				"byte-limit",
+				(plan: string) =>
+					`${plan}${"x".repeat(999_500 - Buffer.byteLength(plan))}`,
+				"Review",
+			],
+		] as const) {
+			const root = createRoot(name);
+			const fixture = createSessionFixture(root);
+			try {
+				const prepared = preparePlan(readFileSync(fixture.planPath, "utf8"));
+				writeFileSync(fixture.planPath, prepared, "utf8");
+				const before = readFileSync(fixture.planPath, "utf8");
+				const hash = readSessionPlan(root, fixture.session).plan_hash;
+				expect(() =>
+					addPendingPlanCriterion(root, {
+						session: fixture.session,
+						criterion,
+						toTask: "T-01",
+						expectedPreviousHash: hash,
+					}),
+				).toThrow();
+				expect(readFileSync(fixture.planPath, "utf8")).toBe(before);
+				expect(readSessionPlan(root, fixture.session).plan_hash).toBe(hash);
+			} finally {
+				rmSync(root, { recursive: true, force: true });
+			}
+		}
+	});
+
 	test("adds then transfers pending criteria in a CLI-created session and exposes resumption history", async () => {
 		const root = createRoot("cli-created");
 		try {

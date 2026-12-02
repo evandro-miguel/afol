@@ -739,7 +739,7 @@ const COMMAND_SPECS: readonly CommandSpecInput[] = Object.freeze([
 				description: "Record an explicit tracking decision with its reason",
 			},
 			{
-				usage: "save --pending [--json]",
+				usage: "save --pending [--after <cursor>] [--json]",
 				sideEffect: "read",
 				description: "List interrupted request IDs for capture recovery",
 			},

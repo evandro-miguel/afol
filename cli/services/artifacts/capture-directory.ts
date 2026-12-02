@@ -104,20 +104,17 @@ export class CaptureDirectory {
 		closeSync(this.fd);
 	}
 
-	listNames(limit: number): { names: string[]; partial: boolean } {
+	visitNames(visitor: (name: string) => void): void {
 		this.assertAttached();
 		const directory = opendirSync(`/proc/self/fd/${this.fd}`);
-		const names: string[] = [];
 		try {
 			for (
 				let entry = directory.readSync();
 				entry;
 				entry = directory.readSync()
 			) {
-				if (names.length === limit) return { names, partial: true };
-				names.push(entry.name);
+				visitor(entry.name);
 			}
-			return { names, partial: false };
 		} finally {
 			directory.closeSync();
 			this.assertAttached();
@@ -292,6 +289,7 @@ export class CaptureDirectory {
 		name: string,
 		content: string | Buffer | Iterable<Buffer>,
 		afterTempOpen?: (fd: number) => void,
+		afterLink?: () => void,
 	): void {
 		const temp = `.${name}.tmp`;
 		const fd = openSync(
@@ -316,6 +314,7 @@ export class CaptureDirectory {
 			const linked = fstatSync(fd);
 			if (!published || !sameFile(published, linked) || linked.nlink !== 2)
 				throw new Error("artifact publication identity changed");
+			afterLink?.();
 			this.unlinkOwned(temp, linked);
 			this.assertAttached();
 		} finally {
