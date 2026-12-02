@@ -23,6 +23,8 @@ type DependencyTask = {
 	title: string;
 	state: string;
 	depends_on: string[];
+	/** Declaration problem local to this task, e.g. an unreadable blocked_by. */
+	problem: string | null;
 };
 
 export type SessionTaskBlocker = {
@@ -39,8 +41,9 @@ export type SessionReadinessTask = {
 };
 
 export type SessionBlockedTask = SessionReadinessTask & {
-	reason: "dependencies" | "lifecycle";
+	reason: "dependencies" | "lifecycle" | "invalid_dependencies";
 	blockers: SessionTaskBlocker[];
+	problem?: string;
 };
 
 export type SessionReadiness = {
@@ -59,32 +62,32 @@ export type SetTaskDependenciesResult = {
 	changed: boolean;
 };
 
-function dependencyIds(notes: string, taskId: string): string[] {
+export type DependencyOperation = "start" | "resume" | "complete";
+
+function parseDependencyIds(
+	notes: string,
+	taskId: string,
+): { ids: string[]; problem: string | null } {
 	const matches = [...notes.matchAll(DEPENDENCY_TOKEN_RE)];
 	if (matches.length > 1) {
-		throw new Error(`Task ${taskId} has multiple blocked_by declarations.`);
+		return {
+			ids: [],
+			problem: `Task ${taskId} has multiple blocked_by declarations.`,
+		};
 	}
 	const value = matches[0]?.[1];
-	if (value === undefined) return [];
+	if (value === undefined) return { ids: [], problem: null };
 	const ids = value.split(",");
 	if (
-		ids.length === 0 ||
 		ids.some((id) => !TASK_ID_RE.test(id)) ||
 		new Set(ids).size !== ids.length
 	) {
-		throw new Error(`Task ${taskId} has an invalid blocked_by declaration.`);
+		return {
+			ids: [],
+			problem: `Task ${taskId} has an invalid blocked_by declaration.`,
+		};
 	}
-	return ids;
-}
-
-function uniqueTasks(tasks: readonly CanonicalStateBoardTaskRow[]): void {
-	const found = new Set<string>();
-	for (const task of tasks) {
-		if (found.has(task.task_id)) {
-			throw new Error(`Duplicate task id ${task.task_id} in ${task.file}`);
-		}
-		found.add(task.task_id);
-	}
+	return { ids, problem: null };
 }
 
 function readTasks(
@@ -112,17 +115,18 @@ function readTasks(
 	if (content === null) {
 		throw new Error(`session task file not found: ${paths.taskPath}`);
 	}
+	// Malformed rows are skipped by the parser; they can only affect a task that
+	// declares a dependency on an id without a readable row.
 	const parsed = parseCanonicalStateBoardTasks(
 		session,
 		paths.taskPath,
 		content,
 	);
-	if (parsed.malformed) {
-		throw new Error(`State Board is malformed in ${paths.taskPath}.`);
-	}
-	uniqueTasks(parsed.tasks);
 	const graph = new Map<string, DependencyTask>();
+	const duplicates = new Set<string>();
 	for (const task of parsed.tasks) {
+		if (graph.has(task.task_id)) duplicates.add(task.task_id);
+		const declared = parseDependencyIds(task.notes, task.task_id);
 		graph.set(task.task_id, {
 			task_id: task.task_id,
 			state: task.state,
@@ -133,10 +137,16 @@ function readTasks(
 				)
 				.trim()
 				.slice(0, 160),
-			depends_on: dependencyIds(task.notes, task.task_id),
+			depends_on: declared.ids,
+			problem: declared.problem,
 		});
 	}
-	validateGraph(graph);
+	for (const taskId of duplicates) {
+		const task = graph.get(taskId);
+		if (task) {
+			task.problem = `Duplicate task id ${taskId} in ${paths.taskPath}.`;
+		}
+	}
 	return {
 		path: paths.taskPath,
 		content,
@@ -146,40 +156,46 @@ function readTasks(
 	};
 }
 
-function validateGraph(graph: ReadonlyMap<string, DependencyTask>): void {
-	for (const task of graph.values()) {
-		for (const dependencyId of task.depends_on) {
-			if (!graph.has(dependencyId)) {
-				throw new Error(
-					`Task ${task.task_id} depends on missing task ${dependencyId}.`,
-				);
-			}
-			if (dependencyId === task.task_id) {
-				throw new Error(`Task ${task.task_id} cannot depend on itself.`);
-			}
+/** Problems that make one task's own dependency declaration unusable. */
+function declarationProblem(
+	graph: ReadonlyMap<string, DependencyTask>,
+	taskId: string,
+): string | null {
+	const task = graph.get(taskId);
+	if (!task) return null;
+	if (task.problem) return task.problem;
+	for (const dependencyId of task.depends_on) {
+		if (dependencyId === taskId) {
+			return `Task ${taskId} cannot depend on itself.`;
+		}
+		if (!graph.has(dependencyId)) {
+			return `Task ${taskId} depends on missing task ${dependencyId}.`;
 		}
 	}
+	const cycle = cycleThrough(graph, taskId);
+	return cycle ? `Task dependency cycle: ${cycle.join(" -> ")}.` : null;
+}
 
-	const visiting = new Set<string>();
+/** A dependency path from taskId back to itself, if one exists. */
+function cycleThrough(
+	graph: ReadonlyMap<string, DependencyTask>,
+	taskId: string,
+): string[] | null {
 	const visited = new Set<string>();
-	const path: string[] = [];
-	const visit = (taskId: string): void => {
-		if (visited.has(taskId)) return;
-		if (visiting.has(taskId)) {
-			const cycleStart = path.indexOf(taskId);
-			const cycle = [...path.slice(cycleStart), taskId];
-			throw new Error(`Task dependency cycle: ${cycle.join(" -> ")}.`);
+	const path: string[] = [taskId];
+	const visit = (current: string): string[] | null => {
+		for (const next of graph.get(current)?.depends_on ?? []) {
+			if (next === taskId) return [...path, taskId];
+			if (visited.has(next) || !graph.has(next)) continue;
+			visited.add(next);
+			path.push(next);
+			const found = visit(next);
+			if (found) return found;
+			path.pop();
 		}
-		visiting.add(taskId);
-		path.push(taskId);
-		for (const dependencyId of graph.get(taskId)?.depends_on ?? []) {
-			visit(dependencyId);
-		}
-		path.pop();
-		visiting.delete(taskId);
-		visited.add(taskId);
+		return null;
 	};
-	for (const taskId of graph.keys()) visit(taskId);
+	return visit(taskId);
 }
 
 function blockersFor(
@@ -223,6 +239,16 @@ function readinessFromGraph(
 			terminal.push(entry);
 			continue;
 		}
+		const problem = declarationProblem(graph, task.task_id);
+		if (problem) {
+			blocked.push({
+				...entry,
+				reason: "invalid_dependencies",
+				blockers: [],
+				problem,
+			});
+			continue;
+		}
 		const blockers = blockersFor(task, graph);
 		if (blockers.length > 0) {
 			blocked.push({ ...entry, reason: "dependencies", blockers });
@@ -256,16 +282,28 @@ export function readSessionReadiness(
 	return readinessFromGraph(session, graph);
 }
 
+function dependencyAction(session: string, taskId: string): string {
+	return `Change the declaration with afol ss depends -S ${session} -T ${taskId} --depends-on <task-ids> or --clear-dependencies; list ready work with afol ss ready -S ${session}.`;
+}
+
+/** Refuse the operation when a selected task's own prerequisites are unmet. */
 export function assertTaskDependenciesSatisfied(
 	root: string,
 	session: string,
 	taskIds: readonly string[],
+	operation: DependencyOperation = "start",
 ): void {
 	withSessionLock(root, session, () => {
 		const { graph } = readTasks(root, session);
 		for (const taskId of taskIds) {
 			const task = graph.get(taskId);
 			if (!task) continue;
+			const problem = declarationProblem(graph, taskId);
+			if (problem) {
+				throw new Error(
+					`Cannot ${operation} task ${taskId}: ${problem} ${dependencyAction(session, taskId)}`,
+				);
+			}
 			for (const blocker of blockersFor(task, graph)) {
 				const status =
 					blocker.reason === "abandoned"
@@ -274,7 +312,11 @@ export function assertTaskDependenciesSatisfied(
 							? "moved"
 							: `not done (currently ${blocker.state})`;
 				throw new Error(
-					`Cannot start task ${taskId}: prerequisite ${blocker.task_id} is ${status}.`,
+					`Cannot ${operation} task ${taskId}: prerequisite ${blocker.task_id} is ${status}. ${
+						blocker.reason === "not_done"
+							? `Finish ${blocker.task_id} first, or change the declaration with afol ss depends -S ${session} -T ${taskId} --depends-on <task-ids> or --clear-dependencies.`
+							: dependencyAction(session, taskId)
+					}`,
 				);
 			}
 		}
@@ -327,8 +369,16 @@ export function setTaskDependencies(input: {
 			throw new Error(`Task ${input.taskId} cannot depend on itself.`);
 		}
 		const snapshot = readTasks(input.root, input.session);
-		const target = snapshot.tasks.find((task) => task.task_id === input.taskId);
+		const targets = snapshot.tasks.filter(
+			(task) => task.task_id === input.taskId,
+		);
+		const target = targets[0];
 		if (!target) throw new Error(`Task not found: ${input.taskId}`);
+		if (targets.length > 1) {
+			throw new Error(
+				`Duplicate task id ${input.taskId} in ${snapshot.path}; give each row a unique id first.`,
+			);
+		}
 		if (
 			parseTaskLifecycleState(snapshot.content, snapshot.path, input.session)
 				.kind !== "open"
@@ -347,9 +397,12 @@ export function setTaskDependencies(input: {
 		nextGraph.set(input.taskId, {
 			...previous,
 			depends_on: dependencies,
+			problem: null,
 		});
-		validateGraph(nextGraph);
+		const problem = declarationProblem(nextGraph, input.taskId);
+		if (problem) throw new Error(problem);
 		const changed =
+			previous.problem !== null ||
 			previous.depends_on.length !== dependencies.length ||
 			previous.depends_on.some((id, index) => id !== dependencies[index]);
 		if (changed) {

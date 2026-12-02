@@ -62,7 +62,13 @@ import {
 	carryOpenMetadata,
 	carryOpenTransitionChain,
 } from "./continuation";
-import { assertPlanCriteriaSatisfied } from "./plan-completion";
+import {
+	assertCriteriaAllowClose,
+	criteriaCompletionRefusal,
+	criteriaForTerminalTransition,
+	PendingCriteriaError,
+	transferCommand,
+} from "./plan-completion";
 import { readArchivedSessionState } from "./session-archive-state";
 import {
 	isSessionClosed,
@@ -70,6 +76,10 @@ import {
 	readTaskLifecycleState,
 	scalarValue,
 } from "./session-lifecycle-state";
+import {
+	dropPendingCriteriaForTask,
+	restorePlanAfterDrop,
+} from "./session-plan";
 import { loadEvidenceEntries, sessionPaths } from "./session-reader";
 import { assertTaskDependenciesSatisfied } from "./task-dependencies";
 import {
@@ -81,7 +91,12 @@ import {
 	type TaskIntentState,
 	validateTaskIntentOwner,
 } from "./task-intent";
-import type { EvidenceEntry, EvidenceProvenance, TaskState } from "./types";
+import {
+	type EvidenceEntry,
+	type EvidenceProvenance,
+	isTerminalTaskState,
+	type TaskState,
+} from "./types";
 
 export type { SessionLifecycleState } from "./session-lifecycle-state";
 export { sessionLifecycleState } from "./session-lifecycle-state";
@@ -1399,7 +1414,7 @@ export function startTasks(
 		if (taskIds.length === 0) {
 			throw new Error("start requires at least one task.");
 		}
-		assertTaskDependenciesSatisfied(root, input.session, taskIds);
+		assertTaskDependenciesSatisfied(root, input.session, taskIds, "start");
 		transitionTaskStateChains(
 			paths.taskPath,
 			taskIds.map((taskId) => ({
@@ -1433,6 +1448,8 @@ export function transitionTask(
 		state: TaskState;
 		completionPolicy?: CompletionPolicy;
 		reason?: string;
+		/** Owner at an interactive terminal; may drop pending criteria. */
+		trustedInteractive?: boolean;
 	},
 	runtime: InternalLifecycleAuxiliaryRuntime = {},
 ): string[] {
@@ -1447,23 +1464,80 @@ export function transitionTask(
 		const warnings: string[] = [];
 		const paths = sessionPaths(root, input.session);
 		ensureSessionOpenForMutation(root, input.session);
-		if (input.state === "in_progress") {
-			assertTaskDependenciesSatisfied(root, input.session, [input.taskId]);
-		}
 		const reason = input.reason
 			? sanitizeEvidenceText(input.reason)
 			: undefined;
+		const rows = readTaskRows(paths.taskPath);
 		const from =
-			readTaskRows(paths.taskPath).find((row) => row.taskId === input.taskId)
-				?.state ?? "unknown";
-		runtime.fencingCheck?.();
-		transitionTaskState(
-			paths.taskPath,
-			input.taskId,
-			input.state,
-			input.completionPolicy,
-			reason ? `reason=${encodeTaskReason(reason)}` : undefined,
-		);
+			rows.find((row) => row.taskId === input.taskId)?.state ?? "unknown";
+		if (input.state === "in_progress") {
+			assertTaskDependenciesSatisfied(
+				root,
+				input.session,
+				[input.taskId],
+				from === "pending" ? "start" : "resume",
+			);
+		}
+		let droppedPlan: ReturnType<typeof dropPendingCriteriaForTask> = null;
+		if (input.state === "abandoned" || input.state === "moved") {
+			const { planHash, pending } = criteriaForTerminalTransition(
+				paths.planPath,
+				input.session,
+				input.taskId,
+			);
+			if (pending.length > 0 && !input.trustedInteractive) {
+				const destination = rows.find(
+					(row) =>
+						row.taskId !== input.taskId && !isTerminalTaskState(row.state),
+				);
+				const first = pending[0] as (typeof pending)[number];
+				throw new Error(
+					[
+						`Task ${input.taskId} holds a pending criterion: ${pending
+							.map((entry) => JSON.stringify(entry.criterion))
+							.join(
+								", ",
+							)}; it cannot become ${input.state} while the criterion is pending.`,
+						destination
+							? `Transfer it to an open task first: ${transferCommand(input.session, first, destination.taskId, planHash ?? "<plan_hash>")}${pending.length > 1 ? " (repeat for each criterion with the plan_hash each amendment returns)" : ""}.`
+							: "No other open task can receive it.",
+						`The owner can instead run this transition from an interactive terminal; that records the dropped criterion in the plan history.`,
+					].join(" "),
+				);
+			}
+			if (pending.length > 0) {
+				// Validate the transition before touching the plan.
+				if (
+					!isTaskState(from) ||
+					!TASK_STATE_TRANSITIONS[from].includes(input.state)
+				) {
+					throw new Error(
+						`Invalid task transition for ${input.taskId}: ${from} -> ${input.state}.`,
+					);
+				}
+				// Check the lease before the plan changes; the drop is restored below
+				// if anything later fails.
+				runtime.fencingCheck?.();
+				droppedPlan = dropPendingCriteriaForTask(root, {
+					session: input.session,
+					taskId: input.taskId,
+					reason: `${input.state} by owner: ${reason ?? "no reason given"}`,
+				});
+			}
+		}
+		try {
+			runtime.fencingCheck?.();
+			transitionTaskState(
+				paths.taskPath,
+				input.taskId,
+				input.state,
+				input.completionPolicy,
+				reason ? `reason=${encodeTaskReason(reason)}` : undefined,
+			);
+		} catch (error) {
+			if (droppedPlan) restorePlanAfterDrop(droppedPlan);
+			throw error;
+		}
 		auxiliaryWarning(
 			warnings,
 			"workbench transition event",
@@ -2116,10 +2190,14 @@ export function taskAttemptSnapshot(
 		const paths = sessionPaths(root, input.session);
 		ensureSessionOpenForMutation(root, input.session);
 		const task = ensureTaskExists(paths.taskPath, input.session, input.taskId);
-		assertPlanCriteriaSatisfied(sessionPaths(root, input.session).planPath, [
-			input.taskId,
-		]);
-		assertTaskDependenciesSatisfied(root, input.session, [input.taskId]);
+		// Pending criteria do not stop the check: its observed receipt is what
+		// accepts them. Only the done transition is refused afterwards.
+		assertTaskDependenciesSatisfied(
+			root,
+			input.session,
+			[input.taskId],
+			"complete",
+		);
 		return task.attempt;
 	});
 }
@@ -2180,16 +2258,30 @@ function finalizeRecoveredRun(
 		runtime.fencingCheck,
 	);
 	const deferredEventRecords: Record<string, unknown>[] = [];
-	const done = doneTask(
-		root,
-		{ ...input, verificationRunId: run.verification_run_id },
-		{
-			...runtime,
-			deferLocalStateRefresh: true,
-			deferredEventRecords,
-			completeObservedTransitionChain: true,
-		},
-	);
+	let done: DoneTaskResult;
+	try {
+		done = doneTask(
+			root,
+			{ ...input, verificationRunId: run.verification_run_id },
+			{
+				...runtime,
+				deferLocalStateRefresh: true,
+				deferredEventRecords,
+				completeObservedTransitionChain: true,
+			},
+		);
+	} catch (error) {
+		if (error instanceof PendingCriteriaError) {
+			auxiliaryWarning(
+				[],
+				"local-state refresh",
+				() =>
+					refreshWorkbenchLocalState(root, input.session, deferredEventRecords),
+				runtime,
+			);
+		}
+		throw error;
+	}
 	const warnings = [...(done.warnings ?? [])];
 	auxiliaryWarning(
 		warnings,
@@ -2529,8 +2621,12 @@ export function doneTask(
 		if (!runtime.sessionMutationValidated) {
 			ensureSessionOpenForMutation(root, input.session);
 		}
-		assertPlanCriteriaSatisfied(paths.planPath, [input.taskId]);
-		assertTaskDependenciesSatisfied(root, input.session, [input.taskId]);
+		assertTaskDependenciesSatisfied(
+			root,
+			input.session,
+			[input.taskId],
+			"complete",
+		);
 		const allEntries = (
 			runtime.authorizingEvidence
 				? [runtime.authorizingEvidence]
@@ -2617,19 +2713,33 @@ export function doneTask(
 		if (taskState === "done") {
 			return { authorizingEvidenceId: authorization.evidenceId };
 		}
-		const completionTransitions = runtime.completeObservedTransitionChain
+		const refusal = criteriaCompletionRefusal(paths.planPath, input.session, [
+			{ taskId: input.taskId, evidence: authorizingEntry ?? null },
+		]);
+		const fullTransitions = runtime.completeObservedTransitionChain
 			? observedCompletionTransitionChain(taskState, input.taskId)
 			: (["done"] as const);
+		// With pending criteria an observed check still advances the task to
+		// tested_needs_spec_validation; only the done transition is refused.
+		const completionTransitions = refusal
+			? runtime.completeObservedTransitionChain
+				? fullTransitions.slice(0, -1)
+				: []
+			: fullTransitions;
 		runtime.fencingCheck?.();
-		transitionTaskStateChain(
-			paths.taskPath,
-			input.taskId,
-			completionTransitions,
-		);
+		if (completionTransitions.length > 0) {
+			transitionTaskStateChain(
+				paths.taskPath,
+				input.taskId,
+				completionTransitions,
+			);
+		}
 		const warnings: string[] = [];
 		if (runtime.completeObservedTransitionChain) {
 			let from = taskState;
-			for (const to of completionTransitions.slice(0, -1)) {
+			for (const to of refusal
+				? completionTransitions
+				: completionTransitions.slice(0, -1)) {
 				auxiliaryWarning(
 					warnings,
 					"workbench transition event",
@@ -2649,6 +2759,7 @@ export function doneTask(
 				from = to;
 			}
 		}
+		if (refusal) throw refusal;
 		auxiliaryWarning(
 			warnings,
 			"workbench done event",
@@ -2703,8 +2814,7 @@ function assertObservedBatchTaskRows(
 	expectedAttempts?: Readonly<Record<string, number>>,
 ): Record<string, number> {
 	ensureSessionOpenForMutation(root, session);
-	assertPlanCriteriaSatisfied(sessionPaths(root, session).planPath, taskIds);
-	assertTaskDependenciesSatisfied(root, session, taskIds);
+	assertTaskDependenciesSatisfied(root, session, taskIds, "complete");
 	const paths = sessionPaths(root, session);
 	const rows = readTaskRows(paths.taskPath);
 	const attempts: Record<string, number> = {};
@@ -2778,10 +2888,12 @@ export function completeObservedTask(
 				);
 			}
 		}
-		assertPlanCriteriaSatisfied(sessionPaths(root, input.session).planPath, [
-			input.taskId,
-		]);
-		assertTaskDependenciesSatisfied(root, input.session, [input.taskId]);
+		assertTaskDependenciesSatisfied(
+			root,
+			input.session,
+			[input.taskId],
+			"complete",
+		);
 		const warnings: string[] = [];
 		const deferredEventRecords: Record<string, unknown>[] = [];
 		const evidence = recordEvidence(
@@ -2809,14 +2921,28 @@ export function completeObservedTask(
 			);
 			return { evidence, warnings };
 		}
-		const done = doneTask(root, input, {
-			...runtime,
-			deferLocalStateRefresh: true,
-			deferredEventRecords,
-			completeObservedTransitionChain: true,
-			sessionMutationValidated: true,
-			authorizingEvidence: evidence,
-		});
+		let done: DoneTaskResult;
+		try {
+			done = doneTask(root, input, {
+				...runtime,
+				deferLocalStateRefresh: true,
+				deferredEventRecords,
+				completeObservedTransitionChain: true,
+				sessionMutationValidated: true,
+				authorizingEvidence: evidence,
+			});
+		} catch (error) {
+			if (error instanceof PendingCriteriaError) {
+				// The observed receipt stays recorded; only the transition is refused.
+				commitDeferredEventRecordsWithWarning(
+					warnings,
+					root,
+					deferredEventRecords,
+					runtime,
+				);
+			}
+			throw error;
+		}
 		warnings.push(...(done.warnings ?? []));
 		commitDeferredEventRecordsWithWarning(
 			warnings,
@@ -2864,6 +2990,7 @@ export function completeObservedTasks(
 		const deferredEventRecords: Record<string, unknown>[] = [];
 		const { fencingCheck: _fencingCheck, ...commitRuntime } = runtime;
 		const paths = sessionPaths(root, input.session);
+		let criteriaRefusal: PendingCriteriaError | null = null;
 		const originalTask = readFileSync(paths.taskPath, "utf8");
 		const hadEvidence = existsSync(paths.evidencePath);
 		const originalEvidence = hadEvidence
@@ -2893,6 +3020,52 @@ export function completeObservedTasks(
 				warnings.push(...(entry.warnings ?? []));
 			}
 			if (input.exitCode === 0) {
+				criteriaRefusal = criteriaCompletionRefusal(
+					paths.planPath,
+					input.session,
+					evidence.map((entry) => ({ taskId: entry.task_id, evidence: entry })),
+				);
+			}
+			if (criteriaRefusal) {
+				// Keep every receipt. Each task takes its observed chain without the
+				// final done step, and each step is logged like a normal transition.
+				const rows = readTaskRows(paths.taskPath);
+				const chains = taskIds.map((taskId) => {
+					const from = rows.find((row) => row.taskId === taskId)?.state ?? "";
+					return {
+						taskId,
+						from,
+						nextStates: observedCompletionTransitionChain(from, taskId).filter(
+							(state) => state !== "done",
+						),
+					};
+				});
+				transitionTaskStateChains(paths.taskPath, chains);
+				for (const chain of chains) {
+					let from = chain.from;
+					for (const to of chain.nextStates) {
+						const step = { from, to };
+						auxiliaryWarning(
+							warnings,
+							"workbench transition event",
+							() =>
+								appendWorkbenchEvent(
+									root,
+									{
+										type: "workbench.transition_task",
+										session: input.session,
+										taskId: chain.taskId,
+										detail: step,
+									},
+									deferredEventRecords,
+								),
+							runtime,
+						);
+						from = to;
+					}
+				}
+			}
+			if (input.exitCode === 0 && !criteriaRefusal) {
 				for (const taskId of taskIds) {
 					const entry = evidence.find(
 						(candidate) => candidate.task_id === taskId,
@@ -2931,6 +3104,10 @@ export function completeObservedTasks(
 			deferredEventRecords,
 			runtime,
 		);
+		if (criteriaRefusal) {
+			// Every observed receipt stays recorded; no task changes state.
+			throw criteriaRefusal;
+		}
 		return {
 			evidence,
 			done,
@@ -2954,11 +3131,11 @@ export function closeSession(
 		const state = readTaskLifecycleState(paths.taskPath, session);
 		let taskRows = readTaskRows(paths.taskPath);
 		if (state.kind === "open")
-			assertPlanCriteriaSatisfied(
+			assertCriteriaAllowClose(
 				paths.planPath,
-				taskRows
-					.filter((row) => row.state !== "abandoned")
-					.map((row) => row.taskId),
+				session,
+				taskRows.map((row) => ({ taskId: row.taskId, state: row.state })),
+				options.carryOpen === true,
 			);
 		let closeEventRecorded: boolean;
 		if (state.kind === "closed") {

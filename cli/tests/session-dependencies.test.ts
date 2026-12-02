@@ -432,6 +432,56 @@ describe("session task dependencies", () => {
 		expect(readFileSync(created.taskPath, "utf8")).toBe(terminal);
 	});
 
+	test("a malformed State Board row only blocks the tasks that depend on it", async () => {
+		const { root, created } = createWorkstream("malformed-row");
+		await declareDependencies(root, created.session, "T-03", ["T-02"]);
+		const lines = readFileSync(created.taskPath, "utf8").split("\n");
+		const index = lines.findIndex((line) => line.startsWith("| T-02 |"));
+		lines.splice(index + 1, 0, "| T-02a | pending | agent | legacy subtask |");
+		writeFileSync(
+			created.taskPath,
+			lines
+				.join("\n")
+				.replace(
+					/\| T-03 \|([^\n]*)blocked_by=T-02/,
+					"| T-03 |$1blocked_by=T-02,T-1",
+				),
+		);
+		const originalLog = spyOn(console, "log").mockImplementation(() => {});
+		const originalError = spyOn(console, "error").mockImplementation(() => {});
+		try {
+			expect(
+				await runStartCommand(["--session", created.session, "T-01"], root),
+			).toBe(0);
+			expect(
+				await runStartCommand(["--session", created.session, "T-03"], root),
+			).toBe(2);
+			expect(originalError).toHaveBeenCalledWith(
+				expect.stringContaining(
+					`Cannot start task T-03: Task T-03 has an invalid blocked_by declaration. Change the declaration with afol ss depends -S ${created.session} -T T-03`,
+				),
+			);
+		} finally {
+			originalLog.mockRestore();
+			originalError.mockRestore();
+		}
+		const readiness = readSessionReadiness(root, created.session);
+		expect(readiness.resumable.map((task) => task.task_id)).toEqual(["T-01"]);
+		expect(readiness.blocked).toMatchObject([
+			{ task_id: "T-03", reason: "invalid_dependencies" },
+		]);
+	});
+
+	test("an unmet prerequisite at completion names the operation and the repair command", async () => {
+		const { root, created } = createWorkstream("complete-verb");
+		await declareDependencies(root, created.session, "T-03", ["T-01"]);
+		expect(() =>
+			doneTask(root, { session: created.session, taskId: "T-03" }),
+		).toThrow(
+			`Cannot complete task T-03: prerequisite T-01 is not done (currently pending). Finish T-01 first, or change the declaration with afol ss depends -S ${created.session} -T T-03 --depends-on <task-ids> or --clear-dependencies.`,
+		);
+	});
+
 	test("existing tasks without declarations retain normal start behavior", async () => {
 		const { root, created } = createWorkstream("legacy-start", ["one task"]);
 		const originalLog = spyOn(console, "log").mockImplementation(() => {});

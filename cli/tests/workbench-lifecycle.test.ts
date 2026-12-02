@@ -3,6 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import {
 	chmodSync,
 	existsSync,
+	linkSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -20,6 +21,7 @@ import {
 import {
 	agentOperationContext,
 	defaultOperationContext,
+	localNonInteractiveOperationContext,
 } from "../core/operation-context";
 import { readTelemetryEvents } from "../services/events/telemetry";
 import { resolvePendingSpec } from "../services/governance/pending-specs";
@@ -64,12 +66,18 @@ import {
 	taskAttemptSnapshot,
 	transitionTask,
 } from "../services/workbench/lifecycle";
+import { PendingCriteriaError } from "../services/workbench/plan-completion";
 import {
 	bindSession,
 	compensateCarriedContinuationBinding,
 	readSessionContext,
 	resolveSession,
 } from "../services/workbench/session-context";
+import {
+	addPendingPlanCriterion,
+	PLAN_HISTORY_ANCHOR_FILE,
+	readSessionPlan,
+} from "../services/workbench/session-plan";
 import { sessionPaths } from "../services/workbench/session-reader";
 import {
 	briefingUnavailableFor,
@@ -8203,4 +8211,529 @@ test("abandonment preserves cancellation independently of delivery, transfer and
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
+});
+
+describe("pending criteria and terminal transitions", () => {
+	test("only the owner can abandon a task holding a criterion; stranded criteria block close and fail strict verify", async () => {
+		const root = mkRoot("criteria-terminal");
+		try {
+			const created = newWorkstream(root, "criteria terminal", {
+				tasks: ["implementation", "review", "packaging"],
+				noSpecRequiredReason: "fixture",
+			});
+			const session = created.session;
+			const add = (criterion: string, toTask: string) =>
+				addPendingPlanCriterion(root, {
+					session,
+					criterion,
+					toTask,
+					expectedPreviousHash: readSessionPlan(root, session).plan_hash,
+				});
+			add("Owner sign-off", "T-01");
+			const boardBefore = readFileSync(created.taskPath, "utf8");
+			const errors: string[] = [];
+			const originalError = console.error;
+			const originalLog = console.log;
+			console.error = (message: unknown) => errors.push(String(message));
+			console.log = () => {};
+			try {
+				expect(
+					await runTransitionCommand(
+						[
+							"--session",
+							session,
+							"--task-id",
+							"T-01",
+							"--state",
+							"abandoned",
+							"--reason",
+							"not needed",
+						],
+						root,
+						localNonInteractiveOperationContext(),
+					),
+				).toBe(2);
+				expect(errors.join("\n")).toContain(
+					`--criterion 'Owner sign-off' --from-task T-01 --to-task T-02 --expected-previous-hash ${readSessionPlan(root, session).plan_hash}`,
+				);
+				expect(readFileSync(created.taskPath, "utf8")).toBe(boardBefore);
+				expect(() =>
+					transitionTask(root, { session, taskId: "T-01", state: "moved" }),
+				).toThrow(/pending criterion/);
+
+				expect(
+					await runTransitionCommand(
+						[
+							"--session",
+							session,
+							"--task-id",
+							"T-01",
+							"--state",
+							"abandoned",
+							"--reason",
+							"owner cancelled",
+						],
+						root,
+						defaultOperationContext(),
+					),
+				).toBe(0);
+			} finally {
+				console.error = originalError;
+				console.log = originalLog;
+			}
+			const dropped = readSessionPlan(root, session);
+			expect(dropped.pending_criteria).toEqual([]);
+			expect(dropped.amendments.at(-1)).toMatchObject({
+				action: "drop_pending_criterion",
+				to_task: "T-01",
+				criterion: "Owner sign-off",
+			});
+			expect(dropped.amendments.at(-1)?.reason).toContain("abandoned by owner");
+			expect(
+				readFileSync(sessionPaths(root, session).planPath, "utf8"),
+			).toContain("- [-] T-01: Owner sign-off");
+
+			// A criterion stranded on an abandoned task by an older binary.
+			add("Late review", "T-02");
+			writeFileSync(
+				created.taskPath,
+				readFileSync(created.taskPath, "utf8").replace(
+					/\| T-02 \| pending \|/,
+					"| T-02 | abandoned |",
+				),
+			);
+			const verify = verifyWorkbenchTasks(
+				sessionPaths(root, session).sessionDir,
+				true,
+			);
+			expect(verify.issues).toContainEqual(
+				expect.objectContaining({
+					type: "pending_plan_criterion",
+					taskId: "T-02",
+				}),
+			);
+			expect(() => closeSession(root, session)).toThrow(
+				/T-02 "Late review" \(abandoned\): transfer it to an open task and accept it there: afol ss plan amend .* --from-task T-02 --to-task T-03/,
+			);
+			expect(() =>
+				closeSession(root, session, { carryOpen: true, reason: "continue" }),
+			).toThrow(/close --carry-open cannot carry pending criteria/);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+});
+
+describe("pending criteria hardening", () => {
+	function criteriaWorkstream(
+		name: string,
+		tasks = ["implementation", "review", "packaging"],
+	) {
+		const root = mkRoot(name);
+		const created = newWorkstream(root, name, {
+			tasks,
+			noSpecRequiredReason: "fixture",
+		});
+		const add = (criterion: string, toTask: string) =>
+			addPendingPlanCriterion(root, {
+				session: created.session,
+				criterion,
+				toTask,
+				expectedPreviousHash: readSessionPlan(root, created.session).plan_hash,
+			});
+		const planPath = sessionPaths(root, created.session).planPath;
+		return { root, created, session: created.session, add, planPath };
+	}
+
+	function eventTypes(root: string): string[] {
+		return readFileSync(resolveWorkbenchEventLogPath(root), "utf8")
+			.trim()
+			.split("\n")
+			.map((line) => JSON.parse(line) as Record<string, unknown>)
+			.map((event) => String(event.type ?? event.event_type));
+	}
+
+	test("a lost lease before an owner abandon leaves the criteria and the task unchanged", () => {
+		const { root, created, session, add, planPath } =
+			criteriaWorkstream("criteria-fencing");
+		try {
+			add("Owner sign-off", "T-01");
+			const plan = readFileSync(planPath, "utf8");
+			const board = readFileSync(created.taskPath, "utf8");
+			expect(() =>
+				transitionTask(
+					root,
+					{
+						session,
+						taskId: "T-01",
+						state: "abandoned",
+						reason: "owner cancelled",
+						trustedInteractive: true,
+					},
+					{
+						fencingCheck: () => {
+							throw new Error("lease lost");
+						},
+					},
+				),
+			).toThrow("lease lost");
+			expect(readFileSync(planPath, "utf8")).toBe(plan);
+			expect(readFileSync(created.taskPath, "utf8")).toBe(board);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("abandon ignores unreadable plans and plan problems that concern other tasks", () => {
+		const { root, session, add, planPath } = criteriaWorkstream(
+			"criteria-unrelated",
+			["implementation", "review", "packaging", "docs"],
+		);
+		try {
+			const original = readFileSync(planPath, "utf8");
+			writeFileSync(planPath, `${original}\n${"x".repeat(1_100_000)}\n`);
+			transitionTask(root, {
+				session,
+				taskId: "T-03",
+				state: "abandoned",
+				reason: "not needed",
+			});
+			writeFileSync(planPath, original);
+			add("Owner sign-off", "T-01");
+			writeFileSync(
+				planPath,
+				readFileSync(planPath, "utf8").replace(
+					"- [ ] T-01: Owner sign-off",
+					"- [ ] T-02: Owner sign-off",
+				),
+			);
+			expect(readSessionPlan(root, session).integrity).toBe("diverged");
+			transitionTask(root, {
+				session,
+				taskId: "T-04",
+				state: "abandoned",
+				reason: "unrelated",
+			});
+			expect(() =>
+				transitionTask(root, {
+					session,
+					taskId: "T-01",
+					state: "abandoned",
+					reason: "not needed",
+				}),
+			).toThrow(/Task T-01 has criteria in this plan/);
+			startTask(root, { session, taskId: "T-01" });
+			expect(() =>
+				transitionTask(root, {
+					session,
+					taskId: "T-01",
+					state: "moved",
+				}),
+			).toThrow(/session plan diverged/);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("a diverged plan refuses done after a check but keeps receipts, single and batch", () => {
+		const { root, created, session, add, planPath } = criteriaWorkstream(
+			"criteria-diverged-done",
+		);
+		try {
+			add("Owner sign-off", "T-03");
+			writeFileSync(
+				planPath,
+				readFileSync(planPath, "utf8").replace(
+					"- [ ] T-03: Owner sign-off",
+					"- [ ] T-02: Owner sign-off",
+				),
+			);
+			startTask(root, { session, taskId: "T-02" });
+			let single: unknown;
+			try {
+				completeObservedTask(root, {
+					session,
+					taskId: "T-02",
+					command: "echo ok",
+					exitCode: 0,
+				});
+			} catch (error) {
+				single = error;
+			}
+			expect(single).toBeInstanceOf(PendingCriteriaError);
+			const singleIds = (single as PendingCriteriaError).details.evidence_ids;
+			expect((single as PendingCriteriaError).details.reason).toBe(
+				"plan_integrity",
+			);
+			expect(singleIds).toHaveLength(1);
+			expect(readFileSync(created.evidencePath, "utf8")).toContain(
+				singleIds[0] as string,
+			);
+			expect(eventTypes(root)).toContain("workbench.record_evidence");
+
+			startTask(root, { session, taskId: "T-03" });
+			let batch: unknown;
+			try {
+				completeObservedTasks(root, {
+					session,
+					taskIds: ["T-02", "T-03"],
+					command: "echo ok",
+					exitCode: 0,
+				});
+			} catch (error) {
+				batch = error;
+			}
+			expect(batch).toBeInstanceOf(PendingCriteriaError);
+			const batchIds = (batch as PendingCriteriaError).details.evidence_ids;
+			expect(batchIds).toHaveLength(2);
+			const ledger = readFileSync(created.evidencePath, "utf8");
+			for (const id of batchIds) expect(ledger).toContain(id);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("an unreadable plan that may hold criteria refuses done for every task, keeping receipts", () => {
+		const { root, created, session, add, planPath } = criteriaWorkstream(
+			"criteria-hardlinked-plan",
+		);
+		try {
+			add("Owner sign-off", "T-01");
+			startTask(root, { session, taskId: "T-01" });
+			startTask(root, { session, taskId: "T-02" });
+			linkSync(planPath, join(root, "plan-hardlink.md"));
+			for (const taskId of ["T-01", "T-02"]) {
+				let refusal: unknown;
+				try {
+					completeObservedTask(root, {
+						session,
+						taskId,
+						command: "echo ok",
+						exitCode: 0,
+					});
+				} catch (error) {
+					refusal = error;
+				}
+				expect(refusal).toBeInstanceOf(PendingCriteriaError);
+				const details = (refusal as PendingCriteriaError).details;
+				expect(details.reason).toBe("plan_integrity");
+				expect(details.evidence_ids).toHaveLength(1);
+				expect((refusal as Error).message).toContain("cannot be read safely");
+				expect((refusal as Error).message).toContain(
+					"Restore it as a regular file",
+				);
+				expect(readFileSync(created.evidencePath, "utf8")).toContain(
+					details.evidence_ids[0] as string,
+				);
+			}
+			const board = readFileSync(created.taskPath, "utf8");
+			expect(board).toContain("| T-01 | tested_needs_spec_validation |");
+			expect(board).toContain("| T-02 | tested_needs_spec_validation |");
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("an unreadable plan without criteria markers does not block done", () => {
+		const { root, created, session, planPath } = criteriaWorkstream(
+			"criteria-hardlinked-plain",
+		);
+		try {
+			expect(readFileSync(planPath, "utf8")).not.toContain(
+				"## Pending Criteria",
+			);
+			startTask(root, { session, taskId: "T-02" });
+			linkSync(planPath, join(root, "plan-hardlink.md"));
+			completeObservedTask(root, {
+				session,
+				taskId: "T-02",
+				command: "echo ok",
+				exitCode: 0,
+			});
+			expect(readFileSync(created.taskPath, "utf8")).toContain(
+				"| T-02 | done |",
+			);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("a FIFO plan refuses done and abandon promptly without opening it", () => {
+		const { root, session, planPath } =
+			criteriaWorkstream("criteria-fifo-plan");
+		let unblocker: ReturnType<typeof spawn> | null = null;
+		try {
+			startTask(root, { session, taskId: "T-01" });
+			rmSync(planPath);
+			expect(spawnSync("mkfifo", [planPath]).status).toBe(0);
+			// If AFOL opened the FIFO, this writer would release it after 3 s and
+			// the elapsed-time checks below would fail instead of hanging forever.
+			unblocker = spawn("sh", ["-c", 'sleep 3; exec 3>"$0"', planPath], {
+				detached: true,
+				stdio: "ignore",
+			});
+			let started = Date.now();
+			let refusal: unknown;
+			try {
+				completeObservedTask(root, {
+					session,
+					taskId: "T-01",
+					command: "echo ok",
+					exitCode: 0,
+				});
+			} catch (error) {
+				refusal = error;
+			}
+			expect(Date.now() - started).toBeLessThan(2_000);
+			expect(refusal).toBeInstanceOf(PendingCriteriaError);
+			expect((refusal as PendingCriteriaError).details.reason).toBe(
+				"plan_integrity",
+			);
+			expect((refusal as Error).message).toContain(
+				"Restore it as a regular file",
+			);
+			started = Date.now();
+			expect(() =>
+				transitionTask(root, {
+					session,
+					taskId: "T-02",
+					state: "abandoned",
+					reason: "not needed",
+				}),
+			).toThrow(
+				/Its criteria cannot be checked, so task T-02 cannot become terminal/,
+			);
+			expect(Date.now() - started).toBeLessThan(2_000);
+		} finally {
+			if (unblocker?.pid) {
+				try {
+					process.kill(-unblocker.pid, "SIGKILL");
+				} catch {
+					// Already exited.
+				}
+			}
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("an unreadable plan with criteria refuses abandon for every task, even for the owner", () => {
+		const { root, session, add, planPath } = criteriaWorkstream(
+			"criteria-hardlinked-abandon",
+		);
+		try {
+			add("Owner sign-off", "T-01");
+			const anchorPath = join(planPath, "..", PLAN_HISTORY_ANCHOR_FILE);
+			for (const anchored of [true, false]) {
+				if (!anchored) rmSync(anchorPath);
+				const link = join(root, `plan-hardlink-${anchored}.md`);
+				linkSync(planPath, link);
+				for (const taskId of ["T-01", "T-02"]) {
+					expect(() =>
+						transitionTask(root, {
+							session,
+							taskId,
+							state: "abandoned",
+							reason: "not needed",
+							trustedInteractive: taskId === "T-01",
+						}),
+					).toThrow(
+						new RegExp(
+							`cannot be read safely: .*Restore it as a regular file.*task ${taskId} cannot become terminal`,
+						),
+					);
+				}
+				rmSync(link);
+			}
+			const board = readFileSync(
+				join(planPath, "..", `${session}_task_01.md`),
+				"utf8",
+			);
+			expect(board).toContain("| T-01 | pending |");
+			expect(board).toContain("| T-02 | pending |");
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("a failed owner abandon restores both the plan and its history anchor", () => {
+		const { root, session, add, planPath } = criteriaWorkstream(
+			"criteria-anchor-restore",
+		);
+		try {
+			add("Owner sign-off", "T-01");
+			const anchorPath = join(planPath, "..", PLAN_HISTORY_ANCHOR_FILE);
+			const plan = readFileSync(planPath, "utf8");
+			const anchor = readFileSync(anchorPath, "utf8");
+			let checks = 0;
+			expect(() =>
+				transitionTask(
+					root,
+					{
+						session,
+						taskId: "T-01",
+						state: "abandoned",
+						reason: "owner cancelled",
+						trustedInteractive: true,
+					},
+					{
+						fencingCheck: () => {
+							checks += 1;
+							if (checks > 1) throw new Error("lease lost after drop");
+						},
+					},
+				),
+			).toThrow("lease lost after drop");
+			expect(readFileSync(planPath, "utf8")).toBe(plan);
+			expect(readFileSync(anchorPath, "utf8")).toBe(anchor);
+			expect(readSessionPlan(root, session).integrity).toBe("current");
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("batch refusal logs each advanced step, and close names start or resume for pending or problem holders", () => {
+		const { root, created, session, add } = criteriaWorkstream(
+			"criteria-batch-events",
+		);
+		try {
+			add("Owner sign-off", "T-01");
+			startTask(root, { session, taskId: "T-01" });
+			startTask(root, { session, taskId: "T-02" });
+			const before = eventTypes(root).filter(
+				(type) => type === "workbench.transition_task",
+			).length;
+			expect(() =>
+				completeObservedTasks(root, {
+					session,
+					taskIds: ["T-01", "T-02"],
+					command: "echo ok",
+					exitCode: 0,
+				}),
+			).toThrow(PendingCriteriaError);
+			const board = readFileSync(created.taskPath, "utf8");
+			expect(board).toContain("| T-01 | tested_needs_spec_validation |");
+			expect(board).toContain("| T-02 | tested_needs_spec_validation |");
+			expect(
+				eventTypes(root).filter((type) => type === "workbench.transition_task")
+					.length - before,
+			).toBe(4);
+
+			add("Packaging check", "T-03");
+			expect(() => closeSession(root, session)).toThrow(
+				`start it with afol st T-03 -S ${session}, then record an observed check`,
+			);
+			startTask(root, { session, taskId: "T-03" });
+			transitionTask(root, {
+				session,
+				taskId: "T-03",
+				state: "problem",
+				reason: "blocked",
+			});
+			expect(() => closeSession(root, session)).toThrow(
+				`resume it with afol tr T-03 --state in_progress -S ${session}`,
+			);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
 });

@@ -6,7 +6,11 @@ import {
 } from "../local-state/workbench-index";
 import { resolveProjectPaths } from "../project/paths";
 import { loadProjectRoot } from "../project/root";
-import { readPlanCompletionGate } from "./plan-completion";
+import {
+	type PlanCriteriaGate,
+	planCriteriaVerifyIssue,
+	readPlanCriteriaGate,
+} from "./plan-completion";
 import {
 	readVerificationRunLedgerAtSessionPath,
 	verificationRunRecordsAuthorize,
@@ -890,10 +894,7 @@ export function verifyWorkbenchTasks(
 
 	const evidenceByScope = new Map<string, EvidenceLedger>();
 	const seenTaskIdsByScope = new Map<string, Map<string, VerifyTask>>();
-	const planGates = new Map<
-		string,
-		ReturnType<typeof readPlanCompletionGate>
-	>();
+	const planGates = new Map<string, PlanCriteriaGate>();
 
 	for (const taskFile of taskFiles) {
 		const content = readFileSync(taskFile, "utf8");
@@ -926,25 +927,39 @@ export function verifyWorkbenchTasks(
 					scopedEvidence?.byTask.get(task.id) ?? [],
 					evidenceScope,
 				);
-				try {
-					let gate = planGates.get(evidenceScope);
-					if (!gate) {
-						gate = readPlanCompletionGate(
-							join(evidenceScope, `${basename(evidenceScope)}_plan_01.md`),
-						);
-						planGates.set(evidenceScope, gate);
-					}
-					gate([task.id]);
-				} catch (error) {
+				if (issue) {
+					result.issues.push(issue);
+				}
+			}
+			if (
+				strict &&
+				(task.state === "done" ||
+					task.state === "abandoned" ||
+					task.state === "moved")
+			) {
+				// Terminal tasks must not strand pending criteria, whatever their outcome.
+				const session = basename(evidenceScope);
+				let gate = planGates.get(evidenceScope);
+				if (!gate) {
+					gate = readPlanCriteriaGate(
+						join(evidenceScope, `${session}_plan_01.md`),
+						session,
+					);
+					planGates.set(evidenceScope, gate);
+				}
+				const message = planCriteriaVerifyIssue(
+					gate,
+					session,
+					task.id,
+					task.state,
+				);
+				if (message) {
 					result.issues.push({
 						type: "pending_plan_criterion",
 						taskId: task.id,
 						file: taskFile,
-						message: (error as Error).message,
+						message,
 					});
-				}
-				if (issue) {
-					result.issues.push(issue);
 				}
 			}
 		}

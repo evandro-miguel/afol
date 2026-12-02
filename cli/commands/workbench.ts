@@ -1,6 +1,7 @@
 import { envelopeErr, envelopeOk, stringifyEnvelope } from "../core/envelope";
 import {
 	defaultOperationContext,
+	isTrustedLocalInteractive,
 	type OperationContext,
 	requiresApproval,
 } from "../core/operation-context";
@@ -46,6 +47,7 @@ import {
 	transitionTask,
 	VerificationRunConflictError,
 } from "../services/workbench/lifecycle";
+import { PendingCriteriaError } from "../services/workbench/plan-completion";
 import { bindCurrentContextSession } from "../services/workbench/session-context";
 import {
 	type briefingUnavailable,
@@ -916,6 +918,7 @@ export async function runTransitionCommand(
 				state: state as TaskState,
 				...(policy ? { completionPolicy: policy as CompletionPolicy } : {}),
 				...(reason ? { reason } : {}),
+				trustedInteractive: isTrustedLocalInteractive(ctx),
 			},
 			runtime,
 		);
@@ -1638,7 +1641,27 @@ export async function runDoneCommand(
 				status: "failed",
 				argv: args,
 			});
-			if (error instanceof TaskCompletionBusyError) {
+			if (error instanceof PendingCriteriaError) {
+				output.stdout(
+					stringifyEnvelope({
+						...envelopeErr(
+							error.details.reason === "plan_integrity"
+								? "workbench.plan_integrity"
+								: "workbench.pending_criteria",
+							boundDoneDiagnostic(error.message),
+							{ action: "workbench.done", exitCode: 2 },
+						),
+						data: {
+							...data,
+							status: error.details.reason,
+							failed_step: "completion",
+							evidence_ids: error.details.evidence_ids,
+							pending_criteria: error.details.pending_criteria,
+							next_command: error.details.next_command ?? data.next_command,
+						},
+					}),
+				);
+			} else if (error instanceof TaskCompletionBusyError) {
 				output.stdout(
 					stringifyEnvelope({
 						...envelopeErr("workbench.completion_busy", error.message, {

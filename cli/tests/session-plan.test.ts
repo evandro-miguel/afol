@@ -23,15 +23,20 @@ import { kernelRegistry } from "../registry";
 import { resolveCommand } from "../router";
 import {
 	closeSession,
+	completeObservedTask,
+	completeObservedTasks,
 	doneTask,
 	recordEvidence,
 	sessionPaths,
 	startTask,
+	taskAttemptSnapshot,
 	transitionTask,
 } from "../services/workbench/lifecycle";
+import { PendingCriteriaError } from "../services/workbench/plan-completion";
 import {
 	acceptPendingPlanCriterion,
 	addPendingPlanCriterion,
+	PLAN_HISTORY_ANCHOR_FILE,
 	planCriteriaForCompletion,
 	readSessionPlan,
 	transferPendingPlanCriterion,
@@ -542,12 +547,12 @@ describe("native session plan amendments", () => {
 			expect(readFileSync(planPath, "utf8")).toContain(
 				"- [x] T-01: Acceptance gate",
 			);
-			expect(planCriteriaForCompletion(readFileSync(planPath, "utf8"))).toEqual(
-				{
-					integrity: "current",
-					pending_criteria: [],
-				},
-			);
+			expect(
+				planCriteriaForCompletion(readFileSync(planPath, "utf8")),
+			).toMatchObject({
+				integrity: "current",
+				pending_criteria: [],
+			});
 
 			const replayIo = captureIo();
 			expect(
@@ -739,7 +744,7 @@ describe("native session plan amendments", () => {
 		}
 	});
 
-	test("detects divergence after an amendment and rejects closed or terminal destinations", () => {
+	test("detects manual criteria edits after an amendment and rejects closed or terminal destinations", () => {
 		const root = createRoot("conflicts");
 		const amended = createSessionFixture(root, { criteria: ["Visual review"] });
 		const closedRoot = createRoot("closed");
@@ -765,13 +770,24 @@ describe("native session plan amendments", () => {
 			const raw = readFileSync(amended.planPath, "utf8");
 			writeFileSync(
 				amended.planPath,
-				raw.replace("# Plan: review", "# Plan: directly changed"),
+				raw.replace("- [ ] T-02: Visual review", "- [x] T-02: Visual review"),
 				"utf8",
 			);
 			expect(readSessionPlan(root, amended.session).integrity).toBe("diverged");
 			const replay = { ...request, expectedPreviousHash: initial.plan_hash };
-			expect(() => transferPendingPlanCriterion(root, replay)).toThrow(
-				/session plan diverged/,
+			expect(transferPendingPlanCriterion(root, replay).status).toBe(
+				"replayed",
+			);
+			expect(() =>
+				addPendingPlanCriterion(root, {
+					session: amended.session,
+					criterion: "Another review",
+					toTask: "T-01",
+					expectedPreviousHash: readSessionPlan(root, amended.session)
+						.plan_hash,
+				}),
+			).toThrow(
+				/session plan diverged: criterion "Visual review" for T-02 is marked complete/,
 			);
 			expect(result.status).toBe("amended");
 
@@ -958,6 +974,775 @@ describe("native session plan amendments", () => {
 			expect(readFileSync(envelope.data.taskPath, "utf8")).toContain(
 				'status: "closed"',
 			);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+});
+
+function runKernel(root: string, args: readonly string[]) {
+	return spawnSync(process.execPath, [KERNEL_PATH, ...args], {
+		cwd: root,
+		encoding: "utf8",
+		env: {
+			PATH: process.env.PATH ?? "/usr/bin",
+			HOME: tmpdir(),
+			TMPDIR: tmpdir(),
+		},
+	});
+}
+
+function cliSession(root: string, tasks: readonly string[]) {
+	const created = runCliNew(root, "criteria-regression", tasks);
+	expect(created.status).toBe(0);
+	return (
+		JSON.parse(created.stdout) as {
+			data: {
+				session: string;
+				planPath: string;
+				taskPath: string;
+				evidencePath: string;
+			};
+		}
+	).data;
+}
+
+async function amendPlan(
+	root: string,
+	session: string,
+	flags: readonly string[],
+): Promise<{ code: number; output: string }> {
+	const io = captureIo();
+	const code = await runSessionCommand(
+		"plan",
+		[
+			"amend",
+			"--session",
+			session,
+			...flags,
+			"--expected-previous-hash",
+			readSessionPlan(root, session).plan_hash,
+		],
+		root,
+		io.io,
+		defaultOperationContext(),
+	);
+	return { code, output: [...io.stdout, ...io.stderr].join("\n") };
+}
+
+function boardState(taskPath: string, taskId: string): string {
+	const row = readFileSync(taskPath, "utf8")
+		.split("\n")
+		.find((line) => line.startsWith(`| ${taskId} |`));
+	return row?.split("|")[2]?.trim() ?? "";
+}
+
+describe("pending criteria regressions", () => {
+	test("an observed check on a task with a pending criterion keeps its receipt and names a working acceptance", async () => {
+		const root = createRoot("observed-receipt");
+		try {
+			const session = cliSession(root, ["implementation", "review"]);
+			expect(
+				(
+					await amendPlan(root, session.session, [
+						"--add-criterion",
+						"Native review",
+						"--to-task",
+						"T-01",
+					])
+				).code,
+			).toBe(0);
+			startTask(root, { session: session.session, taskId: "T-01" });
+			const refused = runKernel(root, [
+				"done",
+				"T-01",
+				"-S",
+				session.session,
+				"-x",
+				"ls",
+				"--json",
+			]);
+			expect(refused.status).toBe(2);
+			const envelope = JSON.parse(refused.stdout) as {
+				error: { code: string; message: string };
+				data: { evidence_ids: string[]; next_command: string };
+			};
+			expect(envelope.error.code).toBe("workbench.pending_criteria");
+			const receipt = envelope.data.evidence_ids[0] as string;
+			expect(readFileSync(session.evidencePath, "utf8")).toContain(receipt);
+			const plan = readSessionPlan(root, session.session);
+			expect(envelope.data.next_command).toBe(
+				`afol ss plan amend -S ${session.session} --accept-criterion 'Native review' --to-task T-01 --evidence ${receipt} --expected-previous-hash ${plan.plan_hash}`,
+			);
+			expect(boardState(session.taskPath, "T-01")).toBe(
+				"tested_needs_spec_validation",
+			);
+
+			const accepted = captureIo();
+			expect(
+				await runSessionCommand(
+					"plan",
+					[
+						"amend",
+						"-S",
+						session.session,
+						"--accept-criterion",
+						"Native review",
+						"--to-task",
+						"T-01",
+						"--evidence",
+						receipt,
+						"--expected-previous-hash",
+						plan.plan_hash,
+					],
+					root,
+					accepted.io,
+					defaultOperationContext(),
+				),
+			).toBe(0);
+			const finished = runKernel(root, [
+				"done",
+				"T-01",
+				"-S",
+				session.session,
+				"--json",
+			]);
+			expect(finished.status).toBe(0);
+			expect(boardState(session.taskPath, "T-01")).toBe("done");
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("a criterion added while a check runs refuses done but keeps the run's receipt", async () => {
+		const root = createRoot("mid-run");
+		try {
+			const session = cliSession(root, ["implementation"]);
+			startTask(root, { session: session.session, taskId: "T-01" });
+			const snapshot = taskAttemptSnapshot(root, {
+				session: session.session,
+				taskId: "T-01",
+			});
+			expect(
+				(
+					await amendPlan(root, session.session, [
+						"--add-criterion",
+						"Owner review",
+						"--to-task",
+						"T-01",
+					])
+				).code,
+			).toBe(0);
+			let refusal: unknown;
+			try {
+				completeObservedTask(root, {
+					session: session.session,
+					taskId: "T-01",
+					taskAttemptSnapshot: snapshot,
+					command: "ls",
+					exitCode: 0,
+				});
+			} catch (error) {
+				refusal = error;
+			}
+			expect(refusal).toBeInstanceOf(PendingCriteriaError);
+			const ids = (refusal as PendingCriteriaError).details.evidence_ids;
+			expect(ids).toHaveLength(1);
+			expect(readFileSync(session.evidencePath, "utf8")).toContain(
+				ids[0] as string,
+			);
+			expect((refusal as Error).message).toContain("--accept-criterion");
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("ordinary plan edits and text after the history block do not block show, amend or completion", async () => {
+		const root = createRoot("plan-edits");
+		try {
+			const session = cliSession(root, ["implementation", "review"]);
+			expect(
+				(
+					await amendPlan(root, session.session, [
+						"--add-criterion",
+						"Native review",
+						"--to-task",
+						"T-01",
+					])
+				).code,
+			).toBe(0);
+			const original = readFileSync(session.planPath, "utf8");
+			const history = original.indexOf("<!-- afol:session-plan-history:v1 -->");
+			writeFileSync(
+				session.planPath,
+				`${original.slice(0, history)}- [x] 2026-12-01 12:00Z - progress note\n\n${original.slice(history)}\n## Outcomes\n\nShipped the first pass.\n`,
+			);
+			const view = readSessionPlan(root, session.session);
+			expect(view.integrity).toBe("current");
+			expect(view.pending_criteria).toEqual([
+				{ task_id: "T-01", criterion: "Native review", status: "pending" },
+			]);
+			const transfer = await amendPlan(root, session.session, [
+				"--criterion",
+				"Native review",
+				"--from-task",
+				"T-01",
+				"--to-task",
+				"T-02",
+			]);
+			expect(transfer.code).toBe(0);
+			const after = readFileSync(session.planPath, "utf8");
+			expect(after).toContain("progress note");
+			expect(after.trimEnd().endsWith("Shipped the first pass.")).toBe(true);
+			startTask(root, { session: session.session, taskId: "T-01" });
+			expect(
+				completeObservedTask(root, {
+					session: session.session,
+					taskId: "T-01",
+					command: "ls",
+					exitCode: 0,
+				}).done,
+			).toBeDefined();
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("fenced examples are not criteria and a hidden history names its fence", async () => {
+		const root = createRoot("fenced");
+		try {
+			const session = cliSession(root, ["implementation", "review"]);
+			writeFileSync(
+				session.planPath,
+				`${readFileSync(session.planPath, "utf8")}\n## Notes\n\n\`\`\`md\n## Pending Criteria\n\n- [ ] T-02: example from docs\n\`\`\`\n`,
+			);
+			expect(readSessionPlan(root, session.session).pending_criteria).toEqual(
+				[],
+			);
+			startTask(root, { session: session.session, taskId: "T-02" });
+			expect(
+				completeObservedTask(root, {
+					session: session.session,
+					taskId: "T-02",
+					command: "ls",
+					exitCode: 0,
+				}).done,
+			).toBeDefined();
+			expect(
+				(
+					await amendPlan(root, session.session, [
+						"--add-criterion",
+						"Native review",
+						"--to-task",
+						"T-01",
+					])
+				).code,
+			).toBe(0);
+			const amended = readFileSync(session.planPath, "utf8");
+			const history = amended.indexOf("<!-- afol:session-plan-history:v1 -->");
+			writeFileSync(
+				session.planPath,
+				`${amended.slice(0, history)}\`\`\`text\n${amended.slice(history)}`,
+			);
+			expect(() => readSessionPlan(root, session.session)).toThrow(
+				/hidden by the unclosed code fence opened at line \d+; close that fence/,
+			);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("a criterion on a moved or abandoned task can be transferred away, and close names that action", () => {
+		const root = createRoot("stranded");
+		const fixture = createSessionFixture(root, { criteria: ["Visual review"] });
+		try {
+			writeFileSync(
+				fixture.taskPath,
+				readFileSync(fixture.taskPath, "utf8").replace(
+					"| T-01 | pending |",
+					"| T-01 | moved |",
+				),
+			);
+			const hash = readSessionPlan(root, fixture.session).plan_hash;
+			let message = "";
+			try {
+				closeSession(root, fixture.session);
+			} catch (error) {
+				message = (error as Error).message;
+			}
+			expect(message).toContain(
+				`afol ss plan amend -S ${fixture.session} --criterion 'Visual review' --from-task T-01 --to-task T-02 --expected-previous-hash ${hash}`,
+			);
+			expect(
+				transferPendingPlanCriterion(root, {
+					session: fixture.session,
+					criterion: "Visual review",
+					fromTask: "T-01",
+					toTask: "T-02",
+					expectedPreviousHash: hash,
+				}).pending_criteria,
+			).toEqual([
+				{ task_id: "T-02", criterion: "Visual review", status: "pending" },
+			]);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("replays survive close and attempt changes, and accepted artifacts must be unchanged", () => {
+		const root = createRoot("replay-artifact");
+		const fixture = createSessionFixture(root, {
+			criteria: ["Visual review", "Render review"],
+		});
+		try {
+			transitionTask(root, {
+				session: fixture.session,
+				taskId: "T-01",
+				state: "in_progress",
+				completionPolicy: "artifact",
+			});
+			const proof = join(root, "proof.txt");
+			writeFileSync(proof, "frame 1");
+			const receipt = recordEvidence(root, {
+				session: fixture.session,
+				taskId: "T-01",
+				command: "render",
+				result: "passed",
+				artifact: "proof.txt",
+			});
+			const first = {
+				session: fixture.session,
+				criterion: "Visual review",
+				toTask: "T-01",
+				evidenceId: receipt.id,
+				expectedPreviousHash: readSessionPlan(root, fixture.session).plan_hash,
+			};
+			expect(acceptPendingPlanCriterion(root, first).status).toBe("amended");
+			writeFileSync(proof, "frame 2");
+			expect(() =>
+				acceptPendingPlanCriterion(root, {
+					...first,
+					criterion: "Render review",
+					expectedPreviousHash: readSessionPlan(root, fixture.session)
+						.plan_hash,
+				}),
+			).toThrow(/artifact changed after receipt/);
+			transitionTask(root, {
+				session: fixture.session,
+				taskId: "T-01",
+				state: "problem",
+				reason: "retry",
+			});
+			expect(acceptPendingPlanCriterion(root, first).status).toBe("replayed");
+			writeFileSync(
+				fixture.taskPath,
+				readFileSync(fixture.taskPath, "utf8").replace(
+					'status: "in_progress"',
+					'status: "closed"\nclosed_at: "2026-12-01T12:00:00.000Z"',
+				),
+			);
+			expect(acceptPendingPlanCriterion(root, first).status).toBe("replayed");
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+});
+
+describe("criteria parsing hardening", () => {
+	test("criterion text is trimmed consistently and dash-leading criteria are refused at add", () => {
+		const root = createRoot("trim");
+		const fixture = createSessionFixture(root, {
+			criteria: ["Visual review   "],
+		});
+		try {
+			expect(readSessionPlan(root, fixture.session).pending_criteria).toEqual([
+				{ task_id: "T-01", criterion: "Visual review", status: "pending" },
+			]);
+			transitionTask(root, {
+				session: fixture.session,
+				taskId: "T-01",
+				state: "abandoned",
+				reason: "owner cancelled",
+				trustedInteractive: true,
+			});
+			const view = readSessionPlan(root, fixture.session);
+			expect(view.integrity).toBe("current");
+			expect(view.amendments.at(-1)).toMatchObject({
+				action: "drop_pending_criterion",
+				criterion: "Visual review",
+			});
+			expect(() =>
+				addPendingPlanCriterion(root, {
+					session: fixture.session,
+					criterion: "-flag-like review",
+					toTask: "T-02",
+					expectedPreviousHash: view.plan_hash,
+				}),
+			).toThrow(/cannot start with '-'/);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("closed criteria need a history row, fenced history markers and v1-after-v2 rows are refused", () => {
+		const root = createRoot("tamper");
+		const fixture = createSessionFixture(root, {
+			criteria: ["Visual review", "Render review"],
+		});
+		try {
+			const amended = transferPendingPlanCriterion(root, {
+				session: fixture.session,
+				criterion: "Render review",
+				fromTask: "T-01",
+				toTask: "T-02",
+				expectedPreviousHash: readSessionPlan(root, fixture.session).plan_hash,
+			});
+			expect(amended.status).toBe("amended");
+			const withHistory = readFileSync(fixture.planPath, "utf8");
+			writeFileSync(
+				fixture.planPath,
+				withHistory.replace(
+					"- [ ] T-01: Visual review",
+					"- [x] T-01: Visual review",
+				),
+			);
+			expect(readSessionPlan(root, fixture.session).integrity).toBe("diverged");
+			expect(() => closeSession(root, fixture.session)).toThrow(
+				/until its plan is repaired: .*marked complete without a matching AFOL acceptance/,
+			);
+			writeFileSync(fixture.planPath, withHistory);
+			writeFileSync(
+				fixture.planPath,
+				`${withHistory}\n\`\`\`md\n<!-- afol:session-plan-history:v1 -->\n\`\`\`\n`,
+			);
+			expect(() => readSessionPlan(root, fixture.session)).toThrow(
+				/inside the code fence opened at line \d+/,
+			);
+
+			const row = withHistory
+				.split("\n")
+				.find((line) =>
+					line.startsWith("<!-- afol:session-plan-amendment:v1 "),
+				);
+			const entry = JSON.parse(
+				(row as string).slice(
+					"<!-- afol:session-plan-amendment:v1 ".length,
+					-4,
+				),
+			) as Record<string, unknown>;
+			const { criteria_hash: _c, previous_criteria_hash: _p, ...v1 } = entry;
+			const legacyRow = `<!-- afol:session-plan-amendment:v1 ${JSON.stringify({
+				...v1,
+				revision: 2,
+				request_hash: "a".repeat(64),
+				previous_body_hash: entry.body_hash,
+			})} -->`;
+			writeFileSync(
+				fixture.planPath,
+				withHistory.replace(
+					"<!-- /afol:session-plan-history:v1 -->",
+					`${legacyRow}\n<!-- /afol:session-plan-history:v1 -->`,
+				),
+			);
+			expect(() => readSessionPlan(root, fixture.session)).toThrow(
+				/v1 row after a v2 row/,
+			);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+});
+
+describe("legacy plans and scoped plan problems", () => {
+	test("a legacy plan with hand-checked criteria and no history lets other work finish and close", () => {
+		const root = createRoot("legacy-checked");
+		try {
+			const session = cliSession(root, ["implementation", "review"]);
+			writeFileSync(
+				session.planPath,
+				`${readFileSync(session.planPath, "utf8")}\n## Pending Criteria\n\n- [x] T-01: Legacy review\n- [-] T-02: Dropped review\n`,
+			);
+			expect(
+				existsSync(join(session.planPath, "..", PLAN_HISTORY_ANCHOR_FILE)),
+			).toBe(false);
+			const view = readSessionPlan(root, session.session);
+			expect(view.integrity).toBe("current");
+			expect(view.pending_criteria).toEqual([]);
+			startTask(root, { session: session.session, taskId: "T-02" });
+			expect(
+				completeObservedTask(root, {
+					session: session.session,
+					taskId: "T-02",
+					command: "ls",
+					exitCode: 0,
+				}).done,
+			).toBeDefined();
+			transitionTask(root, {
+				session: session.session,
+				taskId: "T-01",
+				state: "abandoned",
+				reason: "settled by hand",
+			});
+			expect(closeSession(root, session.session)).toBeDefined();
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("wrapping the history in a fence stays detected once criteria exist", async () => {
+		const root = createRoot("fence-hides-history");
+		try {
+			const session = cliSession(root, ["implementation", "review"]);
+			expect(
+				(
+					await amendPlan(root, session.session, [
+						"--add-criterion",
+						"Native review",
+						"--to-task",
+						"T-01",
+					])
+				).code,
+			).toBe(0);
+			const plan = readFileSync(session.planPath, "utf8");
+			const history = plan.indexOf("<!-- afol:session-plan-history:v1 -->");
+			writeFileSync(
+				session.planPath,
+				`${plan.slice(0, history).replace("- [ ] T-01: Native review", "- [x] T-01: Native review")}\`\`\`text\n${plan.slice(history)}\`\`\`\n`,
+			);
+			expect(() => readSessionPlan(root, session.session)).toThrow(
+				/inside the code fence opened at line \d+/,
+			);
+			expect(() => closeSession(root, session.session)).toThrow(
+				/until its plan is repaired/,
+			);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("a documentation fence quoting the history marker without criteria does not block done", () => {
+		const root = createRoot("doc-marker");
+		try {
+			const session = cliSession(root, ["implementation"]);
+			writeFileSync(
+				session.planPath,
+				`${readFileSync(session.planPath, "utf8")}\n## Notes\n\n\`\`\`md\n<!-- afol:session-plan-history:v1 -->\n\`\`\`\n`,
+			);
+			expect(readSessionPlan(root, session.session).integrity).toBe("current");
+			startTask(root, { session: session.session, taskId: "T-01" });
+			expect(
+				completeObservedTask(root, {
+					session: session.session,
+					taskId: "T-01",
+					command: "ls",
+					exitCode: 0,
+				}).done,
+			).toBeDefined();
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("a diverged plan refuses done only for the tasks it concerns; close names the repair", async () => {
+		const root = createRoot("scoped-integrity");
+		try {
+			const session = cliSession(root, [
+				"implementation",
+				"review",
+				"packaging",
+				"docs",
+				"release",
+			]);
+			expect(
+				(
+					await amendPlan(root, session.session, [
+						"--add-criterion",
+						"Owner sign-off",
+						"--to-task",
+						"T-01",
+					])
+				).code,
+			).toBe(0);
+			writeFileSync(
+				session.planPath,
+				readFileSync(session.planPath, "utf8").replace(
+					"- [ ] T-01: Owner sign-off",
+					"- [ ] T-03: Owner sign-off",
+				),
+			);
+			expect(readSessionPlan(root, session.session).integrity).toBe("diverged");
+			for (const taskId of ["T-01", "T-02", "T-04", "T-05"]) {
+				startTask(root, { session: session.session, taskId });
+			}
+			expect(
+				completeObservedTask(root, {
+					session: session.session,
+					taskId: "T-02",
+					command: "ls",
+					exitCode: 0,
+				}).done,
+			).toBeDefined();
+			expect(() =>
+				completeObservedTask(root, {
+					session: session.session,
+					taskId: "T-01",
+					command: "ls",
+					exitCode: 0,
+				}),
+			).toThrow(PendingCriteriaError);
+			expect(
+				completeObservedTasks(root, {
+					session: session.session,
+					taskIds: ["T-04", "T-05"],
+					command: "ls",
+					exitCode: 0,
+				}).done,
+			).toHaveLength(2);
+			expect(() => closeSession(root, session.session)).toThrow(
+				new RegExp(
+					`Cannot close session ${session.session} until its plan is repaired: session plan diverged`,
+				),
+			);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+});
+
+describe("plan history anchor", () => {
+	const HISTORY_OPEN = "<!-- afol:session-plan-history:v1 -->";
+	const HISTORY_CLOSE = "<!-- /afol:session-plan-history:v1 -->";
+
+	function anchoredSession(root: string) {
+		const session = cliSession(root, ["implementation", "review"]);
+		const anchorPath = join(session.planPath, "..", PLAN_HISTORY_ANCHOR_FILE);
+		expect(existsSync(anchorPath)).toBe(false);
+		addPendingPlanCriterion(root, {
+			session: session.session,
+			criterion: "Owner sign-off",
+			toTask: "T-01",
+			expectedPreviousHash: readSessionPlan(root, session.session).plan_hash,
+		});
+		return { ...session, anchorPath };
+	}
+
+	function withoutHistory(plan: string): string {
+		const start = plan.indexOf(HISTORY_OPEN);
+		const end = plan.indexOf(HISTORY_CLOSE) + HISTORY_CLOSE.length;
+		return `${plan.slice(0, start)}${plan.slice(end)}`;
+	}
+
+	function refusal(run: () => unknown): PendingCriteriaError {
+		try {
+			run();
+		} catch (error) {
+			expect(error).toBeInstanceOf(PendingCriteriaError);
+			return error as PendingCriteriaError;
+		}
+		throw new Error("completion was not refused");
+	}
+
+	test("deleting the history and checking a criterion reads as diverged and refuses done", () => {
+		const root = createRoot("anchor-tamper");
+		try {
+			const session = anchoredSession(root);
+			expect(
+				JSON.parse(readFileSync(session.anchorPath, "utf8")),
+			).toMatchObject({ version: 1, revision: 1 });
+			writeFileSync(
+				session.planPath,
+				withoutHistory(readFileSync(session.planPath, "utf8")).replace(
+					"- [ ] T-01: Owner sign-off",
+					"- [x] T-01: Owner sign-off",
+				),
+			);
+			expect(readSessionPlan(root, session.session).integrity).toBe("diverged");
+			for (const taskId of ["T-01", "T-02"]) {
+				startTask(root, { session: session.session, taskId });
+				const error = refusal(() =>
+					completeObservedTask(root, {
+						session: session.session,
+						taskId,
+						command: "ls",
+						exitCode: 0,
+					}),
+				);
+				expect(error.details.reason).toBe("plan_integrity");
+				expect(error.message).toContain(
+					`AFOL recorded revision 1 for this session in ${PLAN_HISTORY_ANCHOR_FILE}`,
+				);
+				expect(error.details.evidence_ids).toHaveLength(1);
+			}
+			expect(() => closeSession(root, session.session)).toThrow(
+				/until its plan is repaired/,
+			);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("replayed amendments keep the anchor consistent and later ones advance it", () => {
+		const root = createRoot("anchor-replay");
+		try {
+			const session = cliSession(root, ["implementation", "review"]);
+			const request = {
+				session: session.session,
+				criterion: "Owner sign-off",
+				toTask: "T-01",
+				expectedPreviousHash: readSessionPlan(root, session.session).plan_hash,
+			};
+			expect(addPendingPlanCriterion(root, request).status).toBe("amended");
+			const anchor = readFileSync(
+				join(session.planPath, "..", PLAN_HISTORY_ANCHOR_FILE),
+				"utf8",
+			);
+			expect(addPendingPlanCriterion(root, request).status).toBe("replayed");
+			const anchorPath = join(session.planPath, "..", PLAN_HISTORY_ANCHOR_FILE);
+			expect(readFileSync(anchorPath, "utf8")).toBe(anchor);
+			expect(readSessionPlan(root, session.session).integrity).toBe("current");
+			transferPendingPlanCriterion(root, {
+				session: session.session,
+				criterion: "Owner sign-off",
+				fromTask: "T-01",
+				toTask: "T-02",
+				expectedPreviousHash: readSessionPlan(root, session.session).plan_hash,
+			});
+			expect(JSON.parse(readFileSync(anchorPath, "utf8"))).toMatchObject({
+				revision: 2,
+			});
+			expect(readSessionPlan(root, session.session).integrity).toBe("current");
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("sessions amended before the anchor existed keep working and gain one on the next amendment", () => {
+		const root = createRoot("anchor-legacy-history");
+		try {
+			const session = anchoredSession(root);
+			rmSync(session.anchorPath);
+			const view = readSessionPlan(root, session.session);
+			expect(view.integrity).toBe("current");
+			expect(view.revision).toBe(1);
+			startTask(root, { session: session.session, taskId: "T-02" });
+			expect(
+				completeObservedTask(root, {
+					session: session.session,
+					taskId: "T-02",
+					command: "ls",
+					exitCode: 0,
+				}).done,
+			).toBeDefined();
+			addPendingPlanCriterion(root, {
+				session: session.session,
+				criterion: "Packaging check",
+				toTask: "T-01",
+				expectedPreviousHash: readSessionPlan(root, session.session).plan_hash,
+			});
+			expect(
+				JSON.parse(readFileSync(session.anchorPath, "utf8")),
+			).toMatchObject({ revision: 2 });
+			expect(readSessionPlan(root, session.session).integrity).toBe("current");
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}

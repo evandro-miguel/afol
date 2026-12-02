@@ -634,6 +634,9 @@ function sessionReadiness(
 		if (task.reason === "lifecycle") {
 			return `  - ${task.task_id} ${task.state} (lifecycle state is not startable)`;
 		}
+		if (task.reason === "invalid_dependencies") {
+			return `  - ${task.task_id} ${task.state} (${task.problem ?? "invalid dependency declaration"}; fix with afol ss depends -S ${session} -T ${task.task_id} --depends-on <task-ids> or --clear-dependencies)`;
+		}
 		const blockers = task.blockers
 			.map((blocker) => `${blocker.task_id} ${blocker.reason}`)
 			.join(", ");

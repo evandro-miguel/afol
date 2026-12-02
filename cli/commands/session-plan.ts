@@ -216,7 +216,9 @@ function formatView(view: SessionPlanView): string[] {
 				? `added ${JSON.stringify(entry.criterion)} to ${entry.to_task}`
 				: entry.action === "transfer_pending_criterion"
 					? `transferred ${JSON.stringify(entry.criterion)} ${entry.from_task} -> ${entry.to_task}`
-					: `accepted ${JSON.stringify(entry.criterion)} for ${entry.to_task} using ${entry.evidence_id}`;
+					: entry.action === "drop_pending_criterion"
+						? `dropped ${JSON.stringify(entry.criterion)} from ${entry.to_task} (${entry.reason ?? "no reason"})`
+						: `accepted ${JSON.stringify(entry.criterion)} for ${entry.to_task} using ${entry.evidence_id}`;
 		lines.push(
 			`    r${entry.revision}: ${change} (previous=${entry.previous_hash})`,
 		);
