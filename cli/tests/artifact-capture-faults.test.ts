@@ -228,9 +228,7 @@ describe.skipIf(process.platform !== "linux")(
 						const replay = { ...request, requestId: intent.request_id };
 						if (point === "afterIntent" || point === "afterTempOpen") {
 							expect(() => recoverArtifact(root, intent.request_id)).toThrow(
-								point === "afterIntent"
-									? "publication is incomplete"
-									: "publication is incomplete",
+								"publication is incomplete",
 							);
 						}
 						const recovered = ["afterIntent", "afterTempOpen"].includes(point)

@@ -259,17 +259,19 @@ function runTransferChild(
 
 describe("native session plan amendments", () => {
 	test("rejects malformed history and over-limit results before writing", () => {
-		for (const [name, preparePlan, criterion] of [
+		for (const [name, preparePlan, criterion, message] of [
 			[
 				"history-marker",
 				(plan: string) => plan,
 				"<!-- /afol:session-plan-history:v1 -->",
+				"no HTML comment markers",
 			],
 			[
 				"byte-limit",
 				(plan: string) =>
 					`${plan}${"x".repeat(999_500 - Buffer.byteLength(plan))}`,
 				"Review",
+				"amendment exceeds the safe source limits",
 			],
 		] as const) {
 			const root = createRoot(name);
@@ -286,7 +288,7 @@ describe("native session plan amendments", () => {
 						toTask: "T-01",
 						expectedPreviousHash: hash,
 					}),
-				).toThrow();
+				).toThrow(message);
 				expect(readFileSync(fixture.planPath, "utf8")).toBe(before);
 				expect(readSessionPlan(root, fixture.session).plan_hash).toBe(hash);
 			} finally {
