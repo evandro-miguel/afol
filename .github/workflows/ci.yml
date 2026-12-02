@@ -42,28 +42,19 @@ jobs:
           install -m 0755 "$(command -v bun)" "$RUNNER_TEMP/bun-1.4.5/bun"
           test "$(bun --version)" = 1.4.5
           bun install --frozen-lockfile
-      - name: Run the affected ordered batches twice per runtime
+      - name: Compare the full ordered suite
         shell: bash
         run: |
           set -euo pipefail
           git rev-parse HEAD
           sha256sum bun.lock
-          mapfile -t files < <(git ls-files -- 'cli/*.test.ts' | LC_ALL=C sort)
-          test "${files[60]}" = cli/tests/evolution-history-backfill.test.ts
-          test "${files[80]}" = cli/tests/evolution-suggestion-journal-fastpath.test.ts
-          probe=0
-          for version in 1.3.14 1.4.5 1.4.5 1.3.14; do
+          for version in 1.4.5 1.3.14; do
             bin="$RUNNER_TEMP/bun-$version"
             test "$("$bin/bun" --version)" = "$version"
-            PATH="$bin:$PATH" bun -e 'import {Database} from "bun:sqlite"; const db=new Database(":memory:"); console.log(JSON.stringify({bun:Bun.version,sqlite:db.query("select sqlite_version() as version").get().version})); db.close()'
-            for batch in 4 5; do
-              probe=$((probe + 1))
-              log="$RUNNER_TEMP/bun-sqlite-ab-$probe.log"
-              offset=$(((batch - 1) * 20))
-              status=0
-              PATH="$bin:$PATH" bun test --only-failures "${files[@]:offset:20}" > "$log" 2>&1 || status=$?
-              printf 'AB_RESULT version=%s batch=%s probe=%s exit=%s\n' "$version" "$batch" "$probe" "$status"
-              grep -E '\(fail\)|error: expect|^[[:space:]]+[0-9]+ (pass|skip|fail)$' "$log" || true
-              printf '| %s | %s | %s | %s |\n' "$version" "$batch" "$probe" "$status" >> "$GITHUB_STEP_SUMMARY"
-            done
+            log="$RUNNER_TEMP/bun-full-$version.log"
+            status=0
+            PATH="$bin:$PATH" bun run test:full > "$log" 2>&1 || status=$?
+            printf 'AB_FULL version=%s exit=%s\n' "$version" "$status"
+            grep -E '\(fail\)|error: expect|^[[:space:]]+[0-9]+ (pass|skip|fail)$' "$log" || true
+            printf '| %s | %s |\n' "$version" "$status" >> "$GITHUB_STEP_SUMMARY"
           done
