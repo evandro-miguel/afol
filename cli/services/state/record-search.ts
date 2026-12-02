@@ -1,5 +1,5 @@
 import type { Database } from "bun:sqlite";
-import { existsSync, opendirSync } from "node:fs";
+import { opendirSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 import {
 	enumerateOwnerDirectory,
@@ -13,6 +13,7 @@ import {
 } from "../artifacts/inventory";
 import { readRecordWorkSnapshot } from "../artifacts/record-work";
 import type { ArtifactSaveReceipt } from "../artifacts/types";
+import { SourceIntegrityError } from "../io/safe-source";
 import { openDb, openProjectionWriter, openReadOnlyDb } from "./db";
 
 function enabled(db: Database) {
@@ -141,8 +142,20 @@ function updateScopes(db: Database, owner: string, work: WorkSnapshot) {
 			owner,
 		);
 }
-/** A global rebuild bound: exceeding it aborts the whole rebuild unchanged. */
-class RecordRebuildLimitError extends Error {}
+function openRecordsDirectory(path: string) {
+	try {
+		return opendirSync(path);
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+		throw error;
+	}
+}
+
+function isOwnerDivergence(error: unknown): boolean {
+	if (error instanceof SourceIntegrityError) return true;
+	const code = (error as NodeJS.ErrnoException | null)?.code;
+	return code === "ENOENT" || code === "ENOTDIR" || code === "ELOOP";
+}
 
 type RebuildBudget = { bytes: number };
 
@@ -193,9 +206,7 @@ function rebuildOwner(
 		}
 		budget.bytes += file.bytes;
 		if (budget.bytes > 512 * 1024 * 1024)
-			throw new RecordRebuildLimitError(
-				"Record catalog rebuild exceeds 512 MiB",
-			);
+			throw new Error("Record catalog rebuild exceeds 512 MiB");
 		if (indexFile(db, root, owner, recordDir, file.name, file.bytes, work))
 			indexed++;
 		else skipped++;
@@ -205,9 +216,9 @@ function rebuildOwner(
 
 /**
  * The projection is rebuilt in one transaction; readers see either generation.
- * Each owner is re-indexed inside its own savepoint: an unreadable or diverged
- * owner is counted as skipped and keeps its previous rows, while global bounds
- * and owner identity conflicts abort the rebuild.
+ * Each owner is re-indexed inside its own savepoint: a locally diverged owner
+ * is counted as skipped and keeps its previous rows. Operational failures,
+ * global bounds and owner identity conflicts abort the rebuild.
  */
 export function rebuildRecordSearch(root: string) {
 	const records = recordsDirectory(root);
@@ -225,8 +236,8 @@ export function rebuildRecordSearch(root: string) {
 				let skipped = 0;
 				const budget: RebuildBudget = { bytes: 0 };
 				const present = new Set<string>();
-				if (existsSync(records)) {
-					const entries = opendirSync(records);
+				const entries = openRecordsDirectory(records);
+				if (entries) {
 					try {
 						for (
 							let entry = entries.readSync();
@@ -234,9 +245,7 @@ export function rebuildRecordSearch(root: string) {
 							entry = entries.readSync()
 						) {
 							if (++scanned > 50_000)
-								throw new RecordRebuildLimitError(
-									"Record catalog rebuild exceeds 50000 owners",
-								);
+								throw new Error("Record catalog rebuild exceeds 50000 owners");
 							if (!entry.isDirectory() || !OWNER_ID_RE.test(entry.name)) {
 								skipped++;
 								continue;
@@ -252,7 +261,7 @@ export function rebuildRecordSearch(root: string) {
 								indexed += owner.indexed;
 								skipped += owner.skipped;
 							} catch (error) {
-								if (error instanceof RecordRebuildLimitError) throw error;
+								if (!isOwnerDivergence(error)) throw error;
 								skipped++;
 							}
 						}

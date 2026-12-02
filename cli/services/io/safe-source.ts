@@ -10,6 +10,9 @@ import {
 } from "node:fs";
 import { dirname, resolve } from "node:path";
 
+/** A source is unsafe or changed, distinct from an operating-system I/O failure. */
+export class SourceIntegrityError extends Error {}
+
 export type BoundedSourceLimits = {
 	maxBytes: number;
 	maxLines: number;
@@ -71,9 +74,11 @@ function inspectParents(path: string): void {
 		try {
 			const stat = lstatSync(current);
 			if (stat.isSymbolicLink() || !stat.isDirectory())
-				throw new Error("source parent must be a real directory");
+				throw new SourceIntegrityError(
+					"source parent must be a real directory",
+				);
 			if (!samePath(realpathSync(current), current))
-				throw new Error("source parent crosses a reparse point");
+				throw new SourceIntegrityError("source parent crosses a reparse point");
 			return;
 		} catch (error) {
 			if (!isMissing(error)) throw error;
@@ -107,11 +112,11 @@ export function assertSafeSourceFile(
 	try {
 		const stat = lstatSync(path);
 		if (stat.isSymbolicLink() || !stat.isFile())
-			throw new Error(`${label} must be a regular file`);
+			throw new SourceIntegrityError(`${label} must be a regular file`);
 		if (Number(stat.nlink) !== 1)
-			throw new Error(`${label} must not be hardlinked`);
+			throw new SourceIntegrityError(`${label} must not be hardlinked`);
 		if (!samePath(realpathSync(path), path))
-			throw new Error(`${label} crosses a reparse point`);
+			throw new SourceIntegrityError(`${label} crosses a reparse point`);
 		return stat;
 	} catch (error) {
 		if (isMissing(error) && allowMissing) return null;
@@ -176,7 +181,7 @@ export function readBoundedSourceFileWithBytes(
 			Number(opened.nlink) !== 1 ||
 			!sameFile(before, opened)
 		)
-			throw new Error(`${label} changed during read`);
+			throw new SourceIntegrityError(`${label} changed during read`);
 
 		const buffer = Buffer.allocUnsafe(limits.maxBytes + 1);
 		let offset = 0;
@@ -196,7 +201,7 @@ export function readBoundedSourceFileWithBytes(
 
 		const after = assertSafeSourceFile(path, label, false);
 		if (!after || !sameFile(before, after))
-			throw new Error(`${label} changed during read`);
+			throw new SourceIntegrityError(`${label} changed during read`);
 
 		const bytes = buffer.subarray(0, offset);
 		let text: string;
@@ -244,10 +249,12 @@ export function readBoundedSourceRange(
 	)
 		throw new Error("source range limits are invalid");
 	const before = assertSafeSourceFile(path, label);
-	if (!before) throw new Error(`${label} is unavailable`);
+	if (!before) throw new SourceIntegrityError(`${label} is unavailable`);
 	const totalBytes = Number(before.size);
 	if (range.offset > totalBytes)
-		throw new Error(`${label} byte offset exceeds the source size`);
+		throw new SourceIntegrityError(
+			`${label} byte offset exceeds the source size`,
+		);
 	const length = Math.min(range.maxBytes, totalBytes - range.offset);
 	const flags =
 		fsConstants.O_RDONLY |
@@ -260,7 +267,7 @@ export function readBoundedSourceRange(
 			Number(opened.nlink) !== 1 ||
 			!sameFile(before, opened)
 		)
-			throw new Error(`${label} changed during read`);
+			throw new SourceIntegrityError(`${label} changed during read`);
 		const buffer = Buffer.allocUnsafe(length);
 		let offset = 0;
 		while (offset < length) {
@@ -276,7 +283,7 @@ export function readBoundedSourceRange(
 		}
 		const after = assertSafeSourceFile(path, label, false);
 		if (!after || !sameFile(before, after))
-			throw new Error(`${label} changed during read`);
+			throw new SourceIntegrityError(`${label} changed during read`);
 		return {
 			bytes: buffer.subarray(0, offset),
 			totalBytes,

@@ -273,6 +273,85 @@ test("an interrupted work-item publish stays readable and an exact retry settles
 	}
 });
 
+test.each(["sqlite", "EACCES", "EIO"] as const)(
+	"a rebuild aborts and preserves its prior projection on %s failure",
+	(fault) => {
+		const root = mkdtempSync(join(tmpdir(), "afol-rebuild-fault-"));
+		try {
+			mkdirSync(join(root, ".afol"));
+			for (const record of ["R-stale", "R-fault"])
+				changeRecordWork(root, record, "new", {
+					op: "create",
+					kind: "task",
+					title: record,
+				});
+			expect(rebuildRecordSearch(root).indexed).toBe(2);
+			rmSync(join(root, ".afol/records/R-stale"), { recursive: true });
+			const db = openDb(root);
+			try {
+				if (fault === "sqlite")
+					db.exec(`CREATE TRIGGER reject_record_rebuild BEFORE INSERT ON record_search
+						BEGIN SELECT RAISE(ABORT, 'injected sqlite fault'); END`);
+				const original = fs.openSync;
+				const open = spyOn(fs, "openSync").mockImplementation(
+					(path, flags, mode) => {
+						if (
+							fault !== "sqlite" &&
+							typeof path === "string" &&
+							path.startsWith("/proc/self/fd/") &&
+							path.endsWith("/work-item.md")
+						)
+							throw Object.assign(new Error(`injected ${fault}`), {
+								code: fault,
+							});
+						return original(path, flags, mode);
+					},
+				);
+				try {
+					expect(() => rebuildRecordSearch(root)).toThrow(
+						fault === "sqlite" ? "injected sqlite fault" : `injected ${fault}`,
+					);
+				} finally {
+					open.mockRestore();
+				}
+				expect(
+					db.query("SELECT owner FROM record_search ORDER BY owner").all(),
+				).toEqual([{ owner: "R-fault" }, { owner: "R-stale" }]);
+			} finally {
+				db.close();
+			}
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	},
+);
+
+test("rebuild skips a diverged owner and preserves its previous rows", () => {
+	const root = mkdtempSync(join(tmpdir(), "afol-rebuild-diverged-"));
+	try {
+		mkdirSync(join(root, ".afol"));
+		for (const record of ["R-bad", "R-good"])
+			changeRecordWork(root, record, "new", {
+				op: "create",
+				kind: "task",
+				title: record,
+			});
+		expect(rebuildRecordSearch(root).indexed).toBe(2);
+		writeFileSync(join(root, ".afol/records/R-bad/work-item.md"), "unmanaged");
+		expect(rebuildRecordSearch(root)).toMatchObject({ indexed: 1, skipped: 1 });
+		const db = openDb(root);
+		try {
+			expect(
+				db.query("SELECT owner FROM record_search ORDER BY owner").all(),
+			).toEqual([{ owner: "R-bad" }, { owner: "R-good" }]);
+		} finally {
+			db.close();
+		}
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
 test("a failed work-item write leaves no temp and an explicit-ID retry succeeds", () => {
 	const root = mkdtempSync(join(tmpdir(), "afol-work-enospc-"));
 	try {

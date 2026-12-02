@@ -13,6 +13,7 @@ import { importedTextRedactionSpans } from "../evolution/imports/redaction";
 import {
 	assertSafeSourceFile,
 	readBoundedSourceRange,
+	SourceIntegrityError,
 } from "../io/safe-source";
 import { resolveArtifactProjectPaths } from "../project/paths";
 import { resolveProjectWritePath } from "../project/root";
@@ -119,7 +120,7 @@ function assertRealDirectory(path: string, label: string): Stats {
 		!stat.isDirectory() ||
 		realpathSync(path) !== resolve(path)
 	)
-		throw new Error(
+		throw new SourceIntegrityError(
 			`${label} must be a real directory inside the project root`,
 		);
 	return stat;
@@ -341,7 +342,7 @@ export function enumerateOwnerDirectory(input: {
 		directory = opendirSync(input.dir);
 	} catch (error) {
 		if (!isMissing(error)) throw error;
-		throw new Error(
+		throw new SourceIntegrityError(
 			"artifact owner directory must be a real directory inside the project root",
 		);
 	}
@@ -508,7 +509,9 @@ export function resolveOwnerArtifactFile(input: {
 			!stat.isDirectory() ||
 			realpathSync(baseDir) !== resolve(baseDir)
 		)
-			throw new Error("artifact parent must be a real directory");
+			throw new SourceIntegrityError(
+				"artifact parent must be a real directory",
+			);
 	}
 	const path = join(input.dir, ...parts);
 	const stat = assertSafeSourceFile(path, "record artifact");
@@ -809,7 +812,7 @@ export function decodePageCursor(token: string): PageCursor {
 	return cursor as PageCursor;
 }
 
-export class ArtifactSourceChangedError extends Error {
+export class ArtifactSourceChangedError extends SourceIntegrityError {
 	constructor() {
 		super("artifact source changed; restart the read without a page cursor");
 		this.name = "ArtifactSourceChangedError";

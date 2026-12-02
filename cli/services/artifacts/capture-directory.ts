@@ -18,6 +18,7 @@ import {
 	writeSync,
 } from "node:fs";
 import { isAbsolute, join } from "node:path";
+import { SourceIntegrityError } from "../io/safe-source";
 
 function sameFile(left: Stats, right: Stats): boolean {
 	return (
@@ -64,7 +65,7 @@ export class CaptureDirectory {
 		try {
 			for (const part of parts) {
 				if (readlinkSync(`/proc/self/fd/${fd}`) !== expected)
-					throw new Error("artifact directory identity changed");
+					throw new SourceIntegrityError("artifact directory identity changed");
 				const next = `/proc/self/fd/${fd}/${part}`;
 				if (create) {
 					try {
@@ -126,7 +127,7 @@ export class CaptureDirectory {
 			readlinkSync(`/proc/self/fd/${this.fd}`) !== this.expectedPath ||
 			realpathSync(this.expectedPath) !== this.expectedPath
 		)
-			throw new Error("artifact directory identity changed");
+			throw new SourceIntegrityError("artifact directory identity changed");
 	}
 
 	private leaf(name: string): string {
@@ -158,7 +159,7 @@ export class CaptureDirectory {
 			!allowedLinks.includes(before.nlink) ||
 			before.size > limit
 		)
-			throw new Error(
+			throw new SourceIntegrityError(
 				"artifact source integrity requires a bounded regular file without unexpected links",
 			);
 		const fd = openSync(
@@ -172,7 +173,9 @@ export class CaptureDirectory {
 				!sameFile(before, opened) ||
 				!allowedLinks.includes(opened.nlink)
 			)
-				throw new Error("artifact source integrity changed during open");
+				throw new SourceIntegrityError(
+					"artifact source integrity changed during open",
+				);
 			const bytes = Buffer.allocUnsafe(limit + 1);
 			let offset = 0;
 			while (offset < bytes.length) {
@@ -189,7 +192,9 @@ export class CaptureDirectory {
 				!sameFile(after, current) ||
 				after.nlink !== opened.nlink
 			)
-				throw new Error("artifact source integrity changed during read");
+				throw new SourceIntegrityError(
+					"artifact source integrity changed during read",
+				);
 			this.assertAttached();
 			return { bytes: bytes.subarray(0, offset), stat: after };
 		} finally {

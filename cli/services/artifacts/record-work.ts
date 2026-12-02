@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { relative } from "node:path";
 import * as v from "valibot";
+import { SourceIntegrityError } from "../io/safe-source";
 import { withResourceLocks } from "../io/session-lock";
 import { refreshRecordSearch } from "../state/record-search";
 import { CaptureDirectory } from "./capture-directory";
@@ -106,15 +107,28 @@ function load(root: string, record: string) {
 		const raw = read.bytes.toString("utf8");
 		const offset = raw.indexOf(delimiter);
 		if (offset < 0)
-			throw new Error(
+			throw new SourceIntegrityError(
 				"Record contains an unmanaged work-item.md; preserving it.",
 			);
-		const data = v.parse(
-			ledger,
-			JSON.parse(raw.slice(offset + delimiter.length)),
-		);
+		let decoded: unknown;
+		try {
+			decoded = JSON.parse(raw.slice(offset + delimiter.length));
+		} catch (error) {
+			if (!(error instanceof SyntaxError)) throw error;
+			throw new SourceIntegrityError("Work record history is malformed.", {
+				cause: error,
+			});
+		}
+		const parsed = v.safeParse(ledger, decoded);
+		if (!parsed.success)
+			throw new SourceIntegrityError(
+				"Work record history does not match its schema.",
+			);
+		const data = parsed.output;
 		if (data.record !== record || format(data) !== raw)
-			throw new Error("Work record identity or rendered state diverged.");
+			throw new SourceIntegrityError(
+				"Work record identity or rendered state diverged.",
+			);
 		return {
 			data,
 			revision: digestBytes(read.bytes),
