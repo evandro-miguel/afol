@@ -94,7 +94,14 @@ function load(root: string, record: string) {
 		false,
 	);
 	try {
-		const read = handle?.read(fileName, maxBytes);
+		// A crash between publish's link and temp cleanup leaves the complete
+		// item paired with its own temp. Reads accept that exact pairing; the
+		// next locked change settles it.
+		const read = handle?.read(
+			fileName,
+			maxBytes,
+			handle.pairedWithPublicationTemp(fileName) ? [2] : [1],
+		);
 		if (!read) return null;
 		const raw = read.bytes.toString("utf8");
 		const offset = raw.indexOf(delimiter);
@@ -188,6 +195,26 @@ function validateLink(
 	}
 }
 
+/** Under the records lock, finish or discard an interrupted work-item publish. */
+function settleInterruptedPublication(root: string, record: string) {
+	const dir = resolveRecordDirectory(root, record);
+	if (!dir.existed) return;
+	const handle = CaptureDirectory.open(
+		root,
+		relative(root, dir.recordDir),
+		false,
+	);
+	if (!handle) return;
+	try {
+		if (!handle.settlePublicationTemp(fileName))
+			throw new Error(
+				"Record has an unattributed work-item publication temp; inspect it before retrying.",
+			);
+	} finally {
+		handle.close();
+	}
+}
+
 export function changeRecordWork(
 	root: string,
 	record: string | undefined,
@@ -199,6 +226,7 @@ export function changeRecordWork(
 	if (!OWNER_ID_RE.test(owner)) throw new Error("Invalid record ID");
 	// Serialize relationship changes across records so inverse concurrent edges cannot both commit.
 	return withResourceLocks(root, [recordsDirectory(root)], () => {
+		settleInterruptedPublication(root, owner);
 		const old = load(root, owner);
 		if (
 			old?.data.events.at(-1)?.previous === expected &&

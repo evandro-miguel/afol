@@ -247,6 +247,59 @@ export class CaptureDirectory {
 		fsyncSync(this.fd);
 	}
 
+	/** Best-effort removal of an unlinked temp that is still this descriptor's file. */
+	private discardOwnedTemp(name: string, fd: number): void {
+		try {
+			const current = this.stat(name);
+			const opened = fstatSync(fd);
+			if (current && current.nlink === 1 && sameFile(current, opened))
+				this.unlinkOwned(name, current);
+		} catch {
+			// The original failure is more useful; a leftover temp stays recoverable.
+		}
+	}
+
+	/**
+	 * Settle an interrupted `publish` of `name` while the caller holds the
+	 * owner's lock: a temp hard-linked to the final file finished publication,
+	 * and an unpaired temp without a final file is an abandoned partial write.
+	 * Returns false when the leftover cannot be attributed and must be preserved.
+	 */
+	settlePublicationTemp(name: string): boolean {
+		const tempName = `.${name}.tmp`;
+		const temp = this.stat(tempName);
+		if (!temp) return true;
+		const final = this.stat(name);
+		if (!temp.isFile()) return false;
+		if (final) {
+			if (
+				!final.isFile() ||
+				final.dev !== temp.dev ||
+				final.ino !== temp.ino ||
+				temp.nlink !== 2
+			)
+				return false;
+		} else if (temp.nlink !== 1) return false;
+		this.unlinkOwned(tempName, temp);
+		return true;
+	}
+
+	/** True when `name` is hard-linked only to its own publication temp. */
+	pairedWithPublicationTemp(name: string): boolean {
+		const final = this.stat(name);
+		const temp = this.stat(`.${name}.tmp`);
+		return Boolean(
+			final &&
+				temp &&
+				final.isFile() &&
+				temp.isFile() &&
+				final.nlink === 2 &&
+				temp.nlink === 2 &&
+				final.dev === temp.dev &&
+				final.ino === temp.ino,
+		);
+	}
+
 	private write(fd: number, bytes: Buffer): void {
 		let offset = 0;
 		while (offset < bytes.length) {
@@ -299,6 +352,7 @@ export class CaptureDirectory {
 				constants.O_EXCL |
 				constants.O_NOFOLLOW,
 		);
+		let linked = false;
 		try {
 			afterTempOpen?.(fd);
 			if (typeof content === "string" || Buffer.isBuffer(content))
@@ -310,13 +364,24 @@ export class CaptureDirectory {
 			if (!tempStat || !sameFile(written, tempStat) || tempStat.nlink !== 1)
 				throw new Error("artifact publication temp integrity changed");
 			linkSync(this.leaf(temp), this.leaf(name));
+			linked = true;
 			const published = this.stat(name);
-			const linked = fstatSync(fd);
-			if (!published || !sameFile(published, linked) || linked.nlink !== 2)
+			const linkedStat = fstatSync(fd);
+			if (
+				!published ||
+				!sameFile(published, linkedStat) ||
+				linkedStat.nlink !== 2
+			)
 				throw new Error("artifact publication identity changed");
 			afterLink?.();
-			this.unlinkOwned(temp, linked);
+			this.unlinkOwned(temp, linkedStat);
 			this.assertAttached();
+		} catch (error) {
+			// Before the link the temp is this call's private partial write. Remove
+			// it so an exact retry is not blocked by O_EXCL. After the link the
+			// paired temp stays for verified request recovery.
+			if (!linked) this.discardOwnedTemp(temp, fd);
+			throw error;
 		} finally {
 			closeSync(fd);
 		}

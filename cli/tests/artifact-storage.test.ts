@@ -8,6 +8,7 @@ import {
 	readdirSync,
 	readFileSync,
 	renameSync,
+	rmSync,
 	symlinkSync,
 	writeFileSync,
 	writeSync,
@@ -1026,6 +1027,36 @@ describe("artifact save and standalone record access", () => {
 			expect(receipt.duplicate).toBe(true);
 			expect(existsSync(temp)).toBe(false);
 			expect(receipt.request_state).toBe("committed");
+		} finally {
+			removeEvolutionTestRoot(root);
+		}
+	});
+
+	test("a committed request whose file vanished fails closed without republishing", () => {
+		const root = fixtureRoot();
+		try {
+			const input = {
+				root,
+				kind: "note",
+				text: "committed then removed",
+				requestId: "vanished",
+			};
+			const receipt = saveArtifact(input);
+			rmSync(join(root, receipt.path));
+			const marker = join(
+				root,
+				".afol/state/artifact-save-receipts",
+				`${createHash("sha256").update("vanished").digest("hex")}.json`,
+			);
+			const before = readFileSync(marker, "utf8");
+			expect(() => saveArtifact(input)).toThrow(
+				"saved artifact integrity no longer matches the request receipt",
+			);
+			expect(readFileSync(marker, "utf8")).toBe(before);
+			expect(JSON.parse(before).state).toBe("committed");
+			expect(
+				listFilesRecursive(root).some((path) => path.endsWith(".tmp")),
+			).toBe(false);
 		} finally {
 			removeEvolutionTestRoot(root);
 		}

@@ -1875,4 +1875,31 @@ describe("standalone resumption", () => {
 			rmSync(root, { recursive: true });
 		}
 	});
+
+	test("an unreadable records directory degrades the preview to a warning", () => {
+		const root = createNoSessionFixture();
+		const records = join(root, ".afol", "records");
+		try {
+			mkdirSync(join(records, "R-rig"), { recursive: true });
+			writeFileSync(join(records, "R-rig", "handoff.md"), "Rig review");
+			chmodSync(records, 0o000);
+			const json = captureIo();
+			expect(runStatusCommand(root, ["-j"], json.io)).toBe(0);
+			const data = JSON.parse(json.stdout[0] ?? "").data;
+			expect(data).not.toHaveProperty("standalone");
+			expect(data.warnings).toContainEqual(
+				expect.stringContaining(
+					"Standalone records preview unavailable for .afol/records (EACCES)",
+				),
+			);
+			const plain = captureIo();
+			expect(runStatusCommand(root, [], plain.io)).toBe(0);
+			expect(plain.stdout[0]).toContain(
+				"Standalone records preview unavailable for .afol/records",
+			);
+		} finally {
+			chmodSync(records, 0o755);
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
 });

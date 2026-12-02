@@ -361,5 +361,32 @@ describe.skipIf(process.platform !== "linux")(
 				removeEvolutionTestRoot(root);
 			}
 		});
+
+		test("an unreadable marker is skipped without hiding other pending captures", () => {
+			const root = fixture();
+			try {
+				expect(() =>
+					saveArtifact(input(root), {
+						afterIntent: () => {
+							throw new Error("interrupted");
+						},
+					}),
+				).toThrow("interrupted");
+				const directory = join(root, ".afol/state/artifact-save-receipts");
+				fs.writeFileSync(join(directory, markerName("damaged")), "{");
+				fs.writeFileSync(
+					join(directory, markerName("mismatched")),
+					JSON.stringify({ state: "prepared", request_id: "other" }),
+				);
+				expect(pendingArtifacts(root)).toMatchObject({
+					coverage: "partial",
+					skipped_markers: 2,
+					next_cursor: null,
+					pending: [{ request_id: "one-request" }],
+				});
+			} finally {
+				removeEvolutionTestRoot(root);
+			}
+		});
 	},
 );

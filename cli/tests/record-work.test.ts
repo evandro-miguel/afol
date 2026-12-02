@@ -1,6 +1,8 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import {
 	existsSync,
+	linkSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -213,6 +215,81 @@ test("plan steps, renames and multiple execution sessions preserve revisions and
 					"utf8",
 				),
 			).toBe("original board");
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("an interrupted work-item publish stays readable and an exact retry settles it", () => {
+	const root = mkdtempSync(join(tmpdir(), "afol-work-crash-"));
+	try {
+		mkdirSync(join(root, ".afol"));
+		const create = () =>
+			changeRecordWork(root, "R-crash", "new", {
+				op: "create",
+				kind: "task",
+				title: "Crashed",
+			});
+		const created = create();
+		changeRecordWork(root, "R-ok", "new", {
+			op: "create",
+			kind: "task",
+			title: "Healthy",
+		});
+		const dir = join(root, ".afol/records/R-crash");
+		// Process death between publish's link and its temp cleanup.
+		linkSync(join(dir, "work-item.md"), join(dir, ".work-item.md.tmp"));
+		expect(showRecordWork(root, "R-crash")).toMatchObject({
+			title: "Crashed",
+			revision: created.revision,
+		});
+		expect(() => rebuildRecordSearch(root)).not.toThrow();
+		expect(create()).toMatchObject({ replayed: true });
+		expect(existsSync(join(dir, ".work-item.md.tmp"))).toBe(false);
+		expect(fs.statSync(join(dir, "work-item.md")).nlink).toBe(1);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("a failed work-item write leaves no temp and an explicit-ID retry succeeds", () => {
+	const root = mkdtempSync(join(tmpdir(), "afol-work-enospc-"));
+	try {
+		mkdirSync(join(root, ".afol"));
+		const create = () =>
+			changeRecordWork(root, "R-full", "new", {
+				op: "create",
+				kind: "task",
+				title: "Full disk",
+			});
+		const original = fs.fsyncSync;
+		const spy = spyOn(fs, "fsyncSync").mockImplementation((fd) => {
+			if (fs.readlinkSync(`/proc/self/fd/${fd}`).endsWith(".work-item.md.tmp"))
+				throw Object.assign(new Error("controlled ENOSPC"), {
+					code: "ENOSPC",
+				});
+			return original(fd);
+		});
+		try {
+			expect(create).toThrow("controlled ENOSPC");
+		} finally {
+			spy.mockRestore();
+		}
+		const dir = join(root, ".afol/records/R-full");
+		expect(fs.readdirSync(dir)).toEqual([]);
+		expect(create()).toMatchObject({ title: "Full disk", replayed: false });
+		// A partial temp left by process death is discarded under the lock.
+		const killed = join(root, ".afol/records/R-killed");
+		mkdirSync(killed);
+		writeFileSync(join(killed, ".work-item.md.tmp"), "# partial");
+		expect(
+			changeRecordWork(root, "R-killed", "new", {
+				op: "create",
+				kind: "task",
+				title: "Killed",
+			}),
+		).toMatchObject({ title: "Killed" });
+		expect(fs.readdirSync(killed)).toEqual(["work-item.md"]);
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}

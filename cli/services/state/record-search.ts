@@ -3,6 +3,7 @@ import { existsSync, opendirSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 import {
 	enumerateOwnerDirectory,
+	MAX_OWNER_FILES,
 	OWNER_ID_RE,
 	readArtifactSafeSource,
 	recordsDirectory,
@@ -131,7 +132,74 @@ function updateScopes(db: Database, owner: string, work: Metadata) {
 			owner,
 		);
 }
-/** The whole projection is replaced in one transaction. Readers see either generation. */
+/** A global rebuild bound: exceeding it aborts the whole rebuild unchanged. */
+class RecordRebuildLimitError extends Error {}
+
+type RebuildBudget = { bytes: number };
+
+/**
+ * Re-index one owner from primary files. Files a truncated inventory did not
+ * reach keep their rows when the previously indexed file still verifies, so a
+ * rebuild never loses what an incremental save indexed.
+ */
+function rebuildOwner(
+	db: Database,
+	root: string,
+	owner: string,
+	budget: RebuildBudget,
+): { indexed: number; skipped: number } {
+	const { recordDir } = resolveRecordDirectory(root, owner);
+	const work = readRecordWorkMetadata(root, owner);
+	const previous = db
+		.query<{ file: string }, [string]>(
+			"SELECT file FROM record_search WHERE owner=?",
+		)
+		.all(owner)
+		.map((row) => row.file);
+	db.query("DELETE FROM record_search WHERE owner=?").run(owner);
+	updateScopes(db, owner, work);
+	const inventory = enumerateOwnerDirectory({
+		dir: recordDir,
+		maxEntries: MAX_OWNER_FILES,
+	});
+	let indexed = 0;
+	let skipped = inventory.unsupportedCount + Number(!inventory.complete);
+	const files = [...inventory.files];
+	const listed = new Set(files.map((file) => file.name));
+	for (const name of previous) {
+		if (listed.has(name)) continue;
+		const target = resolveOwnerArtifactFile({
+			dir: recordDir,
+			relativePath: name,
+		});
+		if (target) {
+			files.push(target);
+			listed.add(name);
+		}
+	}
+	for (const file of files) {
+		if (file.bytes > recordReadLimit(file.name)) {
+			skipped++;
+			continue;
+		}
+		budget.bytes += file.bytes;
+		if (budget.bytes > 512 * 1024 * 1024)
+			throw new RecordRebuildLimitError(
+				"Record catalog rebuild exceeds 512 MiB",
+			);
+		if (indexFile(db, root, owner, recordDir, file.name, file.bytes, work))
+			indexed++;
+		else skipped++;
+	}
+	return { indexed, skipped };
+}
+
+/**
+ * The projection is rebuilt in one transaction; readers see either generation.
+ * Each owner is re-indexed inside its own savepoint: an unreadable or diverged
+ * owner is counted as skipped and keeps its previous rows, while global bounds
+ * and owner identity conflicts abort the rebuild.
+ */
 export function rebuildRecordSearch(root: string) {
 	const records = recordsDirectory(root);
 	const db = openDb(root);
@@ -143,60 +211,53 @@ export function rebuildRecordSearch(root: string) {
 			.transaction(() => {
 				if (!currentSchema(db)) db.exec("DROP TABLE IF EXISTS record_search");
 				db.exec(schema);
-				db.exec(
-					"DELETE FROM record_search; DELETE FROM record_search_sessions",
-				);
 				let scanned = 0;
 				let indexed = 0;
 				let skipped = 0;
-				let bytes = 0;
-				if (!existsSync(records)) return { scanned, indexed, skipped };
-				const entries = opendirSync(records);
-				try {
-					for (
-						let entry = entries.readSync();
-						entry;
-						entry = entries.readSync()
-					) {
-						if (++scanned > 50_000)
-							throw new Error("Record catalog rebuild exceeds 50000 owners");
-						if (!entry.isDirectory() || !OWNER_ID_RE.test(entry.name)) {
-							skipped++;
-							continue;
-						}
-						const { recordDir } = resolveRecordDirectory(root, entry.name);
-						const work = readRecordWorkMetadata(root, entry.name);
-						updateScopes(db, entry.name, work);
-						const inventory = enumerateOwnerDirectory({
-							dir: recordDir,
-							maxEntries: 16,
-						});
-						skipped += inventory.unsupportedCount + Number(!inventory.complete);
-						for (const file of inventory.files) {
-							if (file.bytes > recordReadLimit(file.name)) {
+				const budget: RebuildBudget = { bytes: 0 };
+				const present = new Set<string>();
+				if (existsSync(records)) {
+					const entries = opendirSync(records);
+					try {
+						for (
+							let entry = entries.readSync();
+							entry;
+							entry = entries.readSync()
+						) {
+							if (++scanned > 50_000)
+								throw new RecordRebuildLimitError(
+									"Record catalog rebuild exceeds 50000 owners",
+								);
+							if (!entry.isDirectory() || !OWNER_ID_RE.test(entry.name)) {
 								skipped++;
 								continue;
 							}
-							bytes += file.bytes;
-							if (bytes > 512 * 1024 * 1024)
-								throw new Error("Record catalog rebuild exceeds 512 MiB");
-							if (
-								indexFile(
-									db,
-									root,
-									entry.name,
-									recordDir,
-									file.name,
-									file.bytes,
-									work,
-								)
-							)
-								indexed++;
-							else skipped++;
+							present.add(entry.name);
+							// An owner ID reused by a session is a catalog identity conflict,
+							// not owner-local damage: it aborts the rebuild unchanged.
+							resolveRecordDirectory(root, entry.name);
+							try {
+								const owner = db.transaction(() =>
+									rebuildOwner(db, root, entry.name, budget),
+								)();
+								indexed += owner.indexed;
+								skipped += owner.skipped;
+							} catch (error) {
+								if (error instanceof RecordRebuildLimitError) throw error;
+								skipped++;
+							}
 						}
+					} finally {
+						entries.closeSync();
 					}
-				} finally {
-					entries.closeSync();
+				}
+				// Owners no longer present on disk leave the projection.
+				for (const table of ["record_search", "record_search_sessions"]) {
+					for (const { owner } of db
+						.query<{ owner: string }, []>(`SELECT DISTINCT owner FROM ${table}`)
+						.all())
+						if (!present.has(owner))
+							db.query(`DELETE FROM ${table} WHERE owner=?`).run(owner);
 				}
 				return { scanned, indexed, skipped };
 			})

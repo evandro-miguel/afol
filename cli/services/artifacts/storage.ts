@@ -655,9 +655,11 @@ export function pendingArtifacts(root: string, after?: string) {
 			pending,
 			coverage: "complete",
 			next_cursor: null as string | null,
+			skipped_markers: 0,
 		};
 	try {
 		let partial = false;
+		let skipped = 0;
 		const candidates: {
 			name: string;
 			request_id: string;
@@ -669,13 +671,25 @@ export function pendingArtifacts(root: string, after?: string) {
 				partial = true;
 				return;
 			}
-			const marker = readMarker(root, join(directory, name));
-			if (marker?.state !== "prepared") return;
-			const id = marker.request_id;
-			if (typeof id !== "string" || `${digestBytes(id)}.json` !== name)
-				fail("request-marker-corrupt", "request marker identity mismatch");
-			const receipt = markerReceipt(marker, id);
-			candidates.push({ name, request_id: id, receipt });
+			let candidate: (typeof candidates)[number] | undefined;
+			try {
+				const marker = readMarker(root, join(directory, name));
+				if (marker?.state !== "prepared") return;
+				const id = marker.request_id;
+				if (typeof id !== "string" || `${digestBytes(id)}.json` !== name)
+					fail("request-marker-corrupt", "request marker identity mismatch");
+				candidate = {
+					name,
+					request_id: id,
+					receipt: markerReceipt(marker, id),
+				};
+			} catch {
+				// One damaged marker must not hide every other interrupted capture.
+				skipped++;
+				partial = true;
+				return;
+			}
+			candidates.push(candidate);
 			candidates.sort((left, right) =>
 				left.name < right.name ? -1 : left.name > right.name ? 1 : 0,
 			);
@@ -695,6 +709,7 @@ export function pendingArtifacts(root: string, after?: string) {
 			pending,
 			coverage: partial ? "partial" : "complete",
 			next_cursor: nextCursor,
+			skipped_markers: skipped,
 		};
 	} finally {
 		handle.close();

@@ -112,7 +112,7 @@ export async function runArtifactCommand(
 							envelopeOk(result, { action: "artifact.pending" }),
 						)
 					: [
-							`pending captures: ${result.pending.length}; coverage=${result.coverage}`,
+							`pending captures: ${result.pending.length}; coverage=${result.coverage}${result.skipped_markers ? `; unreadable markers skipped=${result.skipped_markers}` : ""}`,
 							...result.pending.map(
 								(r) =>
 									`${r.request_id} ${r.owner.kind}:${r.owner.id} ${r.artifact_id}`,

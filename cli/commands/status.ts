@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import {
 	envelopeErr,
 	envelopeOk,
@@ -1041,17 +1041,31 @@ export function runStatusCommand(
 			loadedProject,
 		);
 		if (wantRecords && (recordsExist || parsed.owner)) {
-			const preview = previewStandaloneRecords(projectRoot, scope);
+			let preview: ReturnType<typeof previewStandaloneRecords> | undefined;
+			try {
+				preview = previewStandaloneRecords(projectRoot, scope);
+			} catch (error) {
+				// The records preview is advisory; session status must still report.
+				const recordsDir = relative(
+					projectRoot,
+					resolveProjectPaths(projectRoot).abs.recordsDir,
+				).replaceAll("\\", "/");
+				const code = (error as NodeJS.ErrnoException).code;
+				snapshot.warnings.push(
+					`Standalone records preview unavailable for ${recordsDir}${code ? ` (${code})` : ""}; inspect it, then retry afol s --find <subject>.`,
+				);
+			}
 			if (
-				preview.matches.length === 1 &&
+				preview?.matches.length === 1 &&
 				snapshot.safeNextAction === "afol s --find <subject>"
 			)
 				snapshot.safeNextAction = `afol s --scope ${preview.matches[0]?.record}`;
 			if (
-				preview.matches.length ||
-				preview.coverage === "partial" ||
-				parsed.owner ||
-				parsed.session
+				preview &&
+				(preview.matches.length ||
+					preview.coverage === "partial" ||
+					parsed.owner ||
+					parsed.session)
 			)
 				snapshot.standalone = preview;
 		}

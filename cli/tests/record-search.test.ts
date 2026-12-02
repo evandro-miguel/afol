@@ -200,3 +200,80 @@ test("legacy catalog migrates atomically; scoped reads verify source and durable
 		rmSync(root, { recursive: true });
 	}
 });
+
+test("rebuild skips a diverged owner, keeps its rows and indexes every other owner", () => {
+	const root = mkdtempSync(join(tmpdir(), "record-skip-"));
+	try {
+		mkdirSync(join(root, ".afol"));
+		saveArtifact({
+			root,
+			kind: "handoff",
+			text: "Healthy handoff",
+			record: "R-good",
+		});
+		changeRecordWork(root, "R-edit", "new", {
+			op: "create",
+			kind: "task",
+			title: "Typo titel",
+		});
+		expect(rebuildRecordSearch(root)).toMatchObject({ indexed: 2, skipped: 0 });
+		const path = join(root, ".afol/records/R-edit/work-item.md");
+		writeFileSync(
+			path,
+			readFileSync(path, "utf8").replace("# Typo titel", "# Typo title"),
+		);
+		saveArtifact({
+			root,
+			kind: "handoff",
+			text: "Later handoff",
+			record: "R-later",
+		});
+		expect(rebuildRecordSearch(root)).toEqual({
+			scanned: 3,
+			indexed: 2,
+			skipped: 1,
+		});
+		expect(findStandaloneRecords(root, "later", true).matches).toHaveLength(1);
+		const snapshot = openReadOnlyDb(root);
+		try {
+			expect(
+				snapshot?.db
+					.query("SELECT owner FROM record_search WHERE owner='R-edit'")
+					.all(),
+			).toEqual([{ owner: "R-edit" }]);
+		} finally {
+			snapshot?.close();
+		}
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("rebuild keeps every incrementally indexed file of an owner with many files", () => {
+	const root = mkdtempSync(join(tmpdir(), "record-wide-"));
+	try {
+		mkdirSync(join(root, ".afol"));
+		saveArtifact({ root, kind: "handoff", text: "seed", record: "R-wide" });
+		rebuildRecordSearch(root);
+		for (let i = 0; i < 20; i++)
+			saveArtifact({
+				root,
+				kind: "handoff",
+				text: `wide note unique${i}`,
+				record: "R-wide",
+			});
+		const missing = () =>
+			Array.from({ length: 20 }, (_, i) => `unique${i}`).filter(
+				(subject) => !findStandaloneRecords(root, subject, true).matches.length,
+			);
+		expect(missing()).toEqual([]);
+		expect(rebuildRecordSearch(root)).toEqual({
+			scanned: 1,
+			indexed: 21,
+			skipped: 0,
+		});
+		expect(missing()).toEqual([]);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+});
