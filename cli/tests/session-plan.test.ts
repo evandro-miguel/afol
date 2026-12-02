@@ -1581,6 +1581,63 @@ describe("legacy plans and scoped plan problems", () => {
 		},
 	);
 
+	test("legacy divergence identifies the newly hand-checked criterion", () => {
+		const root = createRoot("legacy-divergence-diagnostic");
+		try {
+			const { session, planPath } = cliSession(root, [
+				"implementation",
+				"review",
+				"packaging",
+			]);
+			writeFileSync(
+				planPath,
+				`${readFileSync(planPath, "utf8")}\n## Pending Criteria\n\n- [x] T-01: Legacy review\n- [ ] T-02: Pending review\n`,
+			);
+			addPendingPlanCriterion(root, {
+				session,
+				toTask: "T-03",
+				criterion: "Another check",
+				expectedPreviousHash: readSessionPlan(root, session).plan_hash,
+			});
+			const plan = readFileSync(planPath, "utf8");
+			const edited = plan.replace(
+				"- [ ] T-03: Another check",
+				"- [x] T-03: Another check",
+			);
+			const changedLine =
+				edited.split("\n").indexOf("- [x] T-03: Another check") + 1;
+			const summary = planCriteriaForCompletion(edited);
+			expect(summary.integrity).toBe("diverged");
+			expect(summary.problem).toContain('criterion "Another check" for T-03');
+			expect(summary.problem).toContain(
+				`restore "- [ ]" on line ${changedLine}`,
+			);
+			expect(summary.problem).not.toContain("Legacy review");
+
+			// The digest still validates both the keyed and older hash-only history.
+			const keys =
+				',"legacy_settled_keys":[["T-01","Legacy review","complete"]]';
+			expect(plan).toContain(keys);
+			const hashOnly = plan.replace(keys, "");
+			expect(planCriteriaForCompletion(hashOnly).integrity).toBe("current");
+			const hashOnlyEdited = edited.replace(keys, "");
+			expect(planCriteriaForCompletion(hashOnlyEdited)).toMatchObject({
+				integrity: "diverged",
+				problem: expect.stringContaining("legacy settled criteria"),
+			});
+			expect(planCriteriaForCompletion(hashOnlyEdited).problem).not.toContain(
+				"Legacy review",
+			);
+			expect(() =>
+				planCriteriaForCompletion(
+					plan.replace(keys, keys.replace('"complete"', '"dropped"')),
+				),
+			).toThrow(/amendment history is malformed/);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
 	test.each([
 		"## Pending Criteria\n\n- [ ] T-01: Must review natively\n",
 		"- [ ] T-01: Must review natively\n",

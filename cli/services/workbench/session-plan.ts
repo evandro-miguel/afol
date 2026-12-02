@@ -73,6 +73,9 @@ export type SessionPlanCriterion = {
 	status: "pending" | "complete" | "dropped";
 };
 
+type CriterionKey = [string, string, SessionPlanCriterion["status"]];
+type LegacySettledKey = [string, string, "complete" | "dropped"];
+
 export type SessionPlanAmendment = {
 	revision: number;
 	previous_hash: string;
@@ -84,6 +87,7 @@ export type SessionPlanAmendment = {
 	criteria_hash?: string;
 	/** First amendment only: digest of criteria already settled in the legacy plan. */
 	legacy_settled_hash?: string;
+	legacy_settled_keys?: LegacySettledKey[];
 	request_hash: string;
 	action:
 		| "add_pending_criterion"
@@ -235,17 +239,23 @@ function planBodyFingerprint(body: string): string {
 	);
 }
 
-/** Digest of the criteria entries only; other plan text never affects it. */
-function criteriaDigest(criteria: readonly SessionPlanCriterion[]): string {
+function criterionKey(entry: SessionPlanCriterion): CriterionKey {
+	return [entry.task_id, entry.criterion, entry.status];
+}
+
+function criteriaKeyDigest(keys: readonly CriterionKey[]): string {
 	return sha256(
 		JSON.stringify(
-			criteria
-				.map((entry) => [entry.task_id, entry.criterion, entry.status])
-				.sort((left, right) =>
-					left.join("\u0000") < right.join("\u0000") ? -1 : 1,
-				),
+			[...keys].sort((left, right) =>
+				left.join("\u0000") < right.join("\u0000") ? -1 : 1,
+			),
 		),
 	);
+}
+
+/** Digest of the criteria entries only; other plan text never affects it. */
+function criteriaDigest(criteria: readonly SessionPlanCriterion[]): string {
+	return criteriaKeyDigest(criteria.map(criterionKey));
 }
 
 function conflict(message: string): never {
@@ -502,13 +512,7 @@ function parsePlan(text: string): ParsedPlan {
 							: "drop_pending_criterion"),
 			),
 	);
-	const unmatched =
-		amendments[0]?.legacy_settled_hash === criteriaDigest(unrecorded)
-			? undefined
-			: unrecorded[0];
-	const problem = unmatched
-		? `criterion ${JSON.stringify(unmatched.criterion)} for ${unmatched.task_id} is marked ${unmatched.status} without a matching AFOL ${unmatched.status === "complete" ? "acceptance" : "drop"} in the plan history; restore "- [ ]" on line ${unmatched.lineIndex + 1} and record the decision with afol ss plan amend.`
-		: null;
+	const problem = unrecordedSettlementProblem(unrecorded, amendments[0]);
 	const integrity =
 		!problem &&
 		(!last ||
@@ -531,6 +535,38 @@ function parsePlan(text: string): ParsedPlan {
 		problem,
 		historyLost: false,
 	};
+}
+
+/** Point only to an unexpected settlement, never to a verified legacy entry. */
+function unrecordedSettlementProblem(
+	unrecorded: readonly CriterionLine[],
+	first: SessionPlanAmendment | undefined,
+): string | null {
+	const legacyHash = first?.legacy_settled_hash;
+	let unmatched = unrecorded[0];
+	if (legacyHash) {
+		if (legacyHash === criteriaDigest(unrecorded)) return null;
+		const counts = new Map<string, number>();
+		for (const key of first?.legacy_settled_keys ?? []) {
+			const id = JSON.stringify(key);
+			counts.set(id, (counts.get(id) ?? 0) + 1);
+		}
+		unmatched = first?.legacy_settled_keys
+			? unrecorded.find((entry) => {
+					const id = JSON.stringify(criterionKey(entry));
+					const count = counts.get(id) ?? 0;
+					if (count === 0) return true;
+					counts.set(id, count - 1);
+					return false;
+				})
+			: undefined;
+		if (!unmatched) {
+			return "legacy settled criteria no longer match the recorded plan history; restore the criteria from the last AFOL amendment before retrying.";
+		}
+	}
+	return unmatched
+		? `criterion ${JSON.stringify(unmatched.criterion)} for ${unmatched.task_id} is marked ${unmatched.status} without a matching AFOL ${unmatched.status === "complete" ? "acceptance" : "drop"} in the plan history; restore "- [ ]" on line ${unmatched.lineIndex + 1} and record the decision with afol ss plan amend.`
+		: null;
 }
 
 /*
@@ -660,6 +696,19 @@ function syncPlanHistoryAnchor(sessionDir: string, plan: string): void {
 	atomicWriteText(path, text);
 }
 
+function isLegacySettledKey(input: unknown): input is LegacySettledKey {
+	return (
+		Array.isArray(input) &&
+		input.length === 3 &&
+		typeof input[0] === "string" &&
+		TASK_ID_RE.test(input[0]) &&
+		typeof input[1] === "string" &&
+		input[1] !== "" &&
+		input[1].trim() === input[1] &&
+		(input[2] === "complete" || input[2] === "dropped")
+	);
+}
+
 function parseHistoryEntry(input: unknown, line: number): SessionPlanAmendment {
 	const malformed = (): never =>
 		conflict(
@@ -711,6 +760,20 @@ function parseHistoryEntry(input: unknown, line: number): SessionPlanAmendment {
 	) {
 		malformed();
 	}
+	const legacyKeys = value.legacy_settled_keys;
+	const validatedLegacyKeys =
+		Array.isArray(legacyKeys) &&
+		legacyKeys.length > 0 &&
+		legacyKeys.every(isLegacySettledKey)
+			? legacyKeys
+			: undefined;
+	if (
+		legacyKeys !== undefined &&
+		(!validatedLegacyKeys ||
+			value.legacy_settled_hash !== criteriaKeyDigest(validatedLegacyKeys))
+	)
+		malformed();
+
 	return {
 		revision: value.revision as number,
 		previous_hash: value.previous_hash as string,
@@ -724,6 +787,9 @@ function parseHistoryEntry(input: unknown, line: number): SessionPlanAmendment {
 			: {}),
 		...(typeof value.legacy_settled_hash === "string"
 			? { legacy_settled_hash: value.legacy_settled_hash }
+			: {}),
+		...(validatedLegacyKeys
+			? { legacy_settled_keys: validatedLegacyKeys }
 			: {}),
 		request_hash: value.request_hash as string,
 		action: action as SessionPlanAmendment["action"],
@@ -1237,7 +1303,10 @@ function applyChange(
 	const editedParsed = parsePlan(edited);
 	const legacySettled = parsed.history
 		? []
-		: parsed.criteria.filter((entry) => entry.status !== "pending");
+		: parsed.criteria.flatMap<LegacySettledKey>(
+				({ task_id, criterion, status }) =>
+					status === "pending" ? [] : [[task_id, criterion, status]],
+			);
 	const amendment: SessionPlanAmendment = {
 		revision: parsed.amendments.length + 1,
 		previous_hash: sha256(plan),
@@ -1250,7 +1319,10 @@ function applyChange(
 		previous_criteria_hash: parsed.criteriaHash,
 		criteria_hash: editedParsed.criteriaHash,
 		...(legacySettled.length > 0
-			? { legacy_settled_hash: criteriaDigest(legacySettled) }
+			? {
+					legacy_settled_hash: criteriaKeyDigest(legacySettled),
+					legacy_settled_keys: legacySettled,
+				}
 			: {}),
 		request_hash: requestHash,
 		action:
