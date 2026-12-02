@@ -661,7 +661,7 @@ export async function validateProjectStructure(
 					const task = firstBlocking.issue.taskId
 						? ` ${firstBlocking.issue.taskId}`
 						: "";
-					firstNote = `; first: ${session}${task} ${firstBlocking.issue.type}: ${firstBlocking.issue.message}; inspect: afol verify -S ${session}`;
+					firstNote = `; first: ${session}${task} ${firstBlocking.issue.type}: ${firstBlocking.issue.message}; inspect: afol verify -S ${session} --strict`;
 				}
 				return {
 					id: "session_evidence" as const,

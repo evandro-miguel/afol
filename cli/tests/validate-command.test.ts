@@ -835,7 +835,9 @@ describe("validate command", () => {
 			expect(check?.ok).toBe(false);
 			// The failing check names the first affected session, task and a next action.
 			expect(check?.message).toContain(`first: ${session} T-01 `);
-			expect(check?.message).toContain(`inspect: afol verify -S ${session}`);
+			expect(check?.message).toContain(
+				`inspect: afol verify -S ${session} --strict`,
+			);
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
