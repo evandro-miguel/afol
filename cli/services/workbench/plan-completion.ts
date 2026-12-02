@@ -477,7 +477,7 @@ export function planCriteriaVerifyIssue(
 	taskId: string,
 	state: string,
 ): string | null {
-	if (gate.error) return gate.error;
+	if (gate.error) return planConcernsTask(gate, taskId) ? gate.error : null;
 	const own = (gate.summary?.pending_criteria ?? []).filter(
 		(entry) => entry.task_id === taskId,
 	);

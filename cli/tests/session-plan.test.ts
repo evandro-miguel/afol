@@ -43,6 +43,8 @@ import {
 	transferPendingPlanCriterion,
 } from "../services/workbench/session-plan";
 
+import { verifyWorkbenchTasks } from "../services/workbench/verify";
+
 const KERNEL_PATH = join(import.meta.dir, "..", "main.ts");
 const SESSION = "261201_1200_plan_amend";
 const PLAN_MODULE = pathToFileURL(
@@ -1656,6 +1658,44 @@ describe("legacy plans and scoped plan problems", () => {
 					exitCode: 0,
 				}).done,
 			).toBeDefined();
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("strict verify reports plan divergence only for affected terminal tasks", () => {
+		const root = createRoot("verify-scoped-plan");
+		try {
+			const { session, planPath, taskPath } = cliSession(root, [
+				"implementation",
+				"review",
+			]);
+			addPendingPlanCriterion(root, {
+				session,
+				toTask: "T-01",
+				criterion: "Owner review",
+				expectedPreviousHash: readSessionPlan(root, session).plan_hash,
+			});
+			writeFileSync(
+				planPath,
+				readFileSync(planPath, "utf8").replace("- [ ] T-01:", "- [x] T-01:"),
+			);
+			writeFileSync(
+				taskPath,
+				readFileSync(taskPath, "utf8").replaceAll(
+					/(\| T-0[12] \|) pending \|/g,
+					"$1 abandoned |",
+				),
+			);
+			const result = verifyWorkbenchTasks(
+				sessionPaths(root, session).sessionDir,
+				true,
+			);
+			expect(
+				result.issues
+					.filter((issue) => issue.type === "pending_plan_criterion")
+					.map((issue) => issue.taskId),
+			).toEqual(["T-01"]);
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
