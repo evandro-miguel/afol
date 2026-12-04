@@ -481,11 +481,14 @@ function selectTaskId(
 	fileName: string,
 	requestedTaskId?: string | null,
 ): string {
+	const taskRows = parseTaskBoardRows(content);
 	if (requestedTaskId) {
-		return requestedTaskId;
+		const canonical = taskRows.find(
+			(row) => row.taskId.toLowerCase() === requestedTaskId.toLowerCase(),
+		);
+		return canonical?.taskId ?? requestedTaskId;
 	}
 
-	const taskRows = parseTaskBoardRows(content);
 	const selected = [...taskRows]
 		.sort((left, right) => {
 			const priorityDelta =
