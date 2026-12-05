@@ -120,7 +120,7 @@ describe("hosted CI contract", () => {
 			});
 
 			const setupBun = job.steps?.find((step) => step.uses === setupBunRef);
-			expect(setupBun?.with).toEqual({ "bun-version": "1.3.14" });
+			expect(setupBun?.with).toEqual({ "bun-version": "1.4.5" });
 			expect(commands(job)).toContain("bun install --frozen-lockfile");
 		}
 

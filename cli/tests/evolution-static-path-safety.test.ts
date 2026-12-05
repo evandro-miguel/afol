@@ -119,6 +119,32 @@ function seedHealthyState(root: string): void {
 }
 
 describe("evolution static path safety", () => {
+	test("closing the writer settles SQLite before releasing the path lease", () => {
+		const root = fixture();
+		try {
+			const dbPath = evolutionDbPath(root);
+			const db = openEvolutionDb(dbPath);
+			const statement = db.prepare(
+				"SELECT value FROM evolution_metadata WHERE key = ?",
+			);
+			try {
+				expect(statement.get("close-probe")).toBeNull();
+				db.close();
+				const afterClose = readFileSync(dbPath);
+				expect(() => statement.get("close-probe")).toThrow(
+					"Database has closed",
+				);
+				statement.finalize();
+				expect(readFileSync(dbPath).equals(afterClose)).toBe(true);
+			} finally {
+				statement.finalize();
+				db.close();
+			}
+		} finally {
+			removeEvolutionTestRoot(root);
+		}
+	});
+
 	test("status does not create locks or mutate canonical state", async () => {
 		const root = fixture();
 		try {

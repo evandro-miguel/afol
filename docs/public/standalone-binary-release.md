@@ -33,7 +33,7 @@ dependencies, and the Bun runtime embedded in the executable. Bun documents
 that its compiled executable includes a copy of the runtime in the
 [single-file executable guide](https://bun.sh/docs/bundler/executables). A
 human reviewer must assess the embedded library and any relinking requirements
-against the [Bun 1.3.14 license](https://github.com/oven-sh/bun/blob/bun-v1.3.14/LICENSE.md).
+against the [Bun 1.4.5 license](https://github.com/oven-sh/bun/blob/bun-v1.4.5/LICENSE.md).
 Fixture values in automated tests are synthetic and do not count as compliance
 approval.
 
