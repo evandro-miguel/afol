@@ -921,4 +921,26 @@ describe("help formatter", () => {
 			],
 		});
 	});
+
+	test("stops help flag scanning at the double-dash separator", () => {
+		const tempRoot = mkdtempSync(join(tmpdir(), "afol-help-separator-"));
+		const cliPath = join(repoRoot, "cli/main.ts");
+
+		try {
+			const result = spawnSync(
+				"bun",
+				[cliPath, "d", "T-01", "--", "git", "--help"],
+				{
+					cwd: tempRoot,
+					encoding: "utf8",
+					shell: false,
+				},
+			);
+
+			expect(result.stdout).not.toContain("Command: done");
+			expect(result.status).not.toBe(0);
+		} finally {
+			rmSync(tempRoot, { recursive: true, force: true });
+		}
+	});
 });
