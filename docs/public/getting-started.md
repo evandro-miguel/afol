@@ -2,7 +2,7 @@
 
 ## Run the source alpha
 
-The alpha is source-only. Bun `>=1.3.14` and Git are required. Linux x64 is
+The alpha is source-only. Bun `>=1.4.5` and Git are required. Linux x64 is
 the supported source-execution target; WSL2 has observed local smoke. Native
 Windows is experimental, and macOS and ARM are unsupported.
 

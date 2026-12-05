@@ -38,7 +38,7 @@ AFOL gives agents and humans a shared answer to a few practical questions:
 
 ## Get started
 
-AFOL is currently distributed as source. It requires Git and Bun `>=1.3.14`.
+AFOL is currently distributed as source. It requires Git and Bun `>=1.4.5`.
 
 ```bash
 git clone https://github.com/evandro-miguel/afol.git

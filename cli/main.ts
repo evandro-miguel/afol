@@ -39,7 +39,15 @@ function isVerboseHelpArg(arg: string): boolean {
 }
 
 function hasHelpArg(args: readonly string[]): boolean {
-	return args.some((arg) => kernelRegistry.isHelpAlias(arg));
+	for (const arg of args) {
+		if (arg === "--") {
+			return false;
+		}
+		if (kernelRegistry.isHelpAlias(arg)) {
+			return true;
+		}
+	}
+	return false;
 }
 
 function registryHelpCommandForGroup(group: string): string | null {

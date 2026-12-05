@@ -337,9 +337,11 @@ export function openEvolutionDb(dbPath: string): Database {
 	const db = leased.value;
 	const originalClose = db.close.bind(db);
 	let closed = false;
-	const close = (throwOnError?: boolean) => {
+	const close = () => {
 		if (closed) return;
-		originalClose(throwOnError);
+		// A deferred SQLite close can checkpoint WAL after the lease is released.
+		// Finalize outstanding statements while the writer still owns the path.
+		originalClose(true);
 		closed = true;
 		leased.release();
 	};
