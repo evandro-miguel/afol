@@ -8,6 +8,7 @@ import {
 	resolveCanonicalAction,
 	resolveOperationContext,
 } from "./core/operation-context";
+import { unsupportedBunRuntime } from "./core/runtime-version";
 import {
 	dispatchProjectDirect,
 	dispatchRootFreeDirect,
@@ -39,7 +40,15 @@ function isVerboseHelpArg(arg: string): boolean {
 }
 
 function hasHelpArg(args: readonly string[]): boolean {
-	return args.some((arg) => kernelRegistry.isHelpAlias(arg));
+	for (const arg of args) {
+		if (arg === "--") {
+			return false;
+		}
+		if (kernelRegistry.isHelpAlias(arg)) {
+			return true;
+		}
+	}
+	return false;
 }
 
 function registryHelpCommandForGroup(group: string): string | null {
@@ -99,6 +108,11 @@ function parseHelpArgs(args: readonly string[]): {
 }
 
 export async function main(argv: string[]): Promise<number> {
+	const runtimeError = unsupportedBunRuntime();
+	if (runtimeError) {
+		console.error(runtimeError);
+		return 2;
+	}
 	let args = argv.slice(2);
 
 	// Resolve restricted operation context from env/flags early so mutation
