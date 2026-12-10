@@ -320,7 +320,7 @@ describe("template forbidden-content policy", () => {
 			"src/builtin-assets/benchmarks/catalog/scenarios/update-safety",
 		];
 		const forbiddenReferences = [
-			["/", "home", "/", "ozy", "/"].join(""),
+			"/home/",
 			"/tmp/",
 			"src/project-template",
 			".agents",

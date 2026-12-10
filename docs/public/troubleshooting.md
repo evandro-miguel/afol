@@ -91,7 +91,7 @@ published downloads.
 ## Hosted CI fails
 
 Open the failed `quality`, `tests`, `core-smoke`, or `deep-validation` job and
-rerun its exact command locally with Bun 1.3.14 after
+rerun its exact command locally with Bun 1.4.5 after
 `bun install --frozen-lockfile`. The first three jobs run for pull requests;
 `deep-validation` runs for pull requests into `main` and pushes to `main`. A green rerun is regression
 evidence, not a replacement for `bun run validate:release` on a release

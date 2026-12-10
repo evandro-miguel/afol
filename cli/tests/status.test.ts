@@ -686,6 +686,41 @@ describe("status command", () => {
 		}
 	});
 
+	test("--task-id lookup is case-insensitive for state-board rows", () => {
+		const root = createFixture();
+		try {
+			const sessionId = "260530_2256_cli-native-command-parity";
+			writeFileSync(
+				join(root, ".afol", "wb", sessionId, `${sessionId}_task_01.md`),
+				[
+					"---",
+					"task_id: T-01",
+					"status: active",
+					"---",
+					"",
+					"## State Board",
+					"",
+					"| Task | State | Owner | Notes |",
+					"|------|-------|-------|-------|",
+					"| T-01 | pending | worker | later work |",
+					"| T-02 | in_progress | worker | active work |",
+					"",
+				].join("\n"),
+				"utf8",
+			);
+
+			for (const requested of ["T-02", "t-02"]) {
+				const captured = captureIo();
+				expect(
+					runStatusCommand(root, ["--task-id", requested], captured.io),
+				).toBe(0);
+				expect(captured.stdout[0]).toContain("STATUS: in_progress");
+			}
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
 	test("prioritizes intermediate validation states over pending tasks", () => {
 		const root = createFixture();
 		try {

@@ -74,7 +74,7 @@ describe("hosted CI contract", () => {
 			"push",
 		]);
 		expect(workflow.on?.pull_request).toBeNull();
-		expect(workflow.on?.push?.branches).toEqual(["main_dev", "main"]);
+		expect(workflow.on?.push?.branches).toEqual(["main"]);
 		expect(workflow.permissions).toEqual({ contents: "read" });
 		expect(workflow.concurrency).toEqual({
 			"cancel-in-progress": true,
@@ -100,9 +100,18 @@ describe("hosted CI contract", () => {
 		};
 
 		for (const [jobId, job] of Object.entries(jobs)) {
-			const expectedJobKeys = ["name", "runs-on", "steps", "timeout-minutes"];
-			if (jobId === "deep-validation") expectedJobKeys.push("if", "needs");
+			const expectedJobKeys = [
+				"if",
+				"name",
+				"runs-on",
+				"steps",
+				"timeout-minutes",
+			];
+			if (jobId === "deep-validation") expectedJobKeys.push("needs");
 			expect(Object.keys(job).sort()).toEqual(expectedJobKeys.sort());
+			if (jobId !== "deep-validation") {
+				expect(job.if).toBe("github.repository == 'evandro-miguel/afol'");
+			}
 			expect(job.name).toBe(jobId);
 			expect(job["runs-on"]).toBe("ubuntu-24.04");
 			expect(job["timeout-minutes"]).toBe(expectedTimeouts[jobId]);
@@ -120,7 +129,7 @@ describe("hosted CI contract", () => {
 			});
 
 			const setupBun = job.steps?.find((step) => step.uses === setupBunRef);
-			expect(setupBun?.with).toEqual({ "bun-version": "1.3.14" });
+			expect(setupBun?.with).toEqual({ "bun-version": "1.4.5" });
 			expect(commands(job)).toContain("bun install --frozen-lockfile");
 		}
 
@@ -157,7 +166,7 @@ describe("hosted CI contract", () => {
 		expect(jobs["deep-validation"]?.if).toBe(
 			[
 				"$",
-				"{{ (github.event_name == 'pull_request' && (github.base_ref == 'main_dev' || github.base_ref == 'main')) || (github.event_name == 'push' && (github.ref == 'refs/heads/main_dev' || github.ref == 'refs/heads/main')) }}",
+				"{{ github.repository == 'evandro-miguel/afol' && ((github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}",
 			].join(""),
 		);
 		expect(jobs["deep-validation"]?.needs).toEqual([
@@ -175,6 +184,7 @@ describe("hosted CI contract", () => {
 			"bun run smoke:clean",
 		]);
 
+		expect(source).not.toContain("main_dev");
 		expect(source).not.toContain("pull_request_target");
 		expect(source).not.toMatch(/\bsecrets\s*(?:\.|\[)/u);
 		expect(source).not.toContain("actions/cache");
