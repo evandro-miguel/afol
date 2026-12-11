@@ -55,7 +55,7 @@ describe("schema command", () => {
 			const out: string[] = [];
 			const io = {
 				stdout: (value: string) => out.push(value),
-				stderr: (_: string) => undefined,
+				stderr: () => undefined,
 			};
 			expect(await runSchemaCommand("resolver", ["--json"], root, io)).toBe(0);
 			const payload = JSON.parse(out[0] ?? "{}") as {
@@ -84,7 +84,7 @@ describe("schema command", () => {
 			const out: string[] = [];
 			const io = {
 				stdout: (value: string) => out.push(value),
-				stderr: (_: string) => undefined,
+				stderr: () => undefined,
 			};
 			expect(
 				await runSchemaCommand("resolver", ["--write", "--json"], root, io),
@@ -110,7 +110,7 @@ describe("schema command", () => {
 			const out: string[] = [];
 			const io = {
 				stdout: (value: string) => out.push(value),
-				stderr: (_: string) => undefined,
+				stderr: () => undefined,
 			};
 			expect(await runSchemaCommand("detect", ["--json"], root, io)).toBe(0);
 			const payload = JSON.parse(out[0] ?? "{}") as {
@@ -138,7 +138,7 @@ describe("schema command", () => {
 			const out: string[] = [];
 			const io = {
 				stdout: (value: string) => out.push(value),
-				stderr: (_: string) => undefined,
+				stderr: () => undefined,
 			};
 			expect(await runSchemaCommand("detect", [], root, io)).toBe(0);
 			expect(out[0] ?? "").toContain("schema: afol-shape");
@@ -153,7 +153,7 @@ describe("schema command", () => {
 			const localOut: string[] = [];
 			const localIo = {
 				stdout: (value: string) => localOut.push(value),
-				stderr: (_: string) => undefined,
+				stderr: () => undefined,
 			};
 			expect(
 				await runSchemaCommand("apply", ["--json"], localRoot, localIo),
@@ -177,7 +177,7 @@ describe("schema command", () => {
 		try {
 			const remoteErr: string[] = [];
 			const remoteIo = {
-				stdout: (_: string) => undefined,
+				stdout: () => undefined,
 				stderr: (value: string) => remoteErr.push(value),
 			};
 			expect(
@@ -198,7 +198,7 @@ describe("schema command", () => {
 		try {
 			const agentErr: string[] = [];
 			const agentIo = {
-				stdout: (_: string) => undefined,
+				stdout: () => undefined,
 				stderr: (value: string) => agentErr.push(value),
 			};
 			expect(
@@ -222,7 +222,7 @@ describe("schema command", () => {
 			const suggestOut: string[] = [];
 			const suggestIo = {
 				stdout: (value: string) => suggestOut.push(value),
-				stderr: (_: string) => undefined,
+				stderr: () => undefined,
 			};
 			expect(
 				await runSchemaCommand("suggest", [], suggestRoot, suggestIo),
@@ -240,7 +240,7 @@ describe("schema command", () => {
 			const reviewOut: string[] = [];
 			const reviewIo = {
 				stdout: (value: string) => reviewOut.push(value),
-				stderr: (_: string) => undefined,
+				stderr: () => undefined,
 			};
 			expect(
 				await runSchemaCommand("review", ["--json"], reviewRoot, reviewIo),
@@ -264,7 +264,7 @@ describe("schema command", () => {
 		try {
 			const err: string[] = [];
 			const io = {
-				stdout: (_: string) => undefined,
+				stdout: () => undefined,
 				stderr: (value: string) => err.push(value),
 			};
 			expect(
@@ -288,7 +288,7 @@ describe("schema command", () => {
 			const out: string[] = [];
 			const io = {
 				stdout: (value: string) => out.push(value),
-				stderr: (_: string) => undefined,
+				stderr: () => undefined,
 			};
 			expect(
 				await runSchemaCommand(
@@ -317,7 +317,7 @@ describe("schema command", () => {
 			const out: string[] = [];
 			const io = {
 				stdout: (value: string) => out.push(value),
-				stderr: (_: string) => undefined,
+				stderr: () => undefined,
 			};
 			expect(
 				await runSchemaCommand("resolver", ["--write", "--json"], root, io),
@@ -339,7 +339,7 @@ describe("schema command", () => {
 			const out: string[] = [];
 			const io = {
 				stdout: (value: string) => out.push(value),
-				stderr: (_: string) => undefined,
+				stderr: () => undefined,
 			};
 			expect(
 				await runSchemaCommand("apply", ["--dry-run", "--json"], root, io),
@@ -386,7 +386,7 @@ describe("schema command", () => {
 			const out: string[] = [];
 			const io = {
 				stdout: (value: string) => out.push(value),
-				stderr: (_: string) => undefined,
+				stderr: () => undefined,
 			};
 			expect(await runSchemaCommand("detect", ["--json"], root, io)).toBe(0);
 			const payload = JSON.parse(out[0] ?? "{}") as {
@@ -416,7 +416,7 @@ describe("schema command", () => {
 			const out: string[] = [];
 			const io = {
 				stdout: (value: string) => out.push(value),
-				stderr: (_: string) => undefined,
+				stderr: () => undefined,
 			};
 			expect(await runSchemaCommand("review", ["--json"], root, io)).toBe(0);
 			const payload = JSON.parse(out[0] ?? "{}") as {
@@ -440,7 +440,7 @@ describe("schema command", () => {
 			const out: string[] = [];
 			const io = {
 				stdout: (value: string) => out.push(value),
-				stderr: (_: string) => undefined,
+				stderr: () => undefined,
 			};
 			expect(
 				await runSchemaCommand("apply", ["--dry-run", "--json"], root, io),

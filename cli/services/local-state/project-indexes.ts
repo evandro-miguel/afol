@@ -269,7 +269,11 @@ function isDirectoryExcluded(
 	if (
 		segments.length === 1 &&
 		rootSegment !== undefined &&
-		FILE_INDEX_ROOT_EXCLUDED_DIR_SEGMENTS.has(rootSegment)
+		(FILE_INDEX_ROOT_EXCLUDED_DIR_SEGMENTS.has(rootSegment) ||
+			// Temporary or retained bootstrap preimages are recovery data.
+			/^\.afol-bootstrap-transaction-[a-f0-9]{16}-[a-zA-Z0-9]{6}$/.test(
+				rootSegment,
+			))
 	) {
 		return true;
 	}

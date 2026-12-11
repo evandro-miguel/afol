@@ -24,7 +24,15 @@ export type MutationSource = "afol-update";
 
 const MUTATION_JOURNAL_LOCK_SESSION = "__mutation-journal__";
 
-type MutationBase = {
+type MutationFileMetadata = {
+	beforeDigest?: string | null | undefined;
+	afterDigest?: string | null | undefined;
+	backupDigest?: string | null | undefined;
+	beforeMode?: number | null | undefined;
+	afterMode?: number | null | undefined;
+};
+
+type MutationBase = MutationFileMetadata & {
 	id: string;
 	ts: string;
 	kind: MutationKind;
@@ -46,7 +54,7 @@ type MutationBase = {
 	batchId?: string | undefined;
 };
 
-type MutationUndoRecord = {
+type MutationUndoRecord = MutationFileMetadata & {
 	id: string;
 	ts: string;
 	kind: "undo";
@@ -118,6 +126,48 @@ function parseRecord(raw: string): MutationRecord | null {
 		const source = record.source === "afol-update" ? record.source : undefined;
 		const batchId =
 			typeof record.batchId === "string" ? record.batchId : undefined;
+		for (const key of [
+			"beforeDigest",
+			"afterDigest",
+			"backupDigest",
+		] as const) {
+			const digest = record[key];
+			if (
+				Object.hasOwn(record, key) &&
+				digest !== null &&
+				(typeof digest !== "string" || !/^[a-f\d]{64}$/i.test(digest))
+			)
+				return null;
+		}
+		for (const key of ["beforeMode", "afterMode"] as const) {
+			const mode = record[key];
+			if (
+				Object.hasOwn(record, key) &&
+				mode !== null &&
+				(typeof mode !== "number" ||
+					!Number.isInteger(mode) ||
+					mode < 0 ||
+					mode > 0o7777)
+			)
+				return null;
+		}
+		const fileMetadata: MutationFileMetadata = {
+			...(Object.hasOwn(record, "beforeDigest")
+				? { beforeDigest: record.beforeDigest as string | null }
+				: {}),
+			...(Object.hasOwn(record, "afterDigest")
+				? { afterDigest: record.afterDigest as string | null }
+				: {}),
+			...(Object.hasOwn(record, "backupDigest")
+				? { backupDigest: record.backupDigest as string | null }
+				: {}),
+			...(Object.hasOwn(record, "beforeMode")
+				? { beforeMode: record.beforeMode as number | null }
+				: {}),
+			...(Object.hasOwn(record, "afterMode")
+				? { afterMode: record.afterMode as number | null }
+				: {}),
+		};
 
 		if (
 			id.length === 0 ||
@@ -139,6 +189,7 @@ function parseRecord(raw: string): MutationRecord | null {
 				return null;
 			}
 			return {
+				...fileMetadata,
 				id,
 				ts,
 				kind: "undo",
@@ -163,6 +214,7 @@ function parseRecord(raw: string): MutationRecord | null {
 			statusValue
 		) {
 			return {
+				...fileMetadata,
 				id,
 				ts,
 				kind,

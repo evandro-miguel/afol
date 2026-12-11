@@ -72,7 +72,7 @@ describe("sweep command", () => {
 			const out: string[] = [];
 			const io = {
 				stdout: (value: string) => out.push(value),
-				stderr: (_: string) => undefined,
+				stderr: () => undefined,
 			};
 			expect(await runSweepCommand("daily", ["--json"], root, io)).toBe(1);
 			const payload = JSON.parse(out[0] ?? "{}") as {
@@ -109,7 +109,7 @@ describe("sweep command", () => {
 			const out: string[] = [];
 			const io = {
 				stdout: (value: string) => out.push(value),
-				stderr: (_: string) => undefined,
+				stderr: () => undefined,
 			};
 			expect(await runSweepCommand("daily", [], root, io)).toBe(0);
 			expect(out[0] ?? "").toContain("sweep daily: ok");
@@ -124,7 +124,7 @@ describe("sweep command", () => {
 			const out: string[] = [];
 			const io = {
 				stdout: (value: string) => out.push(value),
-				stderr: (_: string) => undefined,
+				stderr: () => undefined,
 			};
 			expect(await runSweepCommand("weekly", [], root, io)).toBe(0);
 			expect(out[0] ?? "").toContain("sweep weekly: ok");
@@ -139,7 +139,7 @@ describe("sweep command", () => {
 			const out: string[] = [];
 			const io = {
 				stdout: (value: string) => out.push(value),
-				stderr: (_: string) => undefined,
+				stderr: () => undefined,
 			};
 			expect(await runSweepCommand("monthly", ["--json"], root, io)).toBe(0);
 			const payload = JSON.parse(out[0] ?? "{}") as {

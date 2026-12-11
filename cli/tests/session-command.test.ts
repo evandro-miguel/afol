@@ -43,6 +43,7 @@ import {
 	resolveContextSession,
 	resolveSession,
 } from "../services/workbench/session-context";
+import { useLocalSessionFixture } from "./local-session-fixture";
 
 type CapturedIo = {
 	stdout: string[];
@@ -259,6 +260,8 @@ afterEach(() => {
 	setCoordinationRadarReaderForTests(null);
 });
 
+useLocalSessionFixture();
+
 describe("session context service", () => {
 	test.each([
 		["nonzero git exit", 7],
@@ -390,6 +393,8 @@ describe("session resolution contract", () => {
 			delete process.env.AFOL_SESSION;
 			expect(resolveSession(root, {})?.session).toBe("CONTEXT");
 			removeBinding(root, "CONTEXT");
+			delete process.env.AFOL_CI;
+			delete process.env.CI;
 			expect(resolveSession(root, {})?.session).toBe("GLOBAL");
 		} finally {
 			restoreEnv("AFOL_SESSION", saved.AFOL_SESSION);
@@ -523,7 +528,20 @@ describe("session resolution contract", () => {
 				"utf8",
 			);
 			delete process.env.AFOL_SESSION;
-			process.env.CI = "1";
+			createSessionFixture(root, "GLOBAL");
+			delete process.env.AFOL_CI;
+			for (const value of ["true", "1", "TRUE"]) {
+				process.env.CI = value;
+				expect(resolveSession(root, {})).toBeNull();
+				expect(resolveSession(root, { explicit: "GLOBAL" })?.source).toBe(
+					"explicit",
+				);
+			}
+			for (const value of ["false", "0"]) {
+				process.env.CI = value;
+				expect(resolveSession(root, {})?.source).toBe("global");
+			}
+			process.env.AFOL_CI = "1";
 			expect(resolveSession(root, {})).toBeNull();
 		} finally {
 			restoreEnv("AFOL_SESSION", saved.AFOL_SESSION);
