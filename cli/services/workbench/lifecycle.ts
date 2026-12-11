@@ -100,6 +100,7 @@ import {
 	verificationRunAuthorizes,
 } from "./verification-runs";
 import {
+	assertArtifactCurrent,
 	type CompletionPolicy,
 	completionPolicyFromNotes,
 	evidenceCompletionAuthorization,
@@ -2554,18 +2555,11 @@ export function doneTask(
 			authorizingEntry?.artifact &&
 			authorizingEntry.artifact_sha256
 		) {
-			const resolved = resolveProjectPath(root, authorizingEntry.artifact);
-			if (!resolved.ok || !existsSync(resolved.value.path))
-				throw new Error(
-					`Authorizing artifact is missing: ${authorizingEntry.artifact}`,
-				);
-			const currentHash = createHash("sha256")
-				.update(readFileSync(resolved.value.path))
-				.digest("hex");
-			if (currentHash !== authorizingEntry.artifact_sha256)
-				throw new Error(
-					`Authorizing artifact changed after evidence: ${authorizingEntry.artifact}`,
-				);
+			assertArtifactCurrent(
+				root,
+				authorizingEntry.artifact,
+				authorizingEntry.artifact_sha256,
+			);
 		}
 		if (taskState === "done") {
 			return { authorizingEvidenceId: authorization.evidenceId };

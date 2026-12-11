@@ -534,7 +534,7 @@ export function appendAdoptionReviewEvent(
 			if (process.platform !== "win32") {
 				const parentFd = openSync(resolve(path, ".."), "r");
 				try {
-					(options.syncDirectory ?? ((_: string) => fsyncSync(parentFd)))(
+					(options.syncDirectory ?? (() => fsyncSync(parentFd)))(
 						resolve(path, ".."),
 					);
 				} finally {

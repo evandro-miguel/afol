@@ -435,7 +435,9 @@ function isUsableImplicitSession(root: string, session: string): boolean {
 }
 
 export function isCiMode(): boolean {
-	return process.env.AFOL_CI === "1" || process.env.CI === "1";
+	return (
+		process.env.AFOL_CI === "1" || /^(?:1|true)$/i.test(process.env.CI ?? "")
+	);
 }
 
 export function defaultAllowGlobalFallback(): boolean {
