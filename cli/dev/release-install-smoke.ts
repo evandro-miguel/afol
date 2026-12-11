@@ -906,9 +906,10 @@ export async function runReleaseInstallSmoke(options: SmokeOptions): Promise<{
 			? await downloadArchiveStage(options, ownedRoot)
 			: options.baseUrl
 				? await downloadVerifiedStage(options, ownedRoot)
-				: verifiedStage(options.stageDir as string, {
-						...(options.cwd === undefined ? {} : { cwd: options.cwd }),
-					});
+				: verifiedStage(
+						options.stageDir as string,
+						options.cwd === undefined ? {} : { cwd: options.cwd },
+					);
 		const prefix = join(ownedRoot, "prefix");
 		const binDirectory = join(prefix, "bin");
 		const installedBinary = join(binDirectory, "afol");
