@@ -4,6 +4,15 @@ The AFOL alpha is source-only. Keep the repository checkout separate from
 projects initialized by AFOL; project state under `.afol/` is owned by the
 project and is not replaced by updating the source checkout.
 
+## Upgrade Bun first
+
+Run `bun --version` in your shell and on each automation runner before
+updating AFOL. Use stable Bun 1.4.5 or newer. The source launcher and CLI
+check the runtime before dispatch, including help and version requests.
+An unsupported runtime exits with code 2 before project changes. Upgrade
+Bun in that environment, then retry. If you cannot upgrade yet, keep your
+previous working checkout and its matching lockfile.
+
 ## Verify the current checkout
 
 Run these commands from the AFOL repository root:
@@ -36,6 +45,16 @@ The source update does not install a global command or modify any initialized
 project. Keep the checkout path available to projects through the source-runner
 pattern in [Getting started](getting-started.md).
 
+## Review obsolete scaffold files
+
+Preview cleanup from the source checkout with
+`./afol bootstrap <target> --dry-run --cleanup-obsolete --verbose`.
+Only use `--cleanup-obsolete` without `--dry-run` after checking the list.
+AFOL moves verified legacy files to a dated directory under
+`.afol/data/migrations/`. It preserves custom skills and shared directories
+that contain unverified files. To restore an archived file, check the
+original path for newer work first and copy back only the reviewed file.
+
 ## Update a project template
 
 Before applying a template update, commit or back up project-owned changes and
@@ -51,6 +70,18 @@ Apply only after reviewing ownership classifications. AFOL journals managed
 mutations and reports conflicts instead of silently replacing project-owned
 files. Never delete `.afol/` wholesale: it contains task, evidence, and
 recovery state.
+
+Save the batch ID printed by a real apply. To inspect the request without
+writing, run `afol update rollback --batch-id <id> --reason "<reason>" --dry-run`.
+The dry run only previews the request. Removing `--dry-run` starts a real
+rollback and checks the targets and backups under lock. Older records
+require matching file hashes and may lack original mode information.
+
+If an update stops midway, keep the journal, backups and working files
+together. Save a separate copy before recovery. Inspect `afol help update`
+and the reported batch before retrying. If AFOL cannot verify the original
+bytes or the current file has changed, compare with your own backup before
+restoring anything. An empty file and an absent file are different states.
 
 ## Roll back the source checkout
 

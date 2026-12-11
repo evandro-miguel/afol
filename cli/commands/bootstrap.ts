@@ -1,7 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
 	chmodSync,
-	cpSync,
 	existsSync,
 	lstatSync,
 	mkdirSync,
@@ -9,7 +8,9 @@ import {
 	readFileSync,
 	realpathSync,
 	renameSync,
+	rmdirSync,
 	rmSync,
+	type Stats,
 	writeFileSync,
 } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -20,10 +21,7 @@ import {
 	requiresApproval,
 } from "../core/operation-context";
 import { DEFAULT_TEMPLATE_FILES } from "../generated/template";
-import {
-	cleanupBootstrapObsolete,
-	planBootstrapCleanup,
-} from "../services/bootstrap/cleanup";
+import { planBootstrapCleanup } from "../services/bootstrap/cleanup";
 import type {
 	BootstrapManifestEntry,
 	ManagedOwnership,
@@ -105,10 +103,12 @@ function canonicalTargetRoot(targetRoot: string): string {
 	}
 }
 
-type TargetSnapshot = {
+type TargetTransaction = {
 	container: string;
-	existed: boolean;
-	snapshotPath: string;
+	backups: Array<{ targetPath: string; backupPath: string }>;
+	moves: Array<{ sourcePath: string; destinationPath: string }>;
+	createdPaths: string[];
+	createdDirectories: string[];
 };
 
 function nearestExistingDirectory(path: string): string {
@@ -121,33 +121,115 @@ function nearestExistingDirectory(path: string): string {
 	return realpathSync(current);
 }
 
-function snapshotTarget(targetRoot: string): TargetSnapshot {
-	const container = mkdtempSync(
-		join(nearestExistingDirectory(targetRoot), ".afol-bootstrap-transaction-"),
-	);
-	try {
-		const snapshotPath = join(container, "before");
-		const existed = existsSync(targetRoot);
-		if (existed) {
-			cpSync(targetRoot, snapshotPath, {
-				recursive: true,
-				preserveTimestamps: true,
-			});
-		}
-		return { container, existed, snapshotPath };
-	} catch (error) {
-		rmSync(container, { recursive: true, force: true });
-		throw error;
+function beginTargetTransaction(targetRoot: string): TargetTransaction {
+	return {
+		container: mkdtempSync(
+			join(
+				nearestExistingDirectory(targetRoot),
+				".afol-bootstrap-transaction-",
+			),
+		),
+		backups: [],
+		moves: [],
+		createdPaths: [],
+		createdDirectories: [],
+	};
+}
+
+function ensureTrackedDirectory(
+	transaction: TargetTransaction,
+	path: string,
+): void {
+	const missing: string[] = [];
+	let current = resolve(path);
+	while (!existsSync(current)) {
+		missing.push(current);
+		const parent = dirname(current);
+		if (parent === current) break;
+		current = parent;
+	}
+	mkdirSync(path, { recursive: true });
+	for (const directory of missing.reverse()) {
+		transaction.createdDirectories.push(directory);
 	}
 }
 
-function restoreTarget(targetRoot: string, snapshot: TargetSnapshot): void {
-	rmSync(targetRoot, { recursive: true, force: true });
-	if (snapshot.existed) {
-		cpSync(snapshot.snapshotPath, targetRoot, {
-			recursive: true,
-			preserveTimestamps: true,
-		});
+function backupTargetPath(
+	targetRoot: string,
+	relativePath: string,
+	transaction: TargetTransaction,
+): number | undefined {
+	const targetPath = resolveBootstrapWritePath(targetRoot, relativePath);
+	let stats: Stats;
+	try {
+		stats = lstatSync(targetPath);
+	} catch (error) {
+		if ((error as { code?: string }).code === "ENOENT") return undefined;
+		throw error;
+	}
+	if (!stats.isFile() || stats.isSymbolicLink()) {
+		throw new Error(`bootstrap target must be a regular file: ${relativePath}`);
+	}
+	const backupPath = join(
+		transaction.container,
+		`backup-${transaction.backups.length}`,
+	);
+	renameSync(targetPath, backupPath);
+	transaction.backups.push({ targetPath, backupPath });
+	return stats.mode & 0o7777;
+}
+
+function writeTrackedFile(
+	targetRoot: string,
+	relativePath: string,
+	payload: string | Buffer,
+	transaction: TargetTransaction,
+	mode?: number,
+): Promise<void> {
+	const targetPath = resolveBootstrapWritePath(targetRoot, relativePath);
+	const previousMode = backupTargetPath(targetRoot, relativePath, transaction);
+	ensureTrackedDirectory(transaction, dirname(targetPath));
+	transaction.createdPaths.push(targetPath);
+	return Bun.write(targetPath, payload).then(() => {
+		if (mode !== undefined) chmodSync(targetPath, mode);
+		else if (previousMode !== undefined) chmodSync(targetPath, previousMode);
+	});
+}
+
+function moveTrackedPath(
+	targetRoot: string,
+	source: string,
+	destination: string,
+	transaction: TargetTransaction,
+): void {
+	const sourcePath = resolveBootstrapWritePath(targetRoot, source);
+	const destinationPath = resolveBootstrapWritePath(targetRoot, destination);
+	ensureTrackedDirectory(transaction, dirname(destinationPath));
+	renameSync(sourcePath, destinationPath);
+	transaction.moves.push({ sourcePath, destinationPath });
+}
+
+function rollbackTargetTransaction(transaction: TargetTransaction): void {
+	for (const path of transaction.createdPaths.reverse()) {
+		try {
+			rmSync(path, { force: true });
+		} catch (error) {
+			if ((error as { code?: string }).code !== "ENOENT") throw error;
+		}
+	}
+	for (const move of transaction.moves.reverse()) {
+		renameSync(move.destinationPath, move.sourcePath);
+	}
+	for (const backup of transaction.backups.reverse()) {
+		renameSync(backup.backupPath, backup.targetPath);
+	}
+	for (const directory of transaction.createdDirectories.reverse()) {
+		try {
+			rmdirSync(directory);
+		} catch (error) {
+			const code = (error as { code?: string }).code;
+			if (code !== "ENOENT" && code !== "ENOTEMPTY") throw error;
+		}
 	}
 }
 
@@ -596,31 +678,23 @@ function planProviderCompatibleAgentsMutableCleanup(
 function cleanupProviderCompatibleAgentsMutable(
 	targetRoot: string,
 	operations: readonly ProviderCompatibleCleanupOperation[],
+	transaction: TargetTransaction,
+	archiveRoot: string,
 ): ProviderCompatibleCleanupArchiveResult[] {
 	if (operations.length === 0) {
 		return [];
 	}
 
-	const archiveRoot = nextProviderCompatibleArchiveRoot(targetRoot);
 	const archived: ProviderCompatibleCleanupArchiveResult[] = [];
 	for (const operation of operations) {
 		const absolutePath = resolveBootstrapWritePath(targetRoot, operation.path);
-		if (existsSync(absolutePath)) {
-			const archivePath = join(
-				archiveRoot,
-				operation.path.replace(/^\.agents\//, ""),
-			).replaceAll("\\", "/");
-			const absoluteArchivePath = resolveBootstrapWritePath(
-				targetRoot,
-				archivePath,
-			);
-			mkdirSync(dirname(absoluteArchivePath), { recursive: true });
-			renameSync(absolutePath, absoluteArchivePath);
-			archived.push({
-				...operation,
-				archivePath,
-			});
-		}
+		if (!existsSync(absolutePath)) continue;
+		const archivePath = join(
+			archiveRoot,
+			operation.path.replace(/^\.agents\//, ""),
+		).replaceAll("\\", "/");
+		moveTrackedPath(targetRoot, operation.path, archivePath, transaction);
+		archived.push({ ...operation, archivePath });
 	}
 	return archived;
 }
@@ -650,6 +724,7 @@ function nextProviderCompatibleArchiveRoot(targetRoot: string): string {
 async function writeMutableBaselines(
 	targetRoot: string,
 	operations: MutableBaselineOperation[],
+	transaction: TargetTransaction,
 ): Promise<void> {
 	for (const operation of operations) {
 		if (operation.kind !== "create") {
@@ -659,10 +734,12 @@ async function writeMutableBaselines(
 		if (!source) {
 			continue;
 		}
-		const targetPath = operation.path;
-		const absolutePath = resolveBootstrapWritePath(targetRoot, targetPath);
-		mkdirSync(dirname(absolutePath), { recursive: true });
-		await Bun.write(absolutePath, Buffer.from(source.contentBase64, "base64"));
+		await writeTrackedFile(
+			targetRoot,
+			operation.path,
+			Buffer.from(source.contentBase64, "base64"),
+			transaction,
+		);
 	}
 }
 
@@ -799,6 +876,7 @@ function writeTemplateFile(
 	targetRoot: string,
 	path: string,
 	templateFiles: TemplateFileMap,
+	transaction: TargetTransaction,
 ): Promise<void> {
 	const entry = templateFiles[path];
 	if (path === ".gitignore") {
@@ -807,14 +885,14 @@ function writeTemplateFile(
 	if (!entry) {
 		throw new Error(`Missing generated template entry: ${path}`);
 	}
-	const absolutePath = resolveBootstrapWritePath(targetRoot, path);
-	mkdirSync(dirname(absolutePath), { recursive: true });
 	const payload = Buffer.from(entry.contentBase64, "base64");
-	return Bun.write(absolutePath, payload).then(() => {
-		if (path === "a" || path === "afol") {
-			chmodSync(absolutePath, 0o755);
-		}
-	});
+	return writeTrackedFile(
+		targetRoot,
+		path,
+		payload,
+		transaction,
+		path === "a" || path === "afol" ? 0o755 : undefined,
+	);
 }
 
 function resolveBootstrapWritePath(targetRoot: string, path: string): string {
@@ -823,6 +901,53 @@ function resolveBootstrapWritePath(targetRoot: string, path: string): string {
 		throw new Error(`bootstrap unsafe target path: ${resolved.error}`);
 	}
 	return resolved.value.path;
+}
+
+function assertExistingPathType(
+	targetRoot: string,
+	path: string,
+	kind: "file" | "source" | "absent",
+): void {
+	const absolute = resolveBootstrapWritePath(targetRoot, path);
+	let stats: Stats;
+	try {
+		stats = lstatSync(absolute);
+	} catch (error) {
+		if ((error as { code?: string }).code === "ENOENT") {
+			if (kind === "source")
+				throw new Error(`bootstrap source disappeared: ${path}`);
+			return;
+		}
+		throw error;
+	}
+	if (kind === "absent") {
+		throw new Error(`bootstrap archive target already exists: ${path}`);
+	}
+	if (stats.isSymbolicLink()) {
+		throw new Error(`bootstrap target must not be a symlink: ${path}`);
+	}
+	if (kind === "file" && !stats.isFile()) {
+		throw new Error(`bootstrap target must be a regular file: ${path}`);
+	}
+}
+
+function preflightBootstrapPaths(
+	targetRoot: string,
+	input: {
+		files?: readonly string[];
+		sources?: readonly string[];
+		destinations?: readonly string[];
+	},
+): void {
+	for (const path of input.files ?? []) {
+		assertExistingPathType(targetRoot, path, "file");
+	}
+	for (const path of input.sources ?? []) {
+		assertExistingPathType(targetRoot, path, "source");
+	}
+	for (const path of input.destinations ?? []) {
+		assertExistingPathType(targetRoot, path, "absent");
+	}
 }
 
 /**
@@ -881,6 +1006,13 @@ export async function runBootstrapCommand(
 				parsed.withoutClaude,
 			);
 			const templatePaths = Object.keys(templateFiles).sort();
+			if (existsSync(parsed.targetRoot)) {
+				const rootStats = lstatSync(parsed.targetRoot);
+				if (!rootStats.isDirectory() || rootStats.isSymbolicLink()) {
+					throw new Error("Bootstrap target must be a directory");
+				}
+				preflightBootstrapPaths(parsed.targetRoot, { files: templatePaths });
+			}
 			const currentFiles = readTargetFiles(parsed.targetRoot, templatePaths);
 			personalizeEvolutionConfig(templateFiles, currentFiles);
 			const manifest = loadBootstrapManifest(parsed.targetRoot, templatePaths);
@@ -947,7 +1079,9 @@ export async function runBootstrapCommand(
 					);
 				}
 				for (const candidate of cleanupPlan.candidates) {
-					console.log(`cleanup-pending ${candidate.path} ${candidate.reason}`);
+					console.log(
+						`cleanup-pending ${candidate.path} ${candidate.reason} archive=${candidate.archivePath}`,
+					);
 				}
 				for (const operation of mutableBaselinePlan) {
 					console.log(
@@ -1020,40 +1154,83 @@ export async function runBootstrapCommand(
 			}
 
 			if (!hasRealMutations) return 0;
-			let snapshot: TargetSnapshot | null = null;
+			const cleanupProvider =
+				parsed.cleanupProviderCompatibleMutable &&
+				parsed.confirmProviderMigration &&
+				providerCompatibleCleanupPlan.length > 0;
+			const providerArchiveRoot = cleanupProvider
+				? nextProviderCompatibleArchiveRoot(parsed.targetRoot)
+				: "";
+			let transaction: TargetTransaction | null = null;
 			let staging = "";
-			let preserveSnapshot = false;
+			let preserveTransaction = false;
 			try {
-				snapshot = snapshotTarget(parsed.targetRoot);
+				transaction = beginTargetTransaction(parsed.targetRoot);
 				staging = validateTemplateStaging(templateFiles, parsed.targetRoot);
-				if (hasRealMutations) {
-					mkdirSync(parsed.targetRoot, { recursive: true });
-				}
+				ensureTrackedDirectory(transaction, parsed.targetRoot);
+				const forcedWrites = parsed.forceManaged ? conflicts : [];
+				const cleanupSources = parsed.cleanupObsolete
+					? cleanupPlan.candidates.map((candidate) => candidate.path)
+					: [];
+				const cleanupDestinations = parsed.cleanupObsolete
+					? cleanupPlan.candidates.map((candidate) => candidate.archivePath)
+					: [];
+				const providerSources = cleanupProvider
+					? providerCompatibleCleanupPlan.map((operation) => operation.path)
+					: [];
+				const providerDestinations = cleanupProvider
+					? providerCompatibleCleanupPlan.map((operation) =>
+							join(
+								providerArchiveRoot,
+								operation.path.replace(/^\.agents\//, ""),
+							).replaceAll("\\", "/"),
+						)
+					: [];
+				preflightBootstrapPaths(parsed.targetRoot, {
+					files: [
+						...writable.map((operation) => operation.path),
+						...forcedWrites.map((operation) => operation.path),
+						...mutableBaselinePlan
+							.filter((operation) => operation.kind === "create")
+							.map((operation) => operation.path),
+					],
+					sources: [...cleanupSources, ...providerSources],
+					destinations: [...cleanupDestinations, ...providerDestinations],
+				});
 				for (const operation of writable) {
 					if (operation.path === ".gitignore") {
-						const target = resolveBootstrapWritePath(
+						await writeTrackedFile(
 							parsed.targetRoot,
 							operation.path,
+							operation.nextContent ?? "",
+							transaction,
 						);
-						await Bun.write(target, operation.nextContent ?? "");
 					} else {
 						await writeTemplateFile(
 							parsed.targetRoot,
 							operation.path,
 							templateFiles,
+							transaction,
 						);
 					}
 					if (runtime.failAfterTemplateWrite)
 						throw new Error("Injected bootstrap failure after template write");
 				}
 				if (parsed.cleanupObsolete && cleanupPlan.candidates.length > 0) {
-					cleanupBootstrapObsolete(parsed.targetRoot, cleanupPlan.candidates);
+					for (const candidate of cleanupPlan.candidates) {
+						moveTrackedPath(
+							parsed.targetRoot,
+							candidate.path,
+							candidate.archivePath,
+							transaction,
+						);
+					}
 					if (runtime.failAfterCleanup)
 						throw new Error("Injected bootstrap failure after cleanup");
 					if (parsed.verbose) {
 						for (const candidate of cleanupPlan.candidates) {
 							console.log(
-								`cleanup-removed ${candidate.path} ${candidate.reason}`,
+								`cleanup-archived ${candidate.path} ${candidate.reason} archive=${candidate.archivePath}`,
 							);
 						}
 					}
@@ -1065,10 +1242,15 @@ export async function runBootstrapCommand(
 							parsed.targetRoot,
 							operation.path,
 							templateFiles,
+							transaction,
 						);
 					}
 				}
-				await writeMutableBaselines(parsed.targetRoot, mutableBaselinePlan);
+				await writeMutableBaselines(
+					parsed.targetRoot,
+					mutableBaselinePlan,
+					transaction,
+				);
 				if (runtime.failAfterMutableBaseline)
 					throw new Error("Injected bootstrap failure after mutable baseline");
 				if (
@@ -1078,6 +1260,8 @@ export async function runBootstrapCommand(
 					const archived = cleanupProviderCompatibleAgentsMutable(
 						parsed.targetRoot,
 						providerCompatibleCleanupPlan,
+						transaction,
+						providerArchiveRoot,
 					);
 					if (runtime.failAfterProviderMigration)
 						throw new Error(
@@ -1109,15 +1293,26 @@ export async function runBootstrapCommand(
 						? "local_state_index: ok"
 						: "local_state_index: failed; next: run afol local-state rebuild",
 				);
+				if (transaction !== null) {
+					const backupContainer = transaction.container;
+					transaction = null;
+					try {
+						rmSync(backupContainer, { recursive: true, force: true });
+					} catch {
+						console.error(
+							`Bootstrap completed; temporary backup cleanup failed at ${backupContainer}`,
+						);
+					}
+				}
 				return 0;
 			} catch (error) {
-				if (snapshot !== null) {
+				if (transaction !== null) {
 					try {
-						restoreTarget(parsed.targetRoot, snapshot);
+						rollbackTargetTransaction(transaction);
 					} catch (rollbackError) {
-						preserveSnapshot = true;
+						preserveTransaction = true;
 						throw new Error(
-							`Bootstrap failed and rollback failed; recovery snapshot preserved at ${snapshot.container}: ${(rollbackError as Error).message}`,
+							`Bootstrap failed and rollback failed; recovery backup preserved at ${transaction.container}: ${(rollbackError as Error).message}`,
 							{ cause: error },
 						);
 					}
@@ -1125,8 +1320,8 @@ export async function runBootstrapCommand(
 				throw error;
 			} finally {
 				if (staging) rmSync(staging, { recursive: true, force: true });
-				if (snapshot !== null && !preserveSnapshot) {
-					rmSync(snapshot.container, { recursive: true, force: true });
+				if (transaction !== null && !preserveTransaction) {
+					rmSync(transaction.container, { recursive: true, force: true });
 				}
 			}
 		};

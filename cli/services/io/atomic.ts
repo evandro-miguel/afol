@@ -25,7 +25,7 @@ function sanitizeTempLabel(path: string): string {
 export function atomicWriteText(
 	path: string,
 	content: string,
-	options: { syncDirectory?: boolean } = {},
+	options: { syncDirectory?: boolean; mode?: number } = {},
 ): void {
 	atomicWrite(path, content, options);
 }
@@ -41,7 +41,7 @@ export function atomicWriteTextPreservingMetadata(
 export function atomicWriteBytes(
 	path: string,
 	content: Uint8Array,
-	options: { syncDirectory?: boolean } = {},
+	options: { syncDirectory?: boolean; mode?: number } = {},
 ): void {
 	atomicWrite(path, content, options);
 }

@@ -36,7 +36,13 @@ agent or remote/provider execution.
 `e` is diagnostic only (a separate evidence receipt without completing). Do not
 teach `e` on the happy path. CI requires an explicit `-S <session-id>` or
 `AFOL_SESSION`; it never relies on the active-session pointer. Multi-agent
-ambiguity requires an explicit session as well.
+ambiguity requires an explicit session as well. Session selection treats
+`CI=true`, `CI=1` and `AFOL_CI=1` as automation. Values `CI=false` and
+`CI=0` alone keep local selection available.
+
+For tasks completed with artifact evidence, keep the recorded file at
+the same path with the same bytes through strict verification and close.
+Closed sessions retain their historical evidence if the file later moves.
 
 Explicit-session examples:
 

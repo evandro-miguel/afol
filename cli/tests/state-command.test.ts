@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runHydrateCommand } from "../commands/hydrate";
 import { runStateCommand } from "../commands/state";
+import { useLocalSessionFixture } from "./local-session-fixture";
 import { removeTestRoot } from "./windows-test-support";
 
 function createFixture(): string {
@@ -107,6 +108,8 @@ function captureIo() {
 function parseEnvelope(output: string[]): Record<string, unknown> {
 	return JSON.parse(output[0] ?? "{}") as Record<string, unknown>;
 }
+
+useLocalSessionFixture();
 
 describe("state commands", () => {
 	test("afol hydrate -S test-session returns 0 and prints ok", async () => {

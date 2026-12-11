@@ -1,9 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
+	readFileSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
@@ -63,6 +66,31 @@ function writeLegacyTargetFixture(targetRoot: string): void {
 
 	mkdirSync(join(agentsRoot, "keep"), { recursive: true });
 	writeFileSync(join(agentsRoot, "keep", "project-owned.md"), "keep", "utf8");
+	const managedPaths = [
+		"scripts/bootstrap.py",
+		"runtime/runtime.py",
+		"agents",
+		"agents-mcp",
+		"legacy/uv.lock",
+		"legacy/pyproject.toml",
+		"legacy/.python-version",
+		"legacy/.venv/env.py",
+		"legacy/.venv/__pycache__/cache.pyc",
+	];
+	const managedHashes = Object.fromEntries(
+		managedPaths.map((path) => [
+			`.agents/${path}`,
+			createHash("sha256")
+				.update(readFileSync(join(agentsRoot, path)))
+				.digest("hex"),
+		]),
+	);
+	const ownership = { "project-owned": [".agents/manifest.json"] };
+	writeFileSync(
+		join(agentsRoot, "manifest.json"),
+		`${JSON.stringify({ managed_hashes: managedHashes, ownership }, null, 2)}\n`,
+		"utf8",
+	);
 }
 
 function assertLegacyArtifactsRemoved(targetRoot: string): void {
@@ -88,6 +116,64 @@ function assertLegacyArtifactsRemoved(targetRoot: string): void {
 }
 
 describe("bootstrap cleanup of legacy Python scaffold", () => {
+	test("does not classify unowned custom skill metadata for cleanup", () => {
+		const target = mkdtempSync(
+			join(tmpdir(), "bootstrap-cleanup-custom-skill-"),
+		);
+		try {
+			const skill = join(target, ".agents", "skills", "local-python-skill");
+			mkdirSync(skill, { recursive: true });
+			writeFileSync(join(skill, "pyproject.toml"), "[project]\nname='local'\n");
+			const sharedFiles = [
+				join(target, ".agents", "scripts", "project-script.py"),
+				join(target, ".agents", "runtime", "project-runtime.py"),
+			];
+			for (const path of sharedFiles) {
+				mkdirSync(join(path, ".."), { recursive: true });
+				writeFileSync(path, "project-owned\n", "utf8");
+			}
+			const proc = runBootstrap(target, [
+				"--dry-run",
+				"--cleanup-obsolete",
+				"--verbose",
+			]);
+			expect(proc.status).toBe(0);
+			expect(proc.stdout).not.toContain("cleanup-pending .agents/skills/");
+			expect(proc.stdout).toContain("cleanup=0");
+			const apply = runBootstrap(target, ["--cleanup-obsolete"]);
+			expect(apply.status).toBe(0);
+			expect(readFileSync(join(skill, "pyproject.toml"), "utf8")).toContain(
+				"local",
+			);
+			for (const path of sharedFiles) {
+				expect(readFileSync(path, "utf8")).toBe("project-owned\n");
+			}
+		} finally {
+			rmSync(target, { recursive: true, force: true });
+		}
+	});
+
+	test("keeps modified files when the recorded scaffold hash no longer matches", () => {
+		const target = mkdtempSync(join(tmpdir(), "bootstrap-cleanup-drifted-"));
+		try {
+			writeLegacyTargetFixture(target);
+			const script = join(target, ".agents", "scripts", "bootstrap.py");
+			writeFileSync(script, "local replacement\n", "utf8");
+			const preview = runBootstrap(target, [
+				"--dry-run",
+				"--cleanup-obsolete",
+				"--verbose",
+			]);
+			expect(preview.status).toBe(0);
+			expect(preview.stdout).not.toContain("cleanup-pending .agents/scripts ");
+			const apply = runBootstrap(target, ["--cleanup-obsolete"]);
+			expect(apply.status).toBe(0);
+			expect(readFileSync(script, "utf8")).toBe("local replacement\n");
+		} finally {
+			rmSync(target, { recursive: true, force: true });
+		}
+	});
+
 	test("dry-run reports legacy cleanup and preserves files", () => {
 		const target = mkdtempSync(join(tmpdir(), "bootstrap-cleanup-dry-run-"));
 		try {
@@ -131,7 +217,7 @@ describe("bootstrap cleanup of legacy Python scaffold", () => {
 		}
 	});
 
-	test("apply removes legacy artifacts only with --cleanup-obsolete", () => {
+	test("apply archives only verified legacy artifacts with --cleanup-obsolete", () => {
 		const target = mkdtempSync(join(tmpdir(), "bootstrap-cleanup-apply-"));
 		try {
 			writeLegacyTargetFixture(target);
@@ -150,12 +236,41 @@ describe("bootstrap cleanup of legacy Python scaffold", () => {
 			]);
 			expect(cleanupProc.status).toBe(0);
 			expect(cleanupProc.stdout).toContain(
-				"cleanup-removed .agents/scripts legacy-script-root",
+				"cleanup-archived .agents/scripts legacy-script-root",
 			);
 			expect(cleanupProc.stdout).toContain(
-				"cleanup-removed .agents/runtime legacy-runtime-root",
+				"cleanup-archived .agents/runtime legacy-runtime-root",
 			);
 			assertLegacyArtifactsRemoved(target);
+			const archiveRoot = join(target, ".afol", "data", "migrations");
+			const archivedScripts = readdirSync(archiveRoot).find((name) =>
+				name.endsWith("_bootstrap-obsolete"),
+			);
+			if (!archivedScripts)
+				throw new Error("Expected obsolete archive directory");
+			expect(
+				existsSync(
+					join(
+						archiveRoot,
+						archivedScripts,
+						".agents",
+						"scripts",
+						"bootstrap.py",
+					),
+				),
+			).toBe(true);
+			expect(
+				readFileSync(
+					join(
+						archiveRoot,
+						archivedScripts,
+						".agents",
+						"scripts",
+						"bootstrap.py",
+					),
+					"utf8",
+				),
+			).toBe("print('legacy script')");
 			expect(
 				existsSync(join(target, ".agents", "keep", "project-owned.md")),
 			).toBe(true);

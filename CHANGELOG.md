@@ -6,7 +6,11 @@ Semantic Versioning while in alpha.
 ## [Unreleased]
 
 - Separate source publication from standalone-binary distribution.
-- Add a fresh-history public publishing checklist.
+- Require stable Bun 1.4.5 or newer before invoking the source CLI.
+- Preserve project-owned skills during bootstrap and check update backups
+  before restoring files.
+- Recognize both `CI=true` and `CI=1` during session selection. Recheck
+  artifact evidence before closing an open session.
 - Document the binary checksum, SBOM, license, and relinkability gates.
 - Clarify source installation and the source-only alpha path.
 - Make evidence-transition admission and lifecycle close atomic under the
