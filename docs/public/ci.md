@@ -33,8 +33,8 @@ checks on `main`:
 Keep force pushes and branch deletion disabled. Enable CodeQL default setup for
 JavaScript/TypeScript, secret scanning and push protection, Dependabot alerts,
 and private vulnerability reporting when supported by the repository settings.
-The versioned Dependabot configuration updates npm dependencies and full-SHA
-GitHub Action references.
+Review dependency and GitHub Action updates against the current lockfile
+and pinned action revisions before accepting them.
 
 Repository settings must be verified through GitHub; their presence cannot be
 proved by source files. They add hosted protection but do not replace local

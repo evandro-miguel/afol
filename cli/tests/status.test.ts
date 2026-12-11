@@ -29,6 +29,7 @@ import { collectGlobalStatusFindings } from "../services/status/global-findings"
 import type { CatchupReport } from "../services/workbench/catchup";
 import { bindSession } from "../services/workbench/session-context";
 import { buildStartBriefing } from "../services/workbench/start-briefing";
+import { useLocalSessionFixture } from "./local-session-fixture";
 
 type CapturedIo = {
 	stdout: string[];
@@ -333,6 +334,8 @@ function createClosedSession(root: string, session: string): void {
 		"utf8",
 	);
 }
+
+useLocalSessionFixture();
 
 describe("status command", () => {
 	test("prints compact STATUS block with required fields", () => {
