@@ -18,8 +18,9 @@ source release.
 ## Decision
 
 The repository has one governed workflow at `.github/workflows/ci.yml`.
-Pull requests run three stable checks: `quality`, `tests`, and `core-smoke`.
-Pushes to `main` also run `deep-validation` after those checks pass.
+Pull requests run `quality`, `tests` and `core-smoke`. Pull requests
+targeting `main` and pushes to `main` also run `deep-validation` once
+the first three jobs pass.
 
 The workflow uses the supported Linux x64 runner, the repository's pinned Bun
 version, read-only token permissions, full-history checkout, and immutable
@@ -33,10 +34,9 @@ CI does not publish, attest, tag, install, or authorize a release.
 ## Consequences
 
 - Pull requests and `main` receive public regression evidence.
-- The stable required checks are `quality`, `tests`, and `core-smoke`.
-- `deep-validation` increases confidence in `main` without delaying every
-  pull request.
+- Review all four results before integrating into `main`. Read the
+  [CI contract](../ci.md) for the job matrix and local reproductions.
 - GitHub repository settings add protection but are not release evidence.
-- Dependabot keeps full-SHA GitHub Action references reviewable and current.
+- Review updates to pinned GitHub Action revisions against the workflow.
 - Release candidates still require a clean local checkout and a successful
   `bun run validate:release` on the exact candidate SHA.
