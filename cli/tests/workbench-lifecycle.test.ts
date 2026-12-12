@@ -77,6 +77,7 @@ import {
 } from "../services/workbench/start-briefing";
 import { appendVerificationRunTerminal } from "../services/workbench/verification-runs";
 import { verifyWorkbenchTasks } from "../services/workbench/verify";
+import { useLocalSessionFixture } from "./local-session-fixture";
 
 type WorkbenchChildMode =
 	| "diagnostic"
@@ -370,6 +371,8 @@ function writeEvolutionConfig(root: string, enabled: boolean | string): void {
 function parseEnvelope(stdout: string): Record<string, unknown> {
 	return JSON.parse(stdout) as Record<string, unknown>;
 }
+
+useLocalSessionFixture();
 
 describe("workbench lifecycle service", () => {
 	test("new command selects the new session over an older open context binding", () => {
@@ -6182,6 +6185,20 @@ describe("task completion authorization and transitions", () => {
 			expect(() =>
 				doneTask(root, { session: created.session, taskId: "T-01" }),
 			).toThrow("changed after evidence");
+			writeFileSync(artifactPath, "v1\n");
+			doneTask(root, { session: created.session, taskId: "T-01" });
+			writeFileSync(artifactPath, "v3\n");
+			expect(verifyWorkbenchTasks(created.sessionDir, true).allCompleted).toBe(
+				false,
+			);
+			rmSync(artifactPath);
+			expect(() => closeSession(root, created.session)).toThrow();
+			writeFileSync(artifactPath, "v1\n");
+			closeSession(root, created.session);
+			rmSync(artifactPath);
+			expect(verifyWorkbenchTasks(created.sessionDir, true).allCompleted).toBe(
+				true,
+			);
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}

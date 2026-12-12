@@ -2,6 +2,12 @@
 
 - This is alpha software. Experimental command contracts may change.
 - Linux x64 is the supported source-execution target.
+- Linux metadata checks use Bun FFI and the `llistxattr` interface from
+  `libc.so.6`. Validation covers glibc and filesystems with POSIX ACLs.
+  musl and SELinux deployments have not been validated. Visible labels
+  such as `security.selinux` can block replacements. Inspection failures
+  also stop writes. See [metadata limitations](upgrade-and-rollback.md)
+  before maintaining a shared or labeled checkout.
 - WSL2 is supported from observed local smoke, not from a hosted matrix.
 - Native Windows is experimental. Do not depend on it for production work.
 - macOS and ARM release assets are not provided.

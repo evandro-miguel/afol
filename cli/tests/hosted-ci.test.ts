@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 type WorkflowStep = {
@@ -53,7 +53,12 @@ describe("hosted CI contract", () => {
 			.map((entry) => entry.name)
 			.sort();
 
-		expect(workflows).toEqual(["ci.yml"]);
+		const development = existsSync(
+			join(repoRoot, "factory", "public-export.json"),
+		);
+		expect(workflows).toEqual(
+			development ? ["ci.yml", "private.yml"] : ["ci.yml"],
+		);
 	});
 
 	test("keeps PR checks read-only, pinned, and release-independent", () => {

@@ -46,10 +46,9 @@ not validate it.
 Documentation changes should preserve working relative links and valid Markdown
 structure. Release evidence is produced locally against the exact candidate
 SHA. The alpha is source-only: a source tag does not imply a standalone binary
-or registry package. Hosted CI supplies regression evidence but not release
-authorization; see the [continuous integration contract](docs/public/ci.md)
-and ADR-007. The same checks run on every pull request and before any approved
-release to `main`.
+or registry package. Hosted CI supplies regression evidence. See the
+[continuous integration contract](docs/public/ci.md) and
+[ADR 007](docs/public/adr/007-hosted-ci.md) for the separate release gate.
 
 ## Security and privacy
 
