@@ -14,6 +14,8 @@ import {
 	syncFileDurably,
 } from "./durable-sync";
 
+import { assertReplacementMetadata } from "./replacement-metadata";
+
 function sanitizeTempLabel(path: string): string {
 	return path
 		.replace(/[\\/:*?"<>|]/g, "_")
@@ -25,7 +27,7 @@ function sanitizeTempLabel(path: string): string {
 export function atomicWriteText(
 	path: string,
 	content: string,
-	options: { syncDirectory?: boolean } = {},
+	options: { syncDirectory?: boolean; mode?: number } = {},
 ): void {
 	atomicWrite(path, content, options);
 }
@@ -41,7 +43,12 @@ export function atomicWriteTextPreservingMetadata(
 export function atomicWriteBytes(
 	path: string,
 	content: Uint8Array,
-	options: { syncDirectory?: boolean } = {},
+	options: {
+		syncDirectory?: boolean;
+		mode?: number;
+		uid?: number;
+		gid?: number;
+	} = {},
 ): void {
 	atomicWrite(path, content, options);
 }
@@ -56,6 +63,7 @@ function atomicWrite(
 		gid?: number;
 	} = {},
 ): void {
+	assertReplacementMetadata(path);
 	const dir = dirname(path);
 	mkdirSync(dir, { recursive: true });
 	const tempPath = join(
@@ -71,10 +79,25 @@ function atomicWrite(
 			options.uid !== undefined &&
 			options.gid !== undefined &&
 			process.platform !== "win32"
-		)
-			chownSync(tempPath, options.uid, options.gid);
+		) {
+			try {
+				chownSync(tempPath, options.uid, options.gid);
+			} catch (error) {
+				if (
+					["EPERM", "EACCES"].includes(
+						(error as NodeJS.ErrnoException).code ?? "",
+					)
+				)
+					throw new Error(
+						`Cannot preserve ownership of ${path}. Retry as the original owner in a checkout with matching group access.`,
+						{ cause: error },
+					);
+				throw error;
+			}
+		}
 		if (options.mode !== undefined) chmodSync(tempPath, options.mode & 0o7777);
 		syncFileDurably(tempPath);
+		assertReplacementMetadata(path);
 		renameSync(tempPath, path);
 		if (options.syncDirectory !== false) {
 			syncDirectoryDurablyIfSupported(dir);
