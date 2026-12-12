@@ -5,7 +5,7 @@ import {
 	HookResolverError,
 	resolveHooks,
 } from "../catalog/hooks";
-import { searchSkills } from "../catalog/skills";
+import { suggestSkills } from "../catalog/skills";
 import {
 	activatedSkillNames,
 	approvedLessonViews,
@@ -355,8 +355,7 @@ function selectRules(
 }
 
 function selectSkills(root: string, surface: string, role: string): string[] {
-	const query = [surface, role].filter(Boolean).join(" ").trim();
-	return (query ? searchSkills(root, query) : [])
+	return suggestSkills(root, surface, role)
 		.slice(0, 5)
 		.map((skill) => skill.name);
 }

@@ -40,6 +40,11 @@ import {
 } from "../services/sweep/runner";
 import { symlinkTestSupport } from "./symlink-test-support";
 
+const EMPTY_MEMORY_TEMPLATE = readFileSync(
+	join(import.meta.dir, "../../src/project-template/.afol/memory/memory.md"),
+	"utf8",
+);
+
 function initGitRepo(root: string): void {
 	const git = (args: string[]): void => {
 		const result = spawnSync("git", args, { cwd: root, encoding: "utf8" });
@@ -1620,6 +1625,39 @@ describe("sweep runner", () => {
 			const report = sweepDaily(root);
 			expect(report.actions).toContain("refresh project memory");
 			expect(report.issues).toBe(1);
+		} finally {
+			cleanup(root);
+		}
+	});
+
+	test("sweepDaily ignores stale updated_at on the pristine empty memory template", () => {
+		const root = prepareCurrentSweepRoot();
+		try {
+			writeFileSync(
+				join(root, ".afol", "memory", "memory.md"),
+				EMPTY_MEMORY_TEMPLATE,
+			);
+
+			const report = sweepDaily(root);
+			expect(report.actions).not.toContain("refresh project memory");
+		} finally {
+			cleanup(root);
+		}
+	});
+
+	test("sweepDaily warns when only the template updated_at value changes", () => {
+		const root = prepareCurrentSweepRoot();
+		try {
+			writeFileSync(
+				join(root, ".afol", "memory", "memory.md"),
+				EMPTY_MEMORY_TEMPLATE.replace(
+					/^updated_at: .*$/m,
+					`updated_at: ${isoDaysAgo(180)}`,
+				),
+			);
+
+			const report = sweepDaily(root);
+			expect(report.actions).toContain("refresh project memory");
 		} finally {
 			cleanup(root);
 		}
