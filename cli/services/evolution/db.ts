@@ -330,21 +330,12 @@ export function openEvolutionDb(dbPath: string): Database {
 			ensurePrivatePermissions(dbPath);
 			return db;
 		} catch (error) {
-			db.close();
+			db.close(true);
 			throw error;
 		}
 	});
 	const db = leased.value;
-	const originalClose = db.close.bind(db);
-	let closed = false;
-	const close = () => {
-		if (closed) return;
-		// A deferred SQLite close can checkpoint WAL after the lease is released.
-		// Finalize outstanding statements while the writer still owns the path.
-		originalClose(true);
-		closed = true;
-		leased.release();
-	};
+	const close = leasedDatabaseClose(db.close.bind(db), leased.release);
 	try {
 		Object.defineProperty(db, "close", {
 			configurable: false,
@@ -352,14 +343,25 @@ export function openEvolutionDb(dbPath: string): Database {
 			writable: false,
 		});
 	} catch (error) {
-		try {
-			originalClose();
-		} finally {
-			leased.release();
-		}
+		close();
 		throw error;
 	}
 	return db;
+}
+
+// Keep the path leased while SQLite can still checkpoint WAL. A failed
+// strict close must be retried before another writer can take ownership.
+export function leasedDatabaseClose(
+	close: (strict: boolean) => void,
+	release: () => void,
+) {
+	let closed = false;
+	return () => {
+		if (closed) return;
+		close(true);
+		closed = true;
+		release();
+	};
 }
 
 export function closeEvolutionDb(db: Database): void {
