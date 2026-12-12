@@ -1,9 +1,22 @@
-import { existsSync, readdirSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+	type Dirent,
+	existsSync,
+	lstatSync,
+	readdirSync,
+	readFileSync,
+} from "node:fs";
 import { join } from "node:path";
+import {
+	isTemplatePathMatch,
+	manifestTemplatePatterns,
+	normalizeManifestPath,
+} from "../template/manifest-paths";
 
 export type BootstrapCleanupCandidate = {
 	path: string;
 	reason: string;
+	archivePath: string;
 };
 
 type BootstrapCleanupPlan = {
@@ -18,101 +31,208 @@ const LEGACY_FILE_NAMES = [
 	".python-version",
 ] as const;
 
-function isLegacyDirectory(path: string): boolean {
-	return LEGACY_ROOTS.includes(path as (typeof LEGACY_ROOTS)[number]);
+type Manifest = {
+	managed_hashes?: unknown;
+	ownership?: unknown;
+};
+
+type CleanupOwnership = {
+	hashes: Record<string, unknown>;
+	ownership: unknown;
+};
+
+function hashFile(path: string): string | null {
+	try {
+		const stats = lstatSync(path);
+		if (!stats.isFile() || stats.isSymbolicLink()) return null;
+		return createHash("sha256").update(readFileSync(path)).digest("hex");
+	} catch {
+		return null;
+	}
 }
 
-function isLegacyExactFile(path: string): boolean {
-	return LEGACY_EXACT_FILES.includes(
-		path as (typeof LEGACY_EXACT_FILES)[number],
-	);
+function readCleanupOwnership(root: string): CleanupOwnership {
+	const manifestPath = join(root, ".agents", "manifest.json");
+	try {
+		const stats = lstatSync(manifestPath);
+		if (!stats.isFile() || stats.isSymbolicLink()) {
+			return { hashes: {}, ownership: {} };
+		}
+		const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as Manifest;
+		const hashes = manifest.managed_hashes;
+		return {
+			hashes:
+				hashes && typeof hashes === "object" && !Array.isArray(hashes)
+					? Object.fromEntries(Object.entries(hashes))
+					: {},
+			ownership: manifest.ownership,
+		};
+	} catch {
+		return { hashes: {}, ownership: {} };
+	}
 }
 
-function isLegacyFileName(path: string): boolean {
-	const base = path.split(/[/\\]/).pop() ?? "";
-	if (!base) {
+function hasBlockingOwnership(path: string, ownership: unknown): boolean {
+	if (
+		ownership === null ||
+		typeof ownership !== "object" ||
+		Array.isArray(ownership)
+	) {
 		return false;
 	}
-	return LEGACY_FILE_NAMES.includes(base as (typeof LEGACY_FILE_NAMES)[number]);
+	const normalizedPath = normalizeManifestPath(path);
+	for (const [owner, rawPaths] of Object.entries(ownership)) {
+		if (
+			owner !== "project-owned" &&
+			owner !== "ignored" &&
+			owner !== "conflict"
+		) {
+			continue;
+		}
+		if (!Array.isArray(rawPaths)) continue;
+		for (const rawPath of rawPaths) {
+			if (typeof rawPath !== "string") continue;
+			const normalizedOwnerPath = normalizeManifestPath(rawPath).replace(
+				/\/+$/,
+				"",
+			);
+			if (
+				manifestTemplatePatterns(normalizedOwnerPath).some((pattern) =>
+					isTemplatePathMatch(pattern.replace(/\/+$/, ""), normalizedPath),
+				)
+			) {
+				return true;
+			}
+		}
+	}
+	return false;
 }
 
-function hasPathSegment(path: string, segment: string): boolean {
+function isManagedFile(
+	path: string,
+	root: string,
+	hashes: Record<string, unknown>,
+	ownership: unknown,
+): boolean {
+	const relative = path.slice(root.length + 1).replaceAll("\\", "/");
+	const applicable = Object.entries(hashes).filter(([key]) =>
+		manifestTemplatePatterns(key).includes(relative),
+	);
+	const expected = applicable[0]?.[1];
 	return (
-		path === segment ||
-		path.startsWith(`${segment}/`) ||
-		path.endsWith(`/${segment}`) ||
-		path.includes(`/${segment}/`)
+		!hasBlockingOwnership(relative, ownership) &&
+		typeof expected === "string" &&
+		applicable.every(([, value]) => value === expected) &&
+		expected === hashFile(path)
 	);
 }
 
-function isPycacheCandidate(path: string): boolean {
+function isLegacyPath(relative: string): boolean {
+	if (LEGACY_ROOTS.includes(relative as (typeof LEGACY_ROOTS)[number]))
+		return true;
+	if (
+		LEGACY_EXACT_FILES.includes(relative as (typeof LEGACY_EXACT_FILES)[number])
+	)
+		return true;
+	if (!relative.startsWith(".agents/legacy/")) return false;
+	const parts = relative.split("/");
+	const base = parts.at(-1) ?? "";
 	return (
-		hasPathSegment(path, "__pycache__") &&
-		(path.startsWith(".agents/scripts") ||
-			path.startsWith(".agents/runtime") ||
-			hasPathSegment(path, ".venv"))
+		LEGACY_FILE_NAMES.includes(base as (typeof LEGACY_FILE_NAMES)[number]) ||
+		base === ".venv" ||
+		(base === "__pycache__" && parts.includes(".venv"))
 	);
-}
-
-function isLegacyPath(path: string): boolean {
-	if (isLegacyDirectory(path)) {
-		return true;
-	}
-	if (isLegacyExactFile(path)) {
-		return true;
-	}
-	if (isLegacyFileName(path)) {
-		return true;
-	}
-	if (path.endsWith("/.venv")) {
-		return true;
-	}
-	return isPycacheCandidate(path);
 }
 
 function cleanupReason(path: string): string {
 	if (path === ".agents/agents" || path === ".agents/agents-mcp") {
 		return "legacy-python-wrapper";
 	}
-	if (path === ".agents/scripts" || path.startsWith(".agents/scripts/")) {
-		return "legacy-script-root";
-	}
-	if (path === ".agents/runtime" || path.startsWith(".agents/runtime/")) {
-		return "legacy-runtime-root";
-	}
-	if (path.endsWith("/.venv") || path.includes("/.venv/")) {
-		return "legacy-venv";
-	}
-	if (path.endsWith("/__pycache__") || path.includes("/__pycache__/")) {
-		return "legacy-pycache";
-	}
+	if (path === ".agents/scripts") return "legacy-script-root";
+	if (path === ".agents/runtime") return "legacy-runtime-root";
+	if (path.endsWith("/.venv")) return "legacy-venv";
+	if (path.endsWith("/__pycache__")) return "legacy-pycache";
 	return "legacy-python-metadata";
 }
 
-function collectLegacyCandidates(root: string): string[] {
+function directoryIsFullyManaged(
+	path: string,
+	relativePath: string,
+	root: string,
+	hashes: Record<string, unknown>,
+	ownership: unknown,
+): boolean {
+	if (hasBlockingOwnership(relativePath, ownership)) return false;
+	let foundFile = false;
+	const walk = (current: string, relative: string): boolean => {
+		let entries: Dirent[];
+		try {
+			entries = readdirSync(current, { withFileTypes: true });
+		} catch {
+			return false;
+		}
+		for (const entry of entries) {
+			const child = join(current, entry.name);
+			const childRelative = `${relative}/${entry.name}`;
+			if (entry.isDirectory()) {
+				if (
+					hasBlockingOwnership(childRelative, ownership) ||
+					!walk(child, childRelative)
+				)
+					return false;
+				continue;
+			}
+			if (!entry.isFile() || !isManagedFile(child, root, hashes, ownership))
+				return false;
+			foundFile = true;
+		}
+		return true;
+	};
+	const verified = walk(path, relativePath);
+	return verified && foundFile;
+}
+
+function collectLegacyCandidates(
+	root: string,
+	hashes: Record<string, unknown>,
+	ownership: unknown,
+): string[] {
 	const agentsRoot = join(root, ".agents");
-	if (!existsSync(agentsRoot)) {
-		return [];
-	}
+	if (!existsSync(agentsRoot)) return [];
 
 	const candidates = new Set<string>();
 	const walk = (current: string, relative: string): void => {
-		const entries = readdirSync(current, { withFileTypes: true });
+		let entries: Dirent[];
+		try {
+			entries = readdirSync(current, { withFileTypes: true });
+		} catch {
+			return;
+		}
 
 		for (const entry of entries) {
-			const nextRelative = relative ? `${relative}/${entry.name}` : entry.name;
+			const nextRelative = `${relative}/${entry.name}`;
 			const nextAbsolute = join(current, entry.name);
-
 			if (entry.isDirectory()) {
-				if (isLegacyPath(nextRelative)) {
+				if (
+					isLegacyPath(nextRelative) &&
+					directoryIsFullyManaged(
+						nextAbsolute,
+						nextRelative,
+						root,
+						hashes,
+						ownership,
+					)
+				) {
 					candidates.add(nextRelative);
 					continue;
 				}
 				walk(nextAbsolute, nextRelative);
 				continue;
 			}
-
-			if (isLegacyPath(nextRelative)) {
+			if (
+				isLegacyPath(nextRelative) &&
+				isManagedFile(nextAbsolute, root, hashes, ownership)
+			) {
 				candidates.add(nextRelative);
 			}
 		}
@@ -122,22 +242,42 @@ function collectLegacyCandidates(root: string): string[] {
 	return [...candidates].sort();
 }
 
-export function planBootstrapCleanup(targetRoot: string): BootstrapCleanupPlan {
-	const candidates = collectLegacyCandidates(targetRoot);
-	return {
-		candidates: candidates.map((path) => ({
-			path,
-			reason: cleanupReason(path),
-		})),
-	};
+function nextArchiveRoot(targetRoot: string): string {
+	const now = new Date();
+	const stamp = [
+		now.getFullYear(),
+		String(now.getMonth() + 1).padStart(2, "0"),
+		String(now.getDate()).padStart(2, "0"),
+	].join("");
+	const time = [
+		String(now.getHours()).padStart(2, "0"),
+		String(now.getMinutes()).padStart(2, "0"),
+		String(now.getSeconds()).padStart(2, "0"),
+	].join("");
+	const base = `.afol/data/migrations/${stamp}_${time}_bootstrap-obsolete`;
+	let candidate = base;
+	let suffix = 1;
+	while (existsSync(join(targetRoot, candidate))) {
+		suffix += 1;
+		candidate = `${base}-${suffix}`;
+	}
+	return candidate;
 }
 
-export function cleanupBootstrapObsolete(
-	targetRoot: string,
-	candidates: readonly BootstrapCleanupCandidate[],
-): void {
-	for (const candidate of candidates) {
-		const absolute = join(targetRoot, candidate.path);
-		rmSync(absolute, { recursive: true, force: true });
-	}
+export function planBootstrapCleanup(targetRoot: string): BootstrapCleanupPlan {
+	const manifest = readCleanupOwnership(targetRoot);
+	const paths = collectLegacyCandidates(
+		targetRoot,
+		manifest.hashes,
+		manifest.ownership,
+	);
+	if (paths.length === 0) return { candidates: [] };
+	const archiveRoot = nextArchiveRoot(targetRoot);
+	return {
+		candidates: paths.map((path) => ({
+			path,
+			reason: cleanupReason(path),
+			archivePath: `${archiveRoot}/${path}`,
+		})),
+	};
 }

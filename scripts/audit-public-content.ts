@@ -197,10 +197,7 @@ function scopedPathFinding(name: string): string | null {
 			return "non-public-docs-path";
 		}
 	}
-	if (
-		name.startsWith(".github/workflows/") &&
-		!allowedWorkflows.has(name)
-	) {
+	if (name.startsWith(".github/workflows/") && !allowedWorkflows.has(name)) {
 		return "hosted-workflow-path";
 	}
 	return null;
@@ -282,7 +279,7 @@ function localLinkTarget(source: string, rawTarget: string): void {
 	) {
 		return;
 	}
-	const targetWithoutFragment = target.split(/[?#]/u, 1)[0];
+	const targetWithoutFragment = target.split(/[?#]/u, 1)[0] ?? "";
 	let decoded: string;
 	try {
 		decoded = decodeURIComponent(targetWithoutFragment);
@@ -361,7 +358,7 @@ function gitOutput(args: string[], input?: string): Buffer | null {
 function historyPathFinding(path: string): string | null {
 	const scopedFinding = scopedPathFinding(path);
 	if (scopedFinding) return scopedFinding;
-	const [rootEntry] = path.split(/[\\/]/u);
+	const [rootEntry = ""] = path.split(/[\\/]/u);
 	if (rootEntry === ".afol") return "private-state-directory";
 	if (rootEntry === ".agents") return "factory-only-directory";
 	if (path.includes("/")) {
@@ -430,7 +427,7 @@ function auditReachableHistory(): void {
 			const finding = historyPathFinding(path);
 			if (finding) findings.push(`history/${path}: ${finding}`);
 		}
-		const size = Number(sizeText);
+		const size: number = Number(sizeText);
 		if (!Number.isSafeInteger(size) || size < 0) {
 			findings.push(`history/${pathList[0]}: reachable-history-audit`);
 			continue;
@@ -458,7 +455,7 @@ function auditReachableHistory(): void {
 	}
 	let offset = 0;
 	for (const [objectId, blob] of blobs) {
-		const headerEnd = contents.indexOf(10, offset);
+		const headerEnd: number = contents.indexOf(10, offset);
 		if (headerEnd < 0) {
 			findings.push(".git: reachable-history-audit");
 			return;
@@ -467,7 +464,7 @@ function auditReachableHistory(): void {
 			.subarray(offset, headerEnd)
 			.toString("utf8")
 			.split(" ");
-		const size = Number(sizeText);
+		const size: number = Number(sizeText);
 		const contentStart = headerEnd + 1;
 		const contentEnd = contentStart + size;
 		if (

@@ -1662,6 +1662,7 @@ describe("local-state project indexer", () => {
 		try {
 			const excludedPaths = [
 				".codex/session.json",
+				"child/.afol-bootstrap-transaction-0123456789abcdef-abcdef/preimage/data.txt",
 				".coverage-trace/agent_memory_system.cover",
 				".memory/graph-cache/cache.json",
 				".qwen/history.json",

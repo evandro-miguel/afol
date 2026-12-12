@@ -305,12 +305,12 @@ function readJournalTail(path: string): ReceiptJournalTail | null {
 	} catch {
 		throw new Error("invalid suggestion journal tail JSON");
 	}
+	const { event_digest, ...payload } = event;
 	if (
 		!Number.isInteger(event.sequence) ||
 		event.sequence < 1 ||
-		!DIGEST_RE.test(event.event_digest) ||
-		digest((({ event_digest: _, ...rest }) => rest)(event)) !==
-			event.event_digest
+		!DIGEST_RE.test(event_digest) ||
+		digest(payload) !== event_digest
 	)
 		throw new Error("invalid suggestion journal tail digest");
 	return { size: Number(target.size), event };

@@ -28,6 +28,7 @@ import {
 	resolveContextSession,
 	resolveSession,
 } from "../services/workbench/session-context";
+import { useLocalSessionFixture } from "./local-session-fixture";
 
 type CapturedIo = {
 	stdout: string[];
@@ -149,6 +150,8 @@ function createRoot(session = "260614_1200_catchup-test"): {
 	commitAll(root, "initial catchup fixture");
 	return { root, session, sessionDir };
 }
+
+useLocalSessionFixture();
 
 describe("computeCatchup git probe", () => {
 	test("reports degraded when git is unavailable but session exists", () => {

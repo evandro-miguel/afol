@@ -1145,8 +1145,23 @@ export function formatUpdateCheck(
 	mode: UpdateMode,
 	options: FormatUpdateCheckOptions = {},
 ): string {
+	const preserveOnly =
+		mode === "apply" &&
+		result.operations.some(
+			(operation) => operation.kind === "preserve-project-owned",
+		) &&
+		!result.operations.some(
+			(operation) =>
+				operation.kind === "create" ||
+				operation.kind === "update-managed" ||
+				operation.kind === "remove-stale" ||
+				operation.kind === "conflict",
+		);
 	const lines: string[] = [
-		`update ${mode}: ${result.upToDate ? "up-to-date" : result.hasSource ? "changes available" : "no-source"}`,
+		`update ${mode}: ${preserveOnly ? "preserved-only" : result.upToDate ? "up-to-date" : result.hasSource ? "changes available" : "no-source"}`,
+		...(preserveOnly
+			? ["No managed files changed; project-owned paths were preserved."]
+			: []),
 		`current revision: ${result.currentRevision}`,
 		`source revision: ${result.sourceRevision}`,
 		`ownership(current): ${serializeOwnership(result.ownershipCurrent)}`,

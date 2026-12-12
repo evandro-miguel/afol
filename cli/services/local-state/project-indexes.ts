@@ -275,6 +275,10 @@ function isDirectoryExcluded(
 	}
 	return segments.some(
 		(segment) =>
+			// A nested project can retain its own bootstrap preimages.
+			/^\.afol-bootstrap-transaction-[a-f0-9]{16}-[a-zA-Z0-9]{6}$/.test(
+				segment,
+			) ||
 			FILE_INDEX_EXCLUDED_DIR_SEGMENTS.has(segment.toLowerCase()) ||
 			segment.toLowerCase().endsWith(".egg-info") ||
 			isSensitiveFileIndexSegment(segment),
