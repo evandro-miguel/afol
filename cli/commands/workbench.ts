@@ -1710,7 +1710,11 @@ export async function runVerifyTasksCommand(
 			return 0;
 		}
 		const parsed = parseVerifyArgs(args, root);
-		const result = verifyWorkbenchTasks(parsed.sessionPath, parsed.strict);
+		const result = verifyWorkbenchTasks(
+			parsed.sessionPath,
+			parsed.strict,
+			root,
+		);
 		if (parsed.json) {
 			if (result.allCompleted) {
 				console.log(

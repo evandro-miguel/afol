@@ -35,7 +35,7 @@ export type FeedbackStatus = {
 };
 
 const BUSY_TIMEOUT_MS = 250;
-const MAX_RETRIES = 3;
+const CONTENTION_BUDGET_MS = 750;
 const MAX_TEXT = 4000;
 const MAX_METADATA = 2000;
 const SECRET_KEY =
@@ -136,21 +136,25 @@ function isBusy(error: unknown): boolean {
 }
 
 function withRetry<T>(operation: () => T): T {
-	let last: unknown;
-	for (let attempt = 0; attempt < MAX_RETRIES; attempt += 1) {
+	// SQLite can return BUSY immediately when switching journal modes.
+	// Leave one native busy timeout for the final attempt.
+	const deadline = performance.now() + CONTENTION_BUDGET_MS;
+	let delay = 5;
+	for (;;) {
 		try {
 			return operation();
 		} catch (error) {
-			last = error;
-			if (!isBusy(error)) {
-				throw error;
-			}
-			if (attempt === MAX_RETRIES - 1) break;
+			if (!isBusy(error)) throw error;
+			const remaining = deadline - performance.now() - BUSY_TIMEOUT_MS;
+			if (remaining <= 0)
+				throw new Error(
+					`feedback storage contention after bounded retries: ${error instanceof Error ? error.message : String(error)}`,
+					{ cause: error },
+				);
+			Bun.sleepSync(Math.min(delay, Math.ceil(remaining)));
+			delay = Math.min(50, delay * 2);
 		}
 	}
-	throw new Error(
-		`feedback storage contention exceeded ${BUSY_TIMEOUT_MS * MAX_RETRIES}ms: ${last instanceof Error ? last.message : String(last)}`,
-	);
 }
 
 function ensureSchema(db: Database): void {

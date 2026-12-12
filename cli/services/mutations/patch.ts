@@ -1,5 +1,6 @@
 import { cpSync, existsSync, rmSync } from "node:fs";
 import { atomicWriteText } from "../io/atomic";
+import { assertReplacementMetadata } from "../io/replacement-metadata";
 import { withResourceLocks } from "../io/session-lock";
 import {
 	appendMutationRecord,
@@ -138,6 +139,7 @@ function applyUndoPatchMutation(
 				message: "Undo blocked: original patch state is unprovable",
 			};
 		}
+		assertReplacementMetadata(target.path);
 		const mutationId = createMutationId();
 		const undoRecord = {
 			id: mutationId,
@@ -294,6 +296,7 @@ export function runPatchMutation(
 				lockedAfter,
 				resolved.relativePath,
 			);
+			assertReplacementMetadata(resolved.path);
 			let backupPathValue: string | undefined;
 			if (lockedExisted) {
 				backupPathValue = backupPath(

@@ -1,11 +1,11 @@
 import {
 	cpSync,
 	existsSync,
+	lstatSync,
 	mkdirSync,
 	readFileSync,
 	rmSync,
 	statSync,
-	writeFileSync,
 } from "node:fs";
 import { dirname } from "node:path";
 import {
@@ -19,17 +19,24 @@ import {
 	type OperationContext,
 	requiresApproval,
 } from "../core/operation-context";
-import { atomicWriteText } from "../services/io/atomic";
+import { atomicWriteBytes, atomicWriteText } from "../services/io/atomic";
+import {
+	syncDirectoryDurablyIfSupported,
+	syncFileDurably,
+	syncParentEntries,
+} from "../services/io/durable-sync";
+import { assertReplacementMetadata } from "../services/io/replacement-metadata";
 import {
 	withExternalPathLock,
 	withResourceLocks,
 	withSessionLock,
 } from "../services/io/session-lock";
 import {
-	appendMutationRecords,
 	createMutationId,
 	loadMutationJournal,
+	loadMutationJournalStrict,
 	type MutationRecord,
+	mutationJournalPath,
 	withMutationJournalLock,
 } from "../services/mutations/journal";
 import { resolveProjectWritePath } from "../services/project/root";
@@ -45,6 +52,7 @@ import { assertTaskInProgress } from "../services/workbench/lifecycle";
 import {
 	backupPath as makeBackupPath,
 	normalizeHash,
+	plannedBackupPath,
 	readJournalBackupBytes,
 } from "./file/shared";
 import { type CommandIo, DEFAULT_IO } from "./io";
@@ -223,14 +231,20 @@ function writeAtomically(
 	absolutePath: string,
 	relativePath: string,
 	mutationId: string,
-	content: string,
+	content: string | Uint8Array,
+	mode?: number | null,
+	syncDirectory = true,
 ): void {
 	void relativePath;
 	void mutationId;
-	atomicWriteText(absolutePath, content);
+	const options = mode == null ? { syncDirectory } : { mode, syncDirectory };
+	if (typeof content === "string")
+		atomicWriteText(absolutePath, content, options);
+	else atomicWriteBytes(absolutePath, content, options);
 }
 
 type UpdateApplyRuntime = {
+	beforeBackupSync?: (path: string) => void;
 	failAfterWriteCount?: number | undefined;
 	failAfterPrepared?: boolean | undefined;
 	failBeforeJournalAppend?: boolean | undefined;
@@ -246,11 +260,10 @@ type StagedUpdateOperation = {
 	operation: WritableUpdateOperation;
 	absolutePath: string;
 	beforeExisted: boolean;
-	beforeContent: string;
 	beforeIsDirectory: boolean;
 	backupPath: string | null;
 	mutationId: string;
-	record: MutationRecord;
+	record: MutationRecord & { kind: "update" };
 };
 
 function resultEnvelope<T extends object>(
@@ -371,13 +384,23 @@ function stageUpdateOperations(
 		const beforeIsDirectory = beforeExisted
 			? statSync(absolutePath).isDirectory()
 			: false;
-		const beforeContent =
+		const beforeBytes =
+			beforeExisted && !beforeIsDirectory ? readFileSync(absolutePath) : null;
+		const beforeMode =
 			beforeExisted && !beforeIsDirectory
-				? readFileSync(absolutePath, "utf8")
-				: "";
+				? statSync(absolutePath).mode & 0o7777
+				: null;
+		const afterMode =
+			operation.kind === "remove-stale"
+				? null
+				: (beforeMode ?? 0o666 & ~process.umask());
+		const afterBytes =
+			operation.kind === "remove-stale"
+				? null
+				: Buffer.from(operation.nextContent, "utf8");
 		const mutationId = createMutationId();
 		const backupPath = beforeExisted
-			? makeBackupPath(projectRoot, mutationId, operation.path)
+			? plannedBackupPath(projectRoot, mutationId, operation.path)
 			: null;
 
 		return [
@@ -385,7 +408,6 @@ function stageUpdateOperations(
 				operation,
 				absolutePath,
 				beforeExisted,
-				beforeContent,
 				beforeIsDirectory,
 				backupPath,
 				mutationId,
@@ -399,14 +421,15 @@ function stageUpdateOperations(
 					taskId: context.taskId,
 					reason: context.reason,
 					sourcePath: operation.path,
-					beforeHash:
-						beforeExisted && !beforeIsDirectory
-							? normalizeHash(beforeContent)
-							: null,
-					afterHash:
-						operation.kind === "remove-stale"
-							? null
-							: normalizeHash(operation.nextContent),
+					beforeHash: beforeBytes !== null ? normalizeHash(beforeBytes) : null,
+					afterHash: afterBytes !== null ? normalizeHash(afterBytes) : null,
+					beforeDigest:
+						beforeBytes === null ? null : normalizeHash(beforeBytes),
+					afterDigest: afterBytes === null ? null : normalizeHash(afterBytes),
+					backupDigest:
+						beforeBytes === null ? null : normalizeHash(beforeBytes),
+					beforeMode,
+					afterMode,
 					backupPath,
 					beforeExisted,
 					source: "afol-update",
@@ -418,7 +441,128 @@ function stageUpdateOperations(
 	});
 }
 
-function restoreAppliedOperations(staged: StagedUpdateOperation[]): void {
+type ValidatedUpdateBackup = { bytes: Buffer; mode: number };
+
+function readValidatedUpdateBackup(
+	projectRoot: string,
+	record: MutationRecord & { kind: "update" },
+	messagePrefix: string,
+): ValidatedUpdateBackup | null {
+	if (!record.beforeExisted) return null;
+	let bytes: Buffer | null;
+	try {
+		bytes = readJournalBackupBytes(projectRoot, record.backupPath);
+	} catch {
+		throw new Error(`${messagePrefix}-backup-unsafe:${record.sourcePath}`);
+	}
+	if (!bytes)
+		throw new Error(`${messagePrefix}-backup-missing:${record.sourcePath}`);
+	const digest = normalizeHash(bytes);
+	const expectedDigest = record.beforeDigest ?? record.beforeHash ?? null;
+	if (
+		record.beforeDigest == null &&
+		digest !== expectedDigest &&
+		normalizeHash(bytes.toString("utf8")) === expectedDigest
+	) {
+		throw new Error(
+			`${messagePrefix}-backup-legacy-unverifiable:${record.sourcePath} Old text hash cannot verify original bytes. Preserve the backup and compare with a known-good copy.`,
+		);
+	}
+	if (
+		expectedDigest === null ||
+		digest !== expectedDigest ||
+		(record.backupDigest != null && digest !== record.backupDigest)
+	)
+		throw new Error(
+			`${messagePrefix}-backup-digest-mismatch:${record.sourcePath}`,
+		);
+	const expectedMode = record.beforeMode ?? null;
+	let mode: number;
+	try {
+		mode = statSync(record.backupPath as string).mode & 0o7777;
+	} catch {
+		throw new Error(`${messagePrefix}-backup-unsafe:${record.sourcePath}`);
+	}
+	if (expectedMode !== null && mode !== expectedMode)
+		throw new Error(
+			`${messagePrefix}-backup-mode-mismatch:${record.sourcePath}`,
+		);
+	return { bytes, mode };
+}
+
+function updateRecordMatchesState(
+	record: MutationRecord & { kind: "update" },
+	absolutePath: string,
+	state: "before" | "after",
+): boolean {
+	const exists = existsSync(absolutePath);
+	const expectedDigest =
+		state === "before"
+			? (record.beforeDigest ?? record.beforeHash ?? null)
+			: (record.afterDigest ?? record.afterHash ?? null);
+	const expectedExists =
+		state === "before"
+			? record.beforeExisted === true
+			: expectedDigest !== null;
+	if (exists !== expectedExists) return false;
+	if (!exists) return expectedDigest === null;
+	try {
+		if (!statSync(absolutePath).isFile() || expectedDigest === null)
+			return false;
+		if (normalizeHash(readFileSync(absolutePath)) !== expectedDigest)
+			return false;
+		const expectedMode =
+			state === "before" ? record.beforeMode : record.afterMode;
+		return (
+			expectedMode == null ||
+			(statSync(absolutePath).mode & 0o7777) === expectedMode
+		);
+	} catch {
+		return false;
+	}
+}
+
+function hasPendingUpdateRecovery(projectRoot: string): boolean {
+	const snapshot = loadMutationJournalStrict(projectRoot);
+	const terminalIds = new Set(
+		snapshot.records
+			.filter((record) =>
+				["applied", "committed", "rolled_back"].includes(record.status),
+			)
+			.map((record) => record.id),
+	);
+	return snapshot.records.some(
+		(record) =>
+			record.status === "prepared" &&
+			!terminalIds.has(record.id) &&
+			((record.kind === "update" && record.source === "afol-update") ||
+				(record.kind === "undo" && record.source === "afol-update")),
+	);
+}
+
+function restoreUpdateRecordBefore(
+	absolutePath: string,
+	record: MutationRecord & { kind: "update" },
+	backup: ValidatedUpdateBackup | null,
+): void {
+	if (!record.beforeExisted) {
+		rmSync(absolutePath, { recursive: true, force: true });
+		return;
+	}
+	if (!backup) throw new Error(`recovery-backup-missing:${record.sourcePath}`);
+	writeAtomically(
+		absolutePath,
+		record.sourcePath,
+		record.id,
+		backup.bytes,
+		record.beforeMode ?? backup.mode,
+	);
+}
+
+function restoreAppliedOperations(
+	projectRoot: string,
+	staged: StagedUpdateOperation[],
+): void {
 	for (let index = staged.length - 1; index >= 0; index -= 1) {
 		const entry = staged[index];
 		if (!entry) {
@@ -432,15 +576,68 @@ function restoreAppliedOperations(staged: StagedUpdateOperation[]): void {
 				}
 				continue;
 			}
-			writeAtomically(
+			const backup = readValidatedUpdateBackup(
+				projectRoot,
+				entry.record as MutationRecord & { kind: "update" },
+				"rollback",
+			);
+			restoreUpdateRecordBefore(
 				entry.absolutePath,
-				entry.operation.path,
-				entry.mutationId,
-				entry.beforeContent,
+				entry.record as MutationRecord & { kind: "update" },
+				backup,
 			);
 			continue;
 		}
 		rmSync(entry.absolutePath, { recursive: true, force: true });
+	}
+}
+
+class PublishedJournalSyncError extends Error {}
+
+function checkedUpdateJournal(root: string) {
+	const path = mutationJournalPath(root);
+	assertReplacementMetadata(path);
+	const stat = existsSync(path) ? lstatSync(path) : undefined;
+	if (stat && (!stat.isFile() || stat.nlink !== 1))
+		throw new Error(
+			"UPDATE_RECOVERY_REQUIRED: preserve the linked journal and inspect its location.",
+		);
+	return { path, stat };
+}
+
+// All callers hold the journal lock. A reader sees either the previous
+// journal or the complete batch, even if the process exits during a write.
+function publishUpdateRecords(root: string, rows: MutationRecord[]): void {
+	if (!rows.length) return;
+	if (rows.some((row) => row.status !== "prepared")) {
+		const paths = rows.map((row) => {
+			const resolved = resolveProjectWritePath(root, row.sourcePath);
+			if (!resolved.ok) throw new Error(resolved.error);
+			return resolved.value.path;
+		});
+		syncParentEntries(root, paths);
+	}
+	const { path, stat } = checkedUpdateJournal(root);
+	const previous = stat ? readFileSync(path) : Buffer.alloc(0);
+	const separator = previous.length && previous.at(-1) !== 10 ? "\n" : "";
+	const payload = Buffer.from(
+		`${separator}${rows.map((row) => JSON.stringify(row)).join("\n")}\n`,
+	);
+	atomicWriteBytes(
+		path,
+		Buffer.concat([previous, payload]),
+		stat
+			? { mode: stat.mode, uid: stat.uid, gid: stat.gid, syncDirectory: false }
+			: { syncDirectory: false },
+	);
+	try {
+		syncParentEntries(root, [path]);
+	} catch (cause) {
+		// The rename is visible. Never compensate by writing a contradictory outcome.
+		throw new PublishedJournalSyncError(
+			"UPDATE_RECOVERY_REQUIRED: journal replaced but directory sync failed. Preserve the journal and verify the batch before retrying.",
+			{ cause },
+		);
 	}
 }
 
@@ -451,6 +648,8 @@ function applyUpdateOperations(
 	assertLockedWriteAllowed: (() => void) | undefined = undefined,
 ): { batchId: string | null; result: UpdateCheckResult } {
 	return withSessionLock(projectRoot, "__scaffold-update__", () => {
+		if (hasPendingUpdateRecovery(projectRoot)) assertLockedWriteAllowed?.();
+		const recoveredBatchId = recoverInterruptedUpdateBatches(projectRoot);
 		runtime.beforeLockedReplan?.();
 		const result = checkTemplateUpdate(
 			projectRoot,
@@ -473,7 +672,7 @@ function applyUpdateOperations(
 			normalizedContext,
 		);
 		if (staged.length === 0) {
-			return { batchId: null, result };
+			return { batchId: recoveredBatchId, result };
 		}
 		return withMutationJournalLock(projectRoot, () =>
 			withResourceLocks(
@@ -487,28 +686,41 @@ function applyUpdateOperations(
 						if (
 							exists &&
 							!entry.beforeIsDirectory &&
-							normalizeHash(readFileSync(entry.absolutePath, "utf8")) !==
-								normalizeHash(entry.beforeContent)
+							normalizeHash(readFileSync(entry.absolutePath)) !==
+								(entry.record.beforeDigest ?? entry.record.beforeHash)
 						)
 							throw new Error(`update-stale-hash:${entry.operation.path}`);
 					}
 
+					for (const entry of staged) {
+						assertReplacementMetadata(entry.absolutePath);
+						if (entry.backupPath) assertReplacementMetadata(entry.backupPath);
+					}
 					const applied: StagedUpdateOperation[] = [];
+					publishUpdateRecords(
+						projectRoot,
+						staged.map((entry) => entry.record),
+					);
 					try {
-						appendMutationRecords(
-							projectRoot,
-							staged.map((entry) => entry.record),
-						);
 						if (runtime.failAfterPrepared)
 							throw new Error(
 								"Injected update apply failure after prepared journal",
 							);
+						const backupPaths: string[] = [];
 						for (const entry of staged) {
-							if (entry.backupPath)
-								cpSync(entry.absolutePath, entry.backupPath, {
-									recursive: true,
-								});
+							if (!entry.backupPath) continue;
+							mkdirSync(dirname(entry.backupPath), { recursive: true });
+							cpSync(entry.absolutePath, entry.backupPath, { recursive: true });
+							readValidatedUpdateBackup(
+								projectRoot,
+								entry.record as MutationRecord & { kind: "update" },
+								"update",
+							);
+							runtime.beforeBackupSync?.(entry.backupPath);
+							syncFileDurably(entry.backupPath);
+							backupPaths.push(entry.backupPath);
 						}
+						syncParentEntries(projectRoot, backupPaths);
 						for (const entry of staged) {
 							if (entry.operation.kind === "remove-stale") {
 								rmSync(entry.absolutePath, { recursive: true, force: true });
@@ -530,8 +742,12 @@ function applyUpdateOperations(
 								entry.operation.path,
 								entry.mutationId,
 								entry.operation.nextContent,
+								entry.record.afterMode,
+								false,
 							);
+							// Register a successful rename before the parent sync can fail.
 							applied.push(entry);
+							syncDirectoryDurablyIfSupported(dir);
 							if (
 								typeof runtime.failAfterWriteCount === "number" &&
 								applied.length >= runtime.failAfterWriteCount
@@ -546,7 +762,7 @@ function applyUpdateOperations(
 							);
 						}
 
-						appendMutationRecords(
+						publishUpdateRecords(
 							projectRoot,
 							staged.map((entry) => ({
 								...entry.record,
@@ -554,14 +770,15 @@ function applyUpdateOperations(
 							})),
 						);
 					} catch (error) {
-						restoreAppliedOperations(applied);
+						if (error instanceof PublishedJournalSyncError) throw error;
+						restoreAppliedOperations(projectRoot, applied);
 						try {
 							if (runtime.failBeforeRollbackJournalAppend) {
 								throw new Error(
 									"Injected update rollback journal append failure",
 								);
 							}
-							appendMutationRecords(
+							publishUpdateRecords(
 								projectRoot,
 								staged.map((entry) => ({
 									...entry.record,
@@ -594,14 +811,431 @@ type CommittedUpdateRecord = MutationRecord & {
 	afterHash?: string | null;
 };
 
+// Terminal rows are written only after the entire batch reaches one state.
+// A complete prefix therefore constrains every member, even rows still pending.
+function assertTerminalOutcome(
+	history: MutationRecord[],
+	batch: MutationRecord[],
+	committed: boolean,
+	rolledBack: boolean,
+): void {
+	const ids = new Set(batch.map((record) => record.id));
+	for (const row of history) {
+		if (!ids.has(row.id)) continue;
+		if (
+			(row.status === "committed" && !committed) ||
+			(row.status === "rolled_back" && !rolledBack)
+		) {
+			throw new Error(
+				`UPDATE_RECOVERY_REQUIRED: batch ${row.batchId} conflicts with a recorded terminal result. Preserve files, journal and backups for review.`,
+			);
+		}
+	}
+}
+
+function recoverInterruptedUpdateBatches(
+	projectRoot: string,
+	requestedBatch?: string,
+): string | null {
+	let recoveredBatchId: string | null = null;
+	withMutationJournalLock(projectRoot, () => {
+		const snapshot = loadMutationJournalStrict(projectRoot);
+		const recoverableUndoIds = new Set(
+			snapshot.records
+				.filter(
+					(record) =>
+						record.kind === "undo" &&
+						record.status === "prepared" &&
+						record.source === "afol-update",
+				)
+				.map((record) => record.id),
+		);
+		const corruption = snapshot.issues.filter(
+			(issue) =>
+				!issue.startsWith("unmatched-prepared:") &&
+				!(
+					issue.startsWith("unrecoverable-prepared-undo:") &&
+					recoverableUndoIds.has(
+						issue.slice("unrecoverable-prepared-undo:".length),
+					)
+				),
+		);
+		if (corruption.length > 0)
+			throw new Error(
+				`UPDATE_RECOVERY_REQUIRED: Mutation journal corruption: ${corruption.join("; ")}. Preserve the journal and backups. Compare with an intact copy before retrying.`,
+			);
+		const terminalIds = new Set(
+			snapshot.records
+				.filter((record) =>
+					["applied", "committed", "rolled_back"].includes(record.status),
+				)
+				.map((record) => record.id),
+		);
+		const prepared = snapshot.records.filter(
+			(record) => record.status === "prepared" && !terminalIds.has(record.id),
+		);
+		if (
+			requestedBatch &&
+			prepared.some(
+				(row) => row.source === "afol-update" && row.batchId !== requestedBatch,
+			)
+		)
+			throw new Error(
+				"rollback-other-batch-pending: inspect and recover the pending batch by its own ID first",
+			);
+		if (prepared.some((row) => row.source === "afol-update"))
+			checkedUpdateJournal(projectRoot);
+		const unresolvedUpdates = prepared.filter(
+			(record) => record.kind === "update" && record.source === "afol-update",
+		) as Array<MutationRecord & { kind: "update" }>;
+		const updateBatches = new Map<string, typeof unresolvedUpdates>();
+		for (const record of unresolvedUpdates) {
+			if (!record.batchId)
+				throw new Error(
+					`UPDATE_RECOVERY_REQUIRED: mutation ${record.id} has no batch id; preserve the journal and backups, then inspect the update targets before retrying.`,
+				);
+			const batch = updateBatches.get(record.batchId) ?? [];
+			batch.push(record);
+			updateBatches.set(record.batchId, batch);
+		}
+
+		for (const [batchId, activeRecords] of updateBatches) {
+			const batchRecords = new Map<
+				string,
+				MutationRecord & { kind: "update" }
+			>();
+			for (const candidate of snapshot.records) {
+				if (
+					candidate.kind !== "update" ||
+					candidate.source !== "afol-update" ||
+					candidate.batchId !== batchId
+				)
+					continue;
+				const prior = batchRecords.get(candidate.id);
+				if (!prior || candidate.status === "prepared")
+					batchRecords.set(
+						candidate.id,
+						candidate as MutationRecord & { kind: "update" },
+					);
+			}
+			for (const active of activeRecords)
+				if (!batchRecords.has(active.id)) batchRecords.set(active.id, active);
+			const records = [...batchRecords.values()];
+			const planned = records.map((record) => {
+				const resolved = resolveProjectWritePath(
+					projectRoot,
+					record.sourcePath,
+				);
+				if (!resolved.ok)
+					throw new Error(
+						`UPDATE_RECOVERY_REQUIRED: batch ${batchId} target path is unsafe; preserve the journal and backups, then inspect the target before retrying.`,
+					);
+				return { record, absolutePath: resolved.value.path };
+			});
+			withResourceLocks(
+				projectRoot,
+				planned.map((entry) => entry.absolutePath),
+				() => {
+					for (const entry of planned)
+						assertReplacementMetadata(entry.absolutePath);
+					const states = planned.map((entry) => ({
+						...entry,
+						before: updateRecordMatchesState(
+							entry.record,
+							entry.absolutePath,
+							"before",
+						),
+						after: updateRecordMatchesState(
+							entry.record,
+							entry.absolutePath,
+							"after",
+						),
+					}));
+					if (states.some((entry) => !entry.before && !entry.after))
+						throw new Error(
+							`UPDATE_RECOVERY_REQUIRED: batch ${batchId} has target drift; preserve the journal and backups, compare targets with recorded digests, then retry update apply or rollback.`,
+						);
+					// A prior process can exit after rename but before its directory sync.
+					// Include targets whose terminal rows were already present.
+					for (const entry of states)
+						if (existsSync(entry.absolutePath))
+							syncFileDurably(entry.absolutePath);
+					syncParentEntries(
+						projectRoot,
+						states.map((entry) => entry.absolutePath),
+					);
+					const allBefore = states.every((entry) => entry.before);
+					const allAfter = states.every((entry) => entry.after);
+					assertTerminalOutcome(snapshot.records, records, allAfter, allBefore);
+					if (allAfter) {
+						recoveredBatchId = batchId;
+						// Legacy writers could publish targets without syncing backup data.
+						const backupPaths: string[] = [];
+						for (const { record } of states) {
+							const backup = readValidatedUpdateBackup(
+								projectRoot,
+								record,
+								"recovery",
+							);
+							if (backup && record.backupPath) {
+								syncFileDurably(record.backupPath);
+								backupPaths.push(record.backupPath);
+							}
+						}
+						syncParentEntries(projectRoot, backupPaths);
+						publishUpdateRecords(
+							projectRoot,
+							activeRecords.map((record) => ({
+								...record,
+								status: "committed" as const,
+							})),
+						);
+						return;
+					}
+					if (!allBefore) {
+						const restoreTargets = states.filter((entry) => !entry.before);
+						const backups = restoreTargets.map((entry) => ({
+							...entry,
+							backup: readValidatedUpdateBackup(
+								projectRoot,
+								entry.record,
+								"recovery",
+							),
+						}));
+						for (const entry of backups)
+							restoreUpdateRecordBefore(
+								entry.absolutePath,
+								entry.record,
+								entry.backup,
+							);
+					}
+					publishUpdateRecords(
+						projectRoot,
+						activeRecords.map((record) => ({
+							...record,
+							status: "rolled_back" as const,
+						})),
+					);
+				},
+			);
+		}
+
+		const currentSnapshot = loadMutationJournalStrict(projectRoot);
+		const currentTerminalIds = new Set(
+			currentSnapshot.records
+				.filter((record) =>
+					["applied", "committed", "rolled_back"].includes(record.status),
+				)
+				.map((record) => record.id),
+		);
+		const pendingUndo = currentSnapshot.records.filter(
+			(record) =>
+				record.status === "prepared" &&
+				record.kind === "undo" &&
+				record.source === "afol-update" &&
+				!currentTerminalIds.has(record.id),
+		) as Array<MutationRecord & { kind: "undo" }>;
+		const undoBatches = new Map<string, typeof pendingUndo>();
+		for (const record of pendingUndo) {
+			if (!record.batchId)
+				throw new Error(
+					`UPDATE_RECOVERY_REQUIRED: undo ${record.id} has no batch id; preserve the journal and backups, then inspect the update targets before retrying.`,
+				);
+			const batch = undoBatches.get(record.batchId) ?? [];
+			batch.push(record);
+			undoBatches.set(record.batchId, batch);
+		}
+		for (const [batchId, activeUndos] of undoBatches) {
+			// A retry may follow an earlier, fully cancelled undo attempt.
+			const cancelled = new Set(
+				currentSnapshot.records
+					.filter((row) => row.kind === "undo" && row.status === "rolled_back")
+					.map((row) => row.id),
+			);
+			const undoByTarget = new Map<string, MutationRecord & { kind: "undo" }>();
+			for (const candidate of currentSnapshot.records) {
+				if (
+					candidate.kind === "undo" &&
+					!cancelled.has(candidate.id) &&
+					candidate.source === "afol-update" &&
+					candidate.batchId === batchId
+				) {
+					const prior = undoByTarget.get(candidate.targetMutationId);
+					if (!prior || candidate.status === "prepared")
+						undoByTarget.set(
+							candidate.targetMutationId,
+							candidate as MutationRecord & { kind: "undo" },
+						);
+				}
+			}
+			const committedTargets = currentSnapshot.records.filter(
+				(row): row is MutationRecord & { kind: "update" } =>
+					row.kind === "update" &&
+					row.source === "afol-update" &&
+					row.batchId === batchId &&
+					row.status === "committed",
+			);
+			const expectedTargetIds = new Set(committedTargets.map((row) => row.id));
+			if ([...undoByTarget.keys()].some((id) => !expectedTargetIds.has(id)))
+				throw new Error(
+					"UPDATE_RECOVERY_REQUIRED: unknown undo target. Preserve the journal and backups.",
+				);
+			if (undoByTarget.size !== expectedTargetIds.size) {
+				// A truncated prepare can only be cancelled when every committed
+				// target still matches the applied version and no undo was confirmed.
+				const paths = committedTargets.map((target) => {
+					const result = resolveProjectWritePath(
+						projectRoot,
+						target.sourcePath,
+					);
+					if (!result.ok) throw new Error(result.error);
+					return { target, path: result.value.path };
+				});
+				withResourceLocks(
+					projectRoot,
+					paths.map((item) => item.path),
+					() => {
+						for (const item of paths) assertReplacementMetadata(item.path);
+						if (
+							activeUndos.length !== undoByTarget.size ||
+							currentSnapshot.records.some(
+								(r) =>
+									r.kind === "undo" &&
+									r.status === "committed" &&
+									expectedTargetIds.has(r.targetMutationId),
+							) ||
+							!paths.every((item) =>
+								updateRecordMatchesState(item.target, item.path, "after"),
+							)
+						)
+							throw new Error(
+								`UPDATE_RECOVERY_REQUIRED: undo batch ${batchId} has an incomplete journal record set; preserve the journal and backups for manual inspection.`,
+							);
+						publishUpdateRecords(
+							projectRoot,
+							activeUndos.map((row) => ({
+								...row,
+								status: "rolled_back" as const,
+							})),
+						);
+					},
+				);
+				continue;
+			}
+			const completeUndoRecords = [...undoByTarget.values()];
+			const planned = completeUndoRecords.map((undo) => {
+				const target = currentSnapshot.records.find(
+					(record) =>
+						record.kind === "update" && record.id === undo.targetMutationId,
+				);
+				if (target?.kind !== "update")
+					throw new Error(
+						`UPDATE_RECOVERY_REQUIRED: undo batch ${batchId} has no matching update record; preserve the journal and backups for manual inspection.`,
+					);
+				const resolved = resolveProjectWritePath(
+					projectRoot,
+					target.sourcePath,
+				);
+				if (!resolved.ok)
+					throw new Error(
+						`UPDATE_RECOVERY_REQUIRED: undo batch ${batchId} target path is unsafe; preserve the journal and backups for manual inspection.`,
+					);
+				return {
+					undo,
+					target: target as MutationRecord & { kind: "update" },
+					absolutePath: resolved.value.path,
+				};
+			});
+			withResourceLocks(
+				projectRoot,
+				planned.map((entry) => entry.absolutePath),
+				() => {
+					for (const entry of planned)
+						assertReplacementMetadata(entry.absolutePath);
+					const states = planned.map((entry) => ({
+						...entry,
+						before: updateRecordMatchesState(
+							entry.target,
+							entry.absolutePath,
+							"before",
+						),
+						after: updateRecordMatchesState(
+							entry.target,
+							entry.absolutePath,
+							"after",
+						),
+					}));
+					if (states.some((entry) => !entry.before && !entry.after))
+						throw new Error(
+							`UPDATE_RECOVERY_REQUIRED: undo batch ${batchId} has target drift; preserve the journal and backups, compare targets with recorded digests, then retry rollback.`,
+						);
+					// A prior process can exit after rename but before its directory sync.
+					// Include targets whose terminal rows were already present.
+					for (const entry of states)
+						if (existsSync(entry.absolutePath))
+							syncFileDurably(entry.absolutePath);
+					syncParentEntries(
+						projectRoot,
+						states.map((entry) => entry.absolutePath),
+					);
+					const allBefore = states.every((entry) => entry.before);
+					const allAfter = states.every((entry) => entry.after);
+					assertTerminalOutcome(
+						currentSnapshot.records,
+						completeUndoRecords,
+						allBefore,
+						allAfter,
+					);
+					if (allAfter) {
+						publishUpdateRecords(
+							projectRoot,
+							activeUndos.map((record) => ({
+								...record,
+								status: "rolled_back" as const,
+							})),
+						);
+						return;
+					}
+					if (!allBefore) {
+						const restoreTargets = states.filter((entry) => !entry.before);
+						const backups = restoreTargets.map((entry) => ({
+							...entry,
+							backup: readValidatedUpdateBackup(
+								projectRoot,
+								entry.target,
+								"recovery",
+							),
+						}));
+						for (const entry of backups)
+							restoreUpdateRecordBefore(
+								entry.absolutePath,
+								entry.target,
+								entry.backup,
+							);
+					}
+					publishUpdateRecords(
+						projectRoot,
+						activeUndos.map((record) => ({
+							...record,
+							status: "committed" as const,
+						})),
+					);
+				},
+			);
+		}
+	});
+	return recoveredBatchId;
+}
+
 function rollbackUpdateBatch(
 	projectRoot: string,
 	batchId: string,
 	reason: string,
 	runtime: UpdateApplyRuntime = {},
 ): UpdateRollbackResult {
-	return withSessionLock(projectRoot, "__scaffold-update__", () =>
-		withMutationJournalLock(projectRoot, () => {
+	return withSessionLock(projectRoot, "__scaffold-update__", () => {
+		recoverInterruptedUpdateBatches(projectRoot, batchId);
+		return withMutationJournalLock(projectRoot, () => {
 			const records = loadMutationJournal(projectRoot);
 			const updates = records.filter(
 				(record) =>
@@ -643,43 +1277,33 @@ function rollbackUpdateBatch(
 				planned.map((entry) => entry.absolutePath),
 				() => {
 					runtime.beforeRollbackLockedValidation?.();
+					checkedUpdateJournal(projectRoot);
+					for (const entry of planned)
+						assertReplacementMetadata(entry.absolutePath);
 					const resolved = planned.map((entry) => {
-						const exists = existsSync(entry.absolutePath);
-						const isDirectory = exists
-							? statSync(entry.absolutePath).isDirectory()
-							: false;
-						const currentContent =
-							exists && !isDirectory
-								? readFileSync(entry.absolutePath, "utf8")
-								: "";
-						const currentHash =
-							exists && !isDirectory ? normalizeHash(currentContent) : null;
-						if (currentHash !== (entry.record.afterHash ?? null))
+						if (
+							!updateRecordMatchesState(
+								entry.record as MutationRecord & { kind: "update" },
+								entry.absolutePath,
+								"after",
+							)
+						)
 							throw new Error(`rollback-drift:${entry.record.sourcePath}`);
-						let backupBytes: Buffer | null = null;
+						let backup: ValidatedUpdateBackup | null = null;
 						if (entry.record.beforeExisted) {
-							try {
-								backupBytes = readJournalBackupBytes(
-									projectRoot,
-									entry.record.backupPath,
-								);
-							} catch {
-								throw new Error(
-									`rollback-backup-unsafe:${entry.record.backupPath ?? ""}`,
-								);
-							}
-							if (!backupBytes)
-								throw new Error(
-									`rollback-backup-missing:${entry.record.sourcePath}`,
-								);
+							backup = readValidatedUpdateBackup(
+								projectRoot,
+								entry.record as MutationRecord & { kind: "update" },
+								"rollback",
+							);
 						}
-						return { ...entry, currentContent, backupBytes };
+						return { ...entry, backup };
 					});
 					const snapshots = resolved.map((entry) => {
 						const existed = existsSync(entry.absolutePath);
-						const isDirectory = existed
-							? statSync(entry.absolutePath).isDirectory()
-							: false;
+						const mode = existed
+							? statSync(entry.absolutePath).mode & 0o7777
+							: null;
 						const snapshotPath = existed
 							? makeBackupPath(
 									projectRoot,
@@ -689,7 +1313,7 @@ function rollbackUpdateBatch(
 							: null;
 						if (snapshotPath)
 							cpSync(entry.absolutePath, snapshotPath, { recursive: true });
-						return { ...entry, existed, isDirectory, snapshotPath };
+						return { ...entry, mode, snapshotPath };
 					});
 					const undoRecords = resolved.map(({ record }) => ({
 						id: createMutationId(),
@@ -703,25 +1327,32 @@ function rollbackUpdateBatch(
 						targetMutationId: record.id,
 						sourcePath: record.sourcePath,
 						destinationPath: record.sourcePath,
+						beforeHash: record.afterHash ?? null,
+						afterHash: record.beforeHash ?? null,
+						beforeDigest: record.afterDigest ?? record.afterHash ?? null,
+						afterDigest: record.beforeDigest ?? record.beforeHash ?? null,
+						beforeMode: record.afterMode ?? null,
+						afterMode: record.beforeMode ?? null,
 						source: "afol-update" as const,
 						batchId,
 					}));
-					appendMutationRecords(projectRoot, undoRecords);
-					const applied: typeof resolved = [];
+					publishUpdateRecords(projectRoot, undoRecords);
+					let attempted = 0;
 					try {
 						for (const entry of resolved) {
-							if (entry.record.beforeExisted && entry.backupBytes) {
-								mkdirSync(dirname(entry.absolutePath), { recursive: true });
-								writeFileSync(entry.absolutePath, entry.backupBytes);
-							} else
-								rmSync(entry.absolutePath, { recursive: true, force: true });
-							applied.push(entry);
+							// The rename may succeed before a directory sync fails.
+							attempted++;
+							restoreUpdateRecordBefore(
+								entry.absolutePath,
+								entry.record as MutationRecord & { kind: "update" },
+								entry.backup,
+							);
 						}
 						if (runtime.failBeforeJournalAppend)
 							throw new Error(
 								"Injected update rollback failure before journal append",
 							);
-						appendMutationRecords(
+						publishUpdateRecords(
 							projectRoot,
 							undoRecords.map((record) => ({
 								...record,
@@ -729,12 +1360,28 @@ function rollbackUpdateBatch(
 							})),
 						);
 					} catch (error) {
-						for (const snapshot of snapshots.reverse()) {
-							rmSync(snapshot.absolutePath, { recursive: true, force: true });
-							if (snapshot.existed && snapshot.snapshotPath)
-								cpSync(snapshot.snapshotPath, snapshot.absolutePath, {
-									recursive: true,
-								});
+						if (error instanceof PublishedJournalSyncError) throw error;
+						for (const snapshot of snapshots.slice(0, attempted).reverse()) {
+							const { absolutePath, snapshotPath, record, mode } = snapshot;
+							assertReplacementMetadata(absolutePath);
+							if (!snapshotPath) {
+								rmSync(absolutePath, { force: true });
+								syncDirectoryDurablyIfSupported(dirname(absolutePath));
+								continue;
+							}
+							const bytes = readFileSync(snapshotPath);
+							if (
+								normalizeHash(bytes) !==
+								(record.afterDigest ?? record.afterHash)
+							)
+								throw new Error(`rollback-snapshot-drift:${record.sourcePath}`);
+							writeAtomically(
+								absolutePath,
+								record.sourcePath,
+								record.id,
+								bytes,
+								mode,
+							);
 						}
 						try {
 							if (runtime.failBeforeRollbackJournalAppend) {
@@ -742,7 +1389,7 @@ function rollbackUpdateBatch(
 									"Injected update rollback journal append failure",
 								);
 							}
-							appendMutationRecords(
+							publishUpdateRecords(
 								projectRoot,
 								undoRecords.map((record) => ({
 									...record,
@@ -759,8 +1406,8 @@ function rollbackUpdateBatch(
 					return { status: "rolled-back", batchId };
 				},
 			);
-		}),
-	);
+		});
+	});
 }
 
 export async function runUpdateCommand(
@@ -859,7 +1506,12 @@ export async function runUpdateCommand(
 				}
 				return 1;
 			}
-			if (conflictCount > 0) {
+			// An interrupted batch can leave newer metadata alongside earlier content.
+			// Only a real, authorized apply may reconcile it before the locked replan.
+			if (
+				conflictCount > 0 &&
+				(parsedArgs.dryRun || !hasPendingUpdateRecovery(projectRoot))
+			) {
 				if (parsedArgs.json) {
 					writeJsonResult(io, "update.apply", result, 4, parsedArgs.verbose);
 				} else {
@@ -906,6 +1558,9 @@ export async function runUpdateCommand(
 					throw new Error(runtimeValidation.message);
 				}
 			}
+			// Refuse an unsupported journal before creating the first lock directory.
+			// Publication rechecks it under the journal lock.
+			if (writableOperations.length > 0) checkedUpdateJournal(projectRoot);
 			const assertLockedWriteAllowed = (): void => {
 				if (requiresApproval(ctx)) {
 					throw new Error(

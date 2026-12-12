@@ -1,6 +1,6 @@
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
 import { atomicWriteBytes, atomicWriteText } from "../io/atomic";
+import { assertReplacementMetadata } from "../io/replacement-metadata";
 import { resolveProjectPath, resolveProjectWritePath } from "../project/root";
 import { type AdmManifestEntry, buildAdmMigrationPlan } from "./planner";
 
@@ -60,19 +60,21 @@ function nextArchivePath(root: string, now = new Date()): ArchivePath {
 		suffix += 1;
 		resolved = resolveWriteTarget(root, candidate);
 	}
-	mkdirSync(dirname(resolved), { recursive: true });
 	return { relativePath: candidate, path: resolved };
 }
 
 export function migrateAdm(root: string, now = new Date()): AdmMigrationResult {
 	const plan = buildAdmMigrationPlan(root);
+	const archivePath = nextArchivePath(root, now);
+	assertReplacementMetadata(archivePath.path);
+	for (const entry of plan.manifest)
+		assertReplacementMetadata(resolveWriteTarget(root, entry.target_path));
 	for (const entry of plan.manifest) {
 		const absoluteTarget = resolveWriteTarget(root, entry.target_path);
 		const absoluteSource = resolveReadTarget(root, entry.source_path);
 		atomicWriteBytes(absoluteTarget, readFileSync(absoluteSource));
 	}
 
-	const archivePath = nextArchivePath(root, now);
 	const archive: AdmMigrationArchive = {
 		generated_at: now.toISOString(),
 		count: plan.manifest.length,

@@ -8,7 +8,7 @@ import {
 	readFileSync,
 	realpathSync,
 } from "node:fs";
-import { join, resolve, sep } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { createPatch } from "diff";
 import { resolveProjectPaths } from "../project/paths";
 import { resolveProjectPath, resolveProjectWritePath } from "../project/root";
@@ -217,7 +217,11 @@ export function isBinaryPatchTarget(path: string): boolean {
 	return existsSync(path) && looksBinary(readFileSync(path));
 }
 
-function ensureBackupDir(projectRoot: string): string {
+export function plannedBackupPath(
+	projectRoot: string,
+	mutationId: string,
+	relativePath: string,
+): string {
 	const projectPaths = resolveProjectPaths(projectRoot);
 	const resolved = resolveProjectWritePath(
 		projectRoot,
@@ -226,9 +230,9 @@ function ensureBackupDir(projectRoot: string): string {
 	if (!resolved.ok) {
 		throw new Error(resolved.error);
 	}
-	const backups = resolved.value.path;
-	mkdirSync(backups, { recursive: true });
-	return backups;
+	const safeMutationId = sanitizeForFilename(mutationId);
+	const safe = sanitizeForFilename(relativePath);
+	return join(resolved.value.path, `${safeMutationId}-${safe}.bak`);
 }
 
 export function backupPath(
@@ -236,9 +240,9 @@ export function backupPath(
 	mutationId: string,
 	relativePath: string,
 ): string {
-	const safeMutationId = sanitizeForFilename(mutationId);
-	const safe = sanitizeForFilename(relativePath);
-	return join(ensureBackupDir(projectRoot), `${safeMutationId}-${safe}.bak`);
+	const path = plannedBackupPath(projectRoot, mutationId, relativePath);
+	mkdirSync(dirname(path), { recursive: true });
+	return path;
 }
 
 function pathIsInsideRoot(candidatePath: string, rootPath: string): boolean {
