@@ -446,8 +446,7 @@ function evaluateStalenessPolicy(
 			? Date.parse(sessionState.artifacts.task.mtime)
 			: 0,
 	);
-	const staleResearch =
-		sessionState.researchMtime > 0 ? sessionState.researchMtime : 0;
+	const staleResearch = Math.max(0, sessionState.researchMtime);
 	const findingsStale =
 		gitFiles.length > 0 && planTaskMtime > 0 && planTaskMtime > staleResearch;
 	const logMtime =

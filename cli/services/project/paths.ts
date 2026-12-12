@@ -265,7 +265,7 @@ export function resolveProjectPaths(root: string): ResolvedProjectPaths {
 	return resolvePathsFromConfig(projectRoot, readProjectConfig(projectRoot));
 }
 
-function resolvePathsFromConfig(
+export function resolvePathsFromConfig(
 	root: string,
 	config: SchemaObject,
 ): ResolvedProjectPaths {

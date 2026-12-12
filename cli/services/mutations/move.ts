@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { dirname } from "node:path";
 import { atomicWriteBytes } from "../io/atomic";
+import { assertReplacementMetadata } from "../io/replacement-metadata";
 import { withResourceLocks } from "../io/session-lock";
 import {
 	appendMutationRecord,
@@ -366,6 +367,7 @@ export function runMoveMutation(
 					throw new Error(`stale-destination-hash:${destination.relativePath}`);
 				let overwrittenBackupPath: string | undefined;
 				if (destinationExisted) {
+					assertReplacementMetadata(destination.path);
 					overwrittenBackupPath = backupPath(
 						projectRoot,
 						mutationId,

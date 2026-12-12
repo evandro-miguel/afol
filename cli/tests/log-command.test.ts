@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { newWorkstream } from "../services/workbench/lifecycle";
+import { useLocalSessionFixture } from "./local-session-fixture";
 
 const kernelPath = `${process.cwd()}/cli/main.ts`;
 
@@ -58,6 +59,8 @@ function waitForExit(
 		});
 	});
 }
+
+useLocalSessionFixture();
 
 describe("log command", () => {
 	test("appends a timeline entry to the active session log", () => {

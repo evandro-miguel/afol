@@ -864,7 +864,7 @@ function main(args: string[]): void {
 		artifact = value;
 		index += 1;
 	}
-	const result = writeReleaseSbomDraft({ ...(artifact ? { artifact } : {}) });
+	const result = writeReleaseSbomDraft(artifact ? { artifact } : {});
 	console.log(
 		`SBOM review draft ready: ${relative(process.cwd(), result.path)} sha256=${result.sbomSha256} artifact_sha256=${result.artifactSha256} packages=${result.packageCount}; no compliance approval is asserted`,
 	);

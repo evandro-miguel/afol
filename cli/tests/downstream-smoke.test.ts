@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { useLocalSessionFixture } from "./local-session-fixture";
 
 const repoRoot = process.cwd();
 const kernelPath = join(repoRoot, "cli", "main.ts");
@@ -80,6 +81,8 @@ function sessionFrom(stdout: string): string {
 	}
 	return session;
 }
+
+useLocalSessionFixture();
 
 describe("downstream bootstrap smoke", () => {
 	test("bootstrap clean target and run native lifecycle commands", () => {
