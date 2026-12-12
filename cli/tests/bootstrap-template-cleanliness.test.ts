@@ -202,6 +202,8 @@ describe("generated template cleanliness", () => {
 			agents?.contentBase64 ?? "",
 			"base64",
 		).toString("utf8");
+		expect(agentsText).toContain("afol-library` for sourced claims");
+		expect(agentsText).toContain("afol-memory` for project continuity");
 		expect(agentsText.split("\n").length).toBeLessThanOrEqual(120);
 		expect(Buffer.byteLength(agentsText)).toBeLessThanOrEqual(8_000);
 	});
@@ -222,4 +224,23 @@ describe("generated template cleanliness", () => {
 
 		expect(forbiddenMatches).toEqual([]);
 	});
+});
+
+test("consumer skills use the current lifecycle without engine-only validation", () => {
+	const text = (path: string) =>
+		Buffer.from(
+			DEFAULT_TEMPLATE_FILES[path]?.contentBase64 ?? "",
+			"base64",
+		).toString("utf8");
+	const rules = text(".agents/skills/afol-rules/SKILL.md");
+	expect(rules).toContain("afol d -x");
+	expect(rules).toContain("afol ctx bundle --json --summary");
+	expect(rules).not.toContain("cli/tests/");
+	expect(rules).not.toContain("bun run kernel");
+	expect(
+		text(".afol/adm/source/universal-skills/skills/afol-rules/SKILL.md"),
+	).toBe(rules);
+	expect(text(".agents/skills/afol-maintenance/SKILL.md")).toContain(
+		"ordinary coding",
+	);
 });

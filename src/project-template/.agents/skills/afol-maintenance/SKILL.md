@@ -1,13 +1,13 @@
 ---
 name: afol-maintenance
-description: Use when running AFOL weekly or monthly maintenance, health backlog review, session cleanup planning, rotation, roadmap/spec/manifest freshness, or rule and skill pruning. Do not use for one narrow memory or library review.
+description: Use when explicitly reviewing AFOL maintenance, weekly or monthly cadence, health backlog, cleanup, rotation, or governance freshness. Do not use for ordinary coding, task start/done/close, lifecycle smoke tests, benchmarks, or incidental stale-session warnings.
 metadata:
   category: operations
   tags: "afol, maintenance, health, weekly, monthly, workbench, cleanup, rotation, roadmap, specs, skills"
   triggers: "AFOL maintenance, weekly review, monthly review, health backlog, stale session, archive candidate, log rotation, rule pruning, skill pruning, maintenance review"
   references: "health, maintenance, sessions, roadmap, specs, rules, skills"
-  version: "1.1.0"
-  updated_at: "2026-08-10T00:00:00Z"
+  version: "1.1.2"
+  updated_at: "2026-12-12T00:00:00Z"
   target_provider: universal
   tier: 1
 ---
@@ -17,6 +17,12 @@ metadata:
 Use when work involves AFOL maintenance cadence, health warnings, weekly or
 monthly reviews, workbench backlog, cleanup, rotation, roadmap/spec/manifest
 freshness, or rule/skill pruning.
+
+## Select the Right Workflow
+
+Use the project instructions and `afol help` for ordinary coding, lifecycle
+checks and benchmarks. Continue here for a scheduled review or cleanup plan.
+For skill freshness, use `afol mt review --area skills --dry-run`.
 
 ## First Moves
 

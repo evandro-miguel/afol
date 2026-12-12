@@ -630,7 +630,7 @@ const COMMAND_SPECS: readonly CommandSpecInput[] = Object.freeze([
 			{
 				usage: "search <query> [--json]",
 				sideEffect: "read",
-				description: "Search local skills by name",
+				description: "Search local skills by name or description terms",
 			},
 		],
 	},
@@ -978,7 +978,7 @@ const COMMAND_SPECS: readonly CommandSpecInput[] = Object.freeze([
 				usage: "bundle",
 				sideEffect: "read",
 				description:
-					"Build a context bundle; --json for compact output, --json --full for complete payload",
+					"Match skills by surface and role, falling back to the surface",
 			},
 			{
 				usage: "bundle --json [--full]",
