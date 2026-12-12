@@ -40,6 +40,11 @@ import {
 } from "../services/pstr/builder";
 import { openDb } from "../services/state/db";
 
+const EMPTY_MEMORY_TEMPLATE = readFileSync(
+	join(import.meta.dir, "../../src/project-template/.afol/memory/memory.md"),
+	"utf8",
+);
+
 type CapturedIo = {
 	stdout: string[];
 	stderr: string[];
@@ -623,6 +628,26 @@ describe("health system", () => {
 		}
 	});
 
+	test("checkHealth keeps warning for malformed memory", () => {
+		const root = createFixture();
+		try {
+			writeFileSync(
+				join(root, ".afol", "memory", "memory.md"),
+				"invalid memory data\n",
+				"utf8",
+			);
+
+			const report = checkHealth(root, { area: "memory" });
+			expect(
+				report.findings.some((finding) =>
+					finding.message.includes("missing or invalid project memory"),
+				),
+			).toBe(true);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
 	test("checkHealth accepts recent review freshness only for empty memory", () => {
 		const root = createFixture();
 		const updatedAt = hoursAgo(24 * 31);
@@ -639,6 +664,8 @@ describe("health system", () => {
 					"# Project Memory",
 					"",
 					"## active",
+					"",
+					"## proposed",
 					"",
 				].join("\n"),
 				"utf8",
@@ -664,6 +691,72 @@ describe("health system", () => {
 			const populatedReport = checkHealth(root, { area: "memory" });
 			expect(
 				populatedReport.findings.some((finding) =>
+					finding.message.includes("stale project memory"),
+				),
+			).toBe(true);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("checkHealth does not mark the pristine empty memory template stale", () => {
+		const root = createFixture();
+		try {
+			writeFileSync(
+				join(root, ".afol", "memory", "memory.md"),
+				EMPTY_MEMORY_TEMPLATE,
+				"utf8",
+			);
+
+			const report = checkHealth(root, { area: "memory" });
+			expect(
+				report.findings.some((finding) =>
+					finding.message.includes("stale project memory"),
+				),
+			).toBe(false);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("CRLF alone does not age empty memory or rewrite it", () => {
+		const root = createFixture();
+		try {
+			const file = join(root, ".afol", "memory", "memory.md");
+			const crlf = EMPTY_MEMORY_TEMPLATE.replace(/\r?\n/g, "\r\n");
+			writeFileSync(file, crlf);
+			const stale = () =>
+				checkHealth(root, { area: "memory" }).findings.some((finding) =>
+					finding.message.includes("stale project memory"),
+				);
+			expect(stale()).toBe(false);
+			expect(readFileSync(file, "utf8")).toBe(crlf);
+			writeFileSync(
+				file,
+				crlf.replace(/^updated_at: .+$/m, `updated_at: ${hoursAgo(24 * 180)}`),
+			);
+			expect(stale()).toBe(true);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("checkHealth warns when only the template updated_at value changes", () => {
+		const root = createFixture();
+		try {
+			const changedTemplate = EMPTY_MEMORY_TEMPLATE.replace(
+				/^updated_at: .*$/m,
+				`updated_at: ${hoursAgo(24 * 180)}`,
+			);
+			writeFileSync(
+				join(root, ".afol", "memory", "memory.md"),
+				changedTemplate,
+				"utf8",
+			);
+
+			const report = checkHealth(root, { area: "memory" });
+			expect(
+				report.findings.some((finding) =>
 					finding.message.includes("stale project memory"),
 				),
 			).toBe(true);

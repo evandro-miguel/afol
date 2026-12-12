@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
+	cpSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
@@ -12,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runContextCommand } from "../commands/context";
 import { agentOperationContext } from "../core/operation-context";
+import { searchSkills } from "../services/catalog/skills";
 import { buildContextBundle } from "../services/context/bundler";
 import {
 	buildSectionIndexSnapshot,
@@ -56,6 +58,11 @@ function captureIo(): IoCapture {
 		},
 	};
 }
+
+const EMPTY_MEMORY_TEMPLATE = readFileSync(
+	join(import.meta.dir, "../../src/project-template/.afol/memory/memory.md"),
+	"utf8",
+);
 
 function ruleInjectionStatePath(root: string): string {
 	return join(root, ".afol", "data", "rules", "injection-state.json");
@@ -424,6 +431,14 @@ function createBundleFixture(options?: {
 	return root;
 }
 
+function writeCoreSkills(root: string): void {
+	cpSync(
+		join(import.meta.dir, "../../src/project-template/.agents/skills"),
+		join(root, ".agents/skills"),
+		{ recursive: true },
+	);
+}
+
 function writeAlphaHook(root: string): void {
 	mkdirSync(join(root, ".afol", "adm", "hooks"), { recursive: true });
 	writeFileSync(
@@ -691,6 +706,201 @@ describe("context system", () => {
 				buildContextBundle(root, { surface: "unrelated", role: "unrelated" })
 					.skills,
 			).toEqual([]);
+		} finally {
+			removeTestRoot(root);
+		}
+	});
+
+	test("context bundle suggests the skill matching its surface", () => {
+		const root = createBundleFixture();
+		try {
+			writeCoreSkills(root);
+			for (const [surface, expected] of [
+				["memory", "afol-memory"],
+				["library", "afol-library"],
+				["rules", "afol-rules"],
+				["maintenance", "afol-maintenance"],
+				["weekly review", "afol-maintenance"],
+				["monthly review", "afol-maintenance"],
+			] as const) {
+				expect(
+					buildContextBundle(root, { surface, role: "worker" }).skills,
+				).toEqual([expected]);
+			}
+		} finally {
+			removeTestRoot(root);
+		}
+	});
+
+	test("the shipped maintenance skill keeps its discovery terms", () => {
+		const root = createBundleFixture();
+		try {
+			writeCoreSkills(root);
+			for (const surface of [
+				"weekly maintenance",
+				"monthly maintenance",
+				"health backlog review",
+				"session cleanup planning",
+				"log rotation",
+				"roadmap",
+				"spec",
+				"manifest",
+				"rule pruning",
+				"skill pruning",
+				"governance freshness",
+			]) {
+				expect(
+					searchSkills(root, surface).map((skill) => skill.name),
+				).toContain("afol-maintenance");
+				expect(
+					buildContextBundle(root, { surface, role: "worker" }).skills,
+				).toContain("afol-maintenance");
+			}
+			expect(
+				searchSkills(root, "skill pruning").map((skill) => skill.name),
+			).toEqual(["afol-maintenance"]);
+		} finally {
+			removeTestRoot(root);
+		}
+	});
+
+	test("skill paths support explicit searches but never drive context suggestions", () => {
+		const root = createBundleFixture();
+		try {
+			writeCoreSkills(root);
+			for (const surface of ["skills", "agents", "SKILL.md", "UI"]) {
+				expect(
+					buildContextBundle(root, { surface, role: "worker" }).skills,
+				).toEqual([]);
+			}
+			expect(
+				buildContextBundle(root, { surface: "skills", role: "memory" }).skills,
+			).toEqual([]);
+			expect(
+				searchSkills(root, ".agents/skills/afol-memory/SKILL.md").map(
+					(skill) => skill.name,
+				),
+			).toEqual(["afol-memory"]);
+		} finally {
+			removeTestRoot(root);
+		}
+	});
+
+	test("search and context retain supported uses after each exclusion", () => {
+		const root = createBundleFixture();
+		try {
+			const dir = join(root, ".agents/skills/api-review");
+			mkdirSync(dir, { recursive: true });
+			writeFileSync(
+				join(dir, "SKILL.md"),
+				"---\nname: api-review\ndescription: Use for endpoint audits. Do not use for UI, e.g. component styling. Use for schema migrations. Do not activate for config.json edits, i.e. YAML conversion; use for payload checks.\n---\n",
+			);
+			for (const surface of [
+				"endpoint audits",
+				"schema migrations",
+				"payload checks",
+				"UI",
+				"config.json",
+				"edits",
+			]) {
+				const expected = ["UI", "config.json", "edits"].includes(surface)
+					? []
+					: ["api-review"];
+				expect(searchSkills(root, surface).map((skill) => skill.name)).toEqual(
+					expected,
+				);
+				expect(
+					buildContextBundle(root, { surface, role: "worker" }).skills,
+				).toEqual(expected);
+			}
+			for (const surface of ["component styling", "YAML conversion"]) {
+				expect(searchSkills(root, surface)).toEqual([]);
+				expect(
+					buildContextBundle(root, { surface, role: "worker" }).skills,
+				).toEqual([]);
+			}
+		} finally {
+			removeTestRoot(root);
+		}
+	});
+
+	test("wrapped exclusions keep supported uses on LF and CRLF checkouts", () => {
+		const root = createBundleFixture();
+		try {
+			const dir = join(root, ".agents/skills/api-review");
+			mkdirSync(dir, { recursive: true });
+			for (const [eol, exclusion] of [
+				["\n", "(Do not use for frontend widgets.)"],
+				["\n", "(Do not use for frontend widgets)"],
+				["\n", "Do not use for frontend widgets in the U.S."],
+				["\r\n", "Do not activate for frontend widgets."],
+				["\r\n", "“Do not use for frontend widgets.”"],
+			] as const) {
+				writeFileSync(
+					join(dir, "SKILL.md"),
+					[
+						"---",
+						"name: api-review",
+						`description: Use for endpoints. ${exclusion} Use for schema migrations.`,
+						"---",
+						"",
+					].join(eol),
+				);
+				for (const surface of [
+					"frontend widgets",
+					"endpoints",
+					"schema migrations",
+				]) {
+					const expected = surface === "frontend widgets" ? [] : ["api-review"];
+					expect(
+						searchSkills(root, surface).map((skill) => skill.name),
+					).toEqual(expected);
+					expect(
+						buildContextBundle(root, { surface, role: "worker" }).skills,
+					).toEqual(expected);
+				}
+			}
+		} finally {
+			removeTestRoot(root);
+		}
+	});
+
+	test("skill search matches positive phrase terms and excludes negative guidance", () => {
+		const root = createBundleFixture();
+		try {
+			writeCoreSkills(root);
+			const dir = join(root, ".agents/skills/other");
+			mkdirSync(dir, { recursive: true });
+			writeFileSync(
+				join(dir, "SKILL.md"),
+				"---\nname: other\ndescription: Use for build logs. Do not activate for memory.\n---\n",
+			);
+			expect(searchSkills(root, "memory").map((skill) => skill.name)).toEqual([
+				"afol-memory",
+			]);
+			expect(searchSkills(root, "sourced library claims unrelated")).toEqual(
+				[],
+			);
+			expect(
+				buildContextBundle(root, { surface: "unrelated", role: "designer" })
+					.skills,
+			).toEqual([]);
+			expect(
+				searchSkills(root, "continuity notes cleanup").map(
+					(skill) => skill.name,
+				),
+			).toEqual(["afol-memory"]);
+			expect(
+				searchSkills(root, "sourced claims freshness").map(
+					(skill) => skill.name,
+				),
+			).toEqual(["afol-library"]);
+			expect(
+				searchSkills(root, "continuity").map((skill) => skill.name),
+			).toEqual(["afol-memory"]);
+			expect(
+				searchSkills(root, "alpha designer").map((skill) => skill.name),
+			).toEqual(["alpha helper"]);
 		} finally {
 			removeTestRoot(root);
 		}
@@ -3438,6 +3648,61 @@ describe("context system", () => {
 				payload.project_health.some((entry) => entry.includes("pstr:")),
 			).toBe(true);
 			expect(payload.gaps).toEqual(expect.any(Array));
+		} finally {
+			removeTestRoot(root);
+		}
+	});
+
+	test("afol ctx explain treats the pristine empty memory template as fresh", async () => {
+		const root = createBundleFixture();
+		try {
+			writeFileSync(
+				join(root, ".afol", "memory", "memory.md"),
+				EMPTY_MEMORY_TEMPLATE,
+				"utf8",
+			);
+
+			const captured = captureIo();
+			expect(
+				await runContextCommand(
+					"explain",
+					["-S", "session-1", "-T", "T-01", "--surface", "alpha", "--json"],
+					root,
+					captured.io,
+				),
+			).toBe(0);
+			const payload = JSON.parse(captured.stdout[0] ?? "{}") as {
+				freshness: { memory: string };
+				project_health: string[];
+			};
+			expect(payload.freshness.memory).toBe("fresh");
+			expect(
+				payload.project_health.some((entry) =>
+					entry.includes("stale project memory"),
+				),
+			).toBe(false);
+
+			writeFileSync(
+				join(root, ".afol", "memory", "memory.md"),
+				EMPTY_MEMORY_TEMPLATE.replace(
+					/^updated_at: .*$/m,
+					`updated_at: ${new Date(Date.now() - 180 * 24 * 60 * 60 * 1000).toISOString()}`,
+				),
+				"utf8",
+			);
+			const changedDate = captureIo();
+			expect(
+				await runContextCommand(
+					"explain",
+					["-S", "session-1", "-T", "T-01", "--surface", "alpha", "--json"],
+					root,
+					changedDate.io,
+				),
+			).toBe(0);
+			const changedPayload = JSON.parse(changedDate.stdout[0] ?? "{}") as {
+				freshness: { memory: string };
+			};
+			expect(changedPayload.freshness.memory).toBe("stale");
 		} finally {
 			removeTestRoot(root);
 		}

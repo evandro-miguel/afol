@@ -447,7 +447,7 @@ describe("kernel registry", () => {
 				sideEffect: "read",
 				requires_approval: false,
 				description:
-					"Build a context bundle; --json for compact output, --json --full for complete payload",
+					"Match skills by surface and role, falling back to the surface",
 			},
 			{
 				usage: "bundle --json [--full]",

@@ -789,7 +789,7 @@
         {
           "usage": "search <query> [--json]",
           "side_effect": "read",
-          "description": "Search local skills by name"
+          "description": "Search local skills by name or description terms"
         }
       ]
     },
@@ -1177,7 +1177,7 @@
         {
           "usage": "bundle",
           "side_effect": "read",
-          "description": "Build a context bundle; --json for compact output, --json --full for complete payload"
+          "description": "Match skills by surface and role, falling back to the surface"
         },
         {
           "usage": "bundle --json [--full]",

@@ -1,4 +1,6 @@
+import { Buffer } from "node:buffer";
 import { existsSync, readFileSync } from "node:fs";
+import { DEFAULT_TEMPLATE_FILES } from "../../generated/template";
 import { atomicWriteText } from "../io/atomic";
 import { resolveProjectPaths } from "../project/paths";
 import type { MemoryEntry, MemoryFile } from "./types";
@@ -11,6 +13,14 @@ const STATUS_ORDER: MemoryEntry["status"][] = [
 	"invalidated",
 ];
 const MEMORY_ENTRY_ID_RE = /^[A-Za-z0-9._-]+$/;
+const EMPTY_MEMORY_TEMPLATE_TEXT = (() => {
+	const template = DEFAULT_TEMPLATE_FILES[".afol/memory/memory.md"];
+	return template
+		? Buffer.from(template.contentBase64, "base64")
+				.toString("utf8")
+				.replaceAll("\r\n", "\n")
+		: null;
+})();
 
 type MemoryFrontmatter = {
 	doc_type?: unknown;
@@ -20,6 +30,18 @@ type MemoryFrontmatter = {
 
 function memoryPath(root: string): string {
 	return resolveProjectPaths(root).abs.memoryFile;
+}
+
+export function isPristineEmptyMemoryTemplate(root: string): boolean {
+	const path = memoryPath(root);
+	if (!existsSync(path) || EMPTY_MEMORY_TEMPLATE_TEXT === null) {
+		return false;
+	}
+	// A Git checkout can change line endings without editing the memory.
+	return (
+		readFileSync(path, "utf8").replaceAll("\r\n", "\n") ===
+		EMPTY_MEMORY_TEMPLATE_TEXT
+	);
 }
 
 function assertValidId(id: string): void {

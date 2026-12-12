@@ -495,3 +495,70 @@ describe("runtime benchmark independent acceptance", () => {
 		expect(JSON.parse(failed.stdout.toString()).pass).toBe(false);
 	});
 });
+
+test("a historical receipt cannot override the required benchmark profile", async () => {
+	const root = fixture([declared]);
+	const path = join(
+		root,
+		".afol/data/benchmarks/snapshots/runtime-flow-live-agent-v4-latest.json",
+	);
+	const old = readFileSync(path, "utf8").replace(
+		"gpt-5.6-luna",
+		"gpt-5.4-mini",
+	);
+	writeFileSync(path, old);
+	const output: string[] = [];
+	const { runBenchCommand } = await import("../commands/bench");
+	expect(
+		await runBenchCommand("runtime-live", ["--json"], root, {
+			stdout: (s) => output.push(s),
+			stderr: (s) => output.push(s),
+		}),
+	).toBe(0);
+	const data = JSON.parse(output[0] ?? "{}").data;
+	expect(data.benchmark_profile.model).toBe("gpt-5.6-luna");
+	expect(data.snapshot_profile.model).toBe("gpt-5.4-mini");
+	expect(data.snapshot_schema).toBe("1.0.0");
+	expect(data.required_schema).toBe("2.0.0");
+	expect(data.snapshot_header_error).toContain("acceptance-required");
+	expect(readFileSync(path, "utf8")).toBe(old);
+});
+
+test("benchmark discovery lists available journeys without a live receipt", async () => {
+	const root = mkdtempSync(join(tmpdir(), "bench-discovery-"));
+	roots.push(root);
+	const output: string[] = [];
+	const { runBenchCommand } = await import("../commands/bench");
+	const io = {
+		stdout: (s: string) => output.push(s),
+		stderr: (s: string) => output.push(s),
+	};
+	expect(await runBenchCommand("list", ["--json"], root, io)).toBe(0);
+	expect(
+		JSON.parse(output.shift() ?? "{}").data.scenarios.map(
+			(s: { id: string }) => s.id,
+		),
+	).toContain("governed-task-lifecycle");
+	expect(await runBenchCommand("runtime-live", ["--json"], root, io)).toBe(0);
+	expect(JSON.parse(output.shift() ?? "{}").data).toMatchObject({
+		receipt_required: true,
+		snapshot_exists: false,
+		snapshot_profile: null,
+		snapshot_header_error: null,
+		required_schema: "2.0.0",
+		benchmark_profile: { model: "gpt-5.6-luna", reasoning_effort: "medium" },
+	});
+});
+
+test("live validation provides recovery guidance when a receipt has not been collected", () => {
+	const root = mkdtempSync(join(tmpdir(), "bench-missing-"));
+	roots.push(root);
+	const { notes } = buildRuntimeLiveAgentResults(
+		root,
+		[scenario],
+		"baseline.json",
+	);
+	expect(notes[0]).toContain("runtime-live-snapshot-missing");
+	expect(notes[0]).toContain("schema 2.0.0");
+	expect(notes[0]).not.toContain(root);
+});
