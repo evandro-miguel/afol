@@ -1,4 +1,5 @@
-import { closeSync, fsyncSync, openSync } from "node:fs";
+import { closeSync, existsSync, fsyncSync, openSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 
 export type DurableSyncOperations = {
 	open: (path: string) => number;
@@ -76,5 +77,23 @@ export function syncDirectoryDurablyIfSupported(
 		}
 	} finally {
 		operations.close(fd);
+	}
+}
+
+// Include ancestors because a newly created directory also needs its
+// entry in the parent persisted. Absent targets still require a parent sync.
+export function syncParentEntries(root: string, paths: Iterable<string>): void {
+	const boundary = resolve(root);
+	const directories = new Set<string>();
+	for (const path of paths) {
+		let dir = dirname(resolve(path));
+		while (!directories.has(dir)) {
+			directories.add(dir);
+			if (dir === boundary || dirname(dir) === dir) break;
+			dir = dirname(dir);
+		}
+	}
+	for (const dir of [...directories].sort((a, b) => b.length - a.length)) {
+		if (existsSync(dir)) syncDirectoryDurablyIfSupported(dir);
 	}
 }

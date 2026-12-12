@@ -4,6 +4,15 @@ The AFOL alpha is source-only. Keep the repository checkout separate from
 projects initialized by AFOL; project state under `.afol/` is owned by the
 project and is not replaced by updating the source checkout.
 
+## Upgrade Bun first
+
+Run `bun --version` in your shell and on each automation runner before
+updating AFOL. Use stable Bun 1.4.5 or newer. The source launcher and CLI
+check the runtime before dispatch, including help and version requests.
+An unsupported runtime exits with code 2 before project changes. Upgrade
+Bun in that environment, then retry. If you cannot upgrade yet, keep your
+previous working checkout and its matching lockfile.
+
 ## Verify the current checkout
 
 Run these commands from the AFOL repository root:
@@ -36,6 +45,34 @@ The source update does not install a global command or modify any initialized
 project. Keep the checkout path available to projects through the source-runner
 pattern in [Getting started](getting-started.md).
 
+## Review obsolete scaffold files
+
+Preview cleanup from the source checkout with
+`./afol bootstrap <target> --dry-run --cleanup-obsolete --verbose`.
+Only use `--cleanup-obsolete` without `--dry-run` after checking the list.
+AFOL moves verified legacy files to a dated directory under
+`.afol/data/migrations/`. It preserves custom skills and shared directories
+that contain unverified files. Explicit project ownership takes precedence
+over a matching historical hash. To restore an archived file, check the
+original path for newer work first and copy back only the reviewed file.
+
+If bootstrap reports a retained transaction directory after interruption,
+preserve it outside version control. Its `transaction.json` maps the
+original paths to the files under `preimage/`. Compare those files with
+your working copy and independent backup before restoring anything.
+Do not edit a retained preimage in place. It can share a file with the
+working tree through a hard link. A retry does not automatically restore
+or discard an older transaction. Each move in the record describes
+an intended archive operation. Check both locations before restoring
+anything. An interruption can occur before the rename takes effect.
+
+Use a single filesystem for the project root and files being replaced.
+Bootstrap needs hard links to retain originals. For shared checkouts,
+run maintenance as the owner of the existing files and journal with
+matching group access. Write access alone can be insufficient for an
+atomic replacement. If ownership cannot be preserved, stop and have the
+owner review the checkout. Keep the journal and backups intact.
+
 ## Update a project template
 
 Before applying a template update, commit or back up project-owned changes and
@@ -51,6 +88,38 @@ Apply only after reviewing ownership classifications. AFOL journals managed
 mutations and reports conflicts instead of silently replacing project-owned
 files. Never delete `.afol/` wholesale: it contains task, evidence, and
 recovery state.
+
+Save the batch ID printed by a real apply. To inspect the request without
+writing, run `afol update rollback --batch-id <id> --reason "<reason>" --dry-run`.
+The dry run only previews the request. Removing `--dry-run` starts a real
+rollback and checks the targets and backups under lock. Older records
+require matching file hashes and may lack original mode information.
+
+## Recover an interrupted project update
+
+Keep the journal, backups and working files together. Save a separate
+copy before recovery. Inspect `afol help update` and the reported batch.
+A dry run shows the current plan and leaves pending records untouched.
+A real apply may reconcile an interrupted batch before recalculating
+the plan, so review the intended changes before retrying.
+
+| Observed state | How to proceed |
+| --- | --- |
+| A managed file conflicts after an interruption | Compare it with your own copy. If you still want the update and there are no new edits, retry the original governed apply. |
+| Rollback reports that the batch was already rolled back | Verify the restored files and run `afol update check` before starting another batch. |
+| Rollback reports another pending batch | Check the pending batch ID in your update records. Review that batch separately before retrying the original request. Rollback cannot recover a different batch on your behalf. |
+| The journal contains an invalid or incomplete JSON line | Preserve the original journal. Compare with an intact copy and inspect the corresponding files and backups. AFOL cannot infer missing bytes. |
+| A backup is missing, changed or unverifiable | Stop. Preserve the journal and compare with a known-good independent copy. An empty file and an absent file are different states. |
+| A legacy record only has a text hash | Files containing invalid UTF-8 may have lost information in the old hash. Use an independent byte-for-byte copy to verify recovery. |
+
+Each new update or rollback phase replaces the journal atomically under
+lock. Allow space for a temporary copy of the journal. A partial set of
+older rollback preparation records can be cancelled automatically only
+when all targets still match the applied batch and no undo was confirmed.
+
+Do not edit the journal to force a retry. If the state is ambiguous,
+retain the original files and investigate the reported paths before
+making another change.
 
 ## Roll back the source checkout
 
