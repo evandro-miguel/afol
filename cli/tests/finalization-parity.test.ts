@@ -14,6 +14,7 @@ import { runStatusCommand } from "../commands/status";
 import { runDoneCommand } from "../commands/workbench";
 import { parseDoneArgs, parseVerifyArgs } from "../commands/workbench/args";
 import { removeEvolutionTestRoot } from "./evolution-test-support";
+import { useLocalSessionFixture } from "./local-session-fixture";
 
 function fixture(): string {
 	const root = mkdtempSync(join(tmpdir(), "finalization-parity-"));
@@ -43,6 +44,8 @@ function session(root: string, id: string, state: "pending" | "closed"): void {
 		`---\ndoc_type: "workbench_task"\nid: "${id}_task_01"\nsession_id: "${id}"\nstatus: "${state === "closed" ? "closed" : "open"}"\nupdated_at: "2026-09-30T12:00:00.000Z"\n${state === "closed" ? 'closed_at: "2026-09-30T12:00:00.000Z"\n' : ""}---\n\n## State Board\n\n| Task | State | Owner | Notes |\n| --- | --- | --- | --- |\n| T-01 | ${state === "closed" ? "done" : "pending"} | agent | test |\n`,
 	);
 }
+
+useLocalSessionFixture();
 
 describe("finalization product parity", () => {
 	test("done JSON recovery preserves the requested task after parse failure", async () => {

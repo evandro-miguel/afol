@@ -2,11 +2,13 @@ import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import {
 	existsSync,
+	linkSync,
 	lstatSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
+	readlinkSync,
 	rmSync,
 	statSync,
 	symlinkSync,
@@ -138,6 +140,83 @@ function treeState(root: string): string[] {
 }
 
 describe("bootstrap planner ownership policy", () => {
+	test("reads preserved in-project symlinks but refuses to write through them", async () => {
+		const preservedTarget = mkdtempSync(
+			join(tmpdir(), "bootstrap-preserved-symlink-"),
+		);
+		const preservedFile = join(preservedTarget, "project-instructions.md");
+		const preservedLink = join(preservedTarget, "AGENTS.md");
+		try {
+			writeFileSync(preservedFile, "project instructions\n", "utf8");
+			symlinkSync("project-instructions.md", preservedLink);
+			mkdirSync(join(preservedTarget, ".agents"), { recursive: true });
+			writeFileSync(
+				join(preservedTarget, ".agents", "manifest.json"),
+				`${JSON.stringify(
+					{
+						ownership: {
+							"project-owned": [".agents/manifest.json", "AGENTS.md"],
+						},
+					},
+					null,
+					2,
+				)}\n`,
+				"utf8",
+			);
+			expect(await runBootstrapCommand([preservedTarget, "--dry-run"])).toBe(0);
+			expect(await runBootstrapCommand([preservedTarget])).toBe(0);
+			expect(lstatSync(preservedLink).isSymbolicLink()).toBe(true);
+			expect(readlinkSync(preservedLink)).toBe("project-instructions.md");
+			expect(readFileSync(preservedLink, "utf8")).toBe(
+				"project instructions\n",
+			);
+		} finally {
+			rmSync(preservedTarget, { recursive: true, force: true });
+		}
+
+		const managedTarget = mkdtempSync(
+			join(tmpdir(), "bootstrap-managed-symlink-"),
+		);
+		const managedFile = join(managedTarget, "project-instructions.md");
+		const managedLink = join(managedTarget, "AGENTS.md");
+		const managedContent = "managed old content\n";
+		const errors: string[] = [];
+		const originalError = console.error;
+		try {
+			writeFileSync(managedFile, managedContent, "utf8");
+			symlinkSync("project-instructions.md", managedLink);
+			mkdirSync(join(managedTarget, ".agents"), { recursive: true });
+			writeFileSync(
+				join(managedTarget, ".agents", "manifest.json"),
+				`${JSON.stringify(
+					{
+						managed_hashes: {
+							"AGENTS.md": createHash("sha256")
+								.update(managedContent)
+								.digest("hex"),
+						},
+						ownership: { "project-owned": [".agents/manifest.json"] },
+					},
+					null,
+					2,
+				)}\n`,
+				"utf8",
+			);
+			console.error = (...values: unknown[]) =>
+				errors.push(values.map(String).join(" "));
+			expect(await runBootstrapCommand([managedTarget])).toBe(2);
+			expect(readlinkSync(managedLink)).toBe("project-instructions.md");
+			expect(readFileSync(managedFile, "utf8")).toBe(managedContent);
+			expect(existsSync(join(managedTarget, ".afol", "config.json"))).toBe(
+				false,
+			);
+			expect(errors.join("\n")).toContain("Path crosses symlink");
+		} finally {
+			console.error = originalError;
+			rmSync(managedTarget, { recursive: true, force: true });
+		}
+	});
+
 	test("plans the project-owned completion-lock ignore policy without writing in dry-run", async () => {
 		const target = mkdtempSync(join(tmpdir(), "bootstrap-gitignore-policy-"));
 		const gitignore = join(target, ".gitignore");
@@ -454,9 +533,26 @@ describe("bootstrap provider-compatible mutable state", () => {
 				writeFileSync(join(target, "keep.txt"), "before\n", "utf8");
 				if ("cleanup" in item) {
 					mkdirSync(join(target, ".agents", "scripts"), { recursive: true });
+					const legacyScript = "old\n";
 					writeFileSync(
 						join(target, ".agents", "scripts", "legacy.py"),
-						"old\n",
+						legacyScript,
+						"utf8",
+					);
+					writeFileSync(
+						join(target, ".agents", "manifest.json"),
+						`${JSON.stringify(
+							{
+								managed_hashes: {
+									".agents/scripts/legacy.py": createHash("sha256")
+										.update(legacyScript)
+										.digest("hex"),
+								},
+								ownership: { "project-owned": [".agents/manifest.json"] },
+							},
+							null,
+							2,
+						)}\n`,
 						"utf8",
 					);
 				}
@@ -481,6 +577,77 @@ describe("bootstrap provider-compatible mutable state", () => {
 				console.error = originalError;
 				rmSync(target, { recursive: true, force: true });
 			}
+		}
+	});
+
+	test("failed bootstrap preserves symlink text, hardlinks, bytes, and modes", async () => {
+		const target = mkdtempSync(join(tmpdir(), "bootstrap-rollback-links-"));
+		const original = join(target, "keep.txt");
+		const alias = join(target, "keep-hardlink.txt");
+		const link = join(target, "keep-symlink.txt");
+		const managedFile = join(target, ".afol", "adm", "architecture.md");
+		const managedAlias = join(target, "architecture-hardlink.md");
+		try {
+			writeFileSync(original, "user data\n", { mode: 0o640 });
+			linkSync(original, alias);
+			symlinkSync("keep.txt", link);
+			mkdirSync(dirname(managedFile), { recursive: true });
+			mkdirSync(join(target, ".agents"), { recursive: true });
+			const previousScaffold = "previous scaffold\n";
+			writeFileSync(managedFile, previousScaffold, { mode: 0o604 });
+
+			writeFileSync(
+				join(target, ".agents", "manifest.json"),
+				`${JSON.stringify(
+					{
+						managed_hashes: {
+							".afol/adm/architecture.md": createHash("sha256")
+								.update(previousScaffold)
+								.digest("hex"),
+						},
+						ownership: { "project-owned": [".agents/manifest.json"] },
+					},
+					null,
+					2,
+				)}\n`,
+				"utf8",
+			);
+			const before = statSync(original);
+			const managedBefore = statSync(managedFile);
+			const errors: string[] = [];
+			const originalError = console.error;
+			try {
+				console.error = (...values: unknown[]) =>
+					errors.push(values.map(String).join(" "));
+				expect(
+					await runBootstrapCommand([target], {
+						failAfterTemplateWrite: true,
+						// Create a second name during the transaction to exercise rollback.
+						afterTargetBackup(relativePath) {
+							if (relativePath === ".afol/adm/architecture.md")
+								linkSync(managedFile, managedAlias);
+						},
+					}),
+				).toBe(2);
+			} finally {
+				console.error = originalError;
+			}
+			const after = statSync(original);
+			expect(readFileSync(original, "utf8")).toBe("user data\n");
+			expect(readFileSync(alias, "utf8")).toBe("user data\n");
+			expect(after.ino).toBe(statSync(alias).ino);
+			expect(after.ino).toBe(before.ino);
+			expect(after.mode & 0o777).toBe(before.mode & 0o777);
+			expect(readlinkSync(link)).toBe("keep.txt");
+			expect(readFileSync(managedFile, "utf8")).toBe(previousScaffold);
+			expect(statSync(managedFile).ino).toBe(statSync(managedAlias).ino);
+			expect(statSync(managedFile).ino).toBe(managedBefore.ino);
+			expect(statSync(managedFile).mode & 0o777).toBe(
+				managedBefore.mode & 0o777,
+			);
+			expect(errors.join("\n")).toContain("Injected bootstrap failure");
+		} finally {
+			rmSync(target, { recursive: true, force: true });
 		}
 	});
 
@@ -1196,6 +1363,11 @@ describe("bootstrap local-state index build", () => {
 			);
 
 			const output = logs.join("\n");
+			const files = readFileSync(
+				join(target, ".afol/data/index/files.json"),
+				"utf8",
+			);
+			expect(files.includes(".afol-bootstrap-transaction-")).toBe(false);
 			expect(output).toContain("local_state_index: ok");
 			for (const name of ["rules", "skills", "specs", "files", "workbench"]) {
 				expect(
