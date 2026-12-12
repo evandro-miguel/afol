@@ -2,9 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { spawn, spawnSync } from "node:child_process";
 import {
 	chmodSync,
+	cpSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
 	unlinkSync,
@@ -77,6 +79,7 @@ import {
 } from "../services/workbench/start-briefing";
 import { appendVerificationRunTerminal } from "../services/workbench/verification-runs";
 import { verifyWorkbenchTasks } from "../services/workbench/verify";
+import { useLocalSessionFixture } from "./local-session-fixture";
 
 type WorkbenchChildMode =
 	| "diagnostic"
@@ -370,6 +373,8 @@ function writeEvolutionConfig(root: string, enabled: boolean | string): void {
 function parseEnvelope(stdout: string): Record<string, unknown> {
 	return JSON.parse(stdout) as Record<string, unknown>;
 }
+
+useLocalSessionFixture();
 
 describe("workbench lifecycle service", () => {
 	test("new command selects the new session over an older open context binding", () => {
@@ -6149,6 +6154,73 @@ describe("task completion authorization and transitions", () => {
 			}
 		}
 	});
+	for (const scenario of ["carry", "copy"]) {
+		test(`artifact verification before ${scenario}`, () => {
+			const root = mkRoot("artifact-policy");
+			try {
+				writeCliProjectContract(root);
+				const created = newWorkstream(root, "artifact policy", {
+					featureId: "F-30",
+					parentSpec: "carry-open-spec",
+					tasks: scenario === "carry" ? ["artifact", "open"] : ["artifact"],
+				});
+				const artifactPath = join(root, "result.txt");
+				writeFileSync(artifactPath, "v1\n");
+				startTask(root, { session: created.session, taskId: "T-01" });
+				transitionTask(root, {
+					session: created.session,
+					taskId: "T-01",
+					state: "implemented_untested",
+					completionPolicy: "artifact",
+				});
+				recordEvidenceRaw(root, {
+					session: created.session,
+					taskId: "T-01",
+					command: "artifact review",
+					result: "passed",
+					artifact: "result.txt",
+					provenance: "declared",
+				});
+				transitionTask(root, {
+					session: created.session,
+					taskId: "T-01",
+					state: "tested_needs_spec_validation",
+				});
+				doneTask(root, { session: created.session, taskId: "T-01" });
+				if (scenario === "copy") {
+					const dest = join(root, "review", created.session);
+					cpSync(created.sessionDir, dest, { recursive: true });
+					const verify = () =>
+						runKernel(root, [
+							"verify-tasks",
+							`review/${created.session}`,
+							"--strict",
+							"--json",
+						]);
+					expect(verify().status).toBe(0);
+					writeFileSync(artifactPath, "v3");
+					expect(verify().status).not.toBe(0);
+					return;
+				}
+				writeFileSync(artifactPath, "v3");
+				const snapshot = () => [
+					readFileSync(created.taskPath),
+					readFileSync(created.activeSessionPath),
+					readdirSync(join(created.sessionDir, "..")).sort(),
+				];
+				const before = snapshot();
+				expect(() =>
+					closeSession(root, created.session, {
+						carryOpen: true,
+						reason: "defer",
+					}),
+				).toThrow("authorizing artifact");
+				expect(snapshot()).toEqual(before);
+			} finally {
+				rmSync(root, { recursive: true, force: true });
+			}
+		});
+	}
 	test("artifact policy stores a hash and blocks completion after artifact drift", () => {
 		const root = mkRoot("artifact-policy");
 		try {
@@ -6182,6 +6254,20 @@ describe("task completion authorization and transitions", () => {
 			expect(() =>
 				doneTask(root, { session: created.session, taskId: "T-01" }),
 			).toThrow("changed after evidence");
+			writeFileSync(artifactPath, "v1\n");
+			doneTask(root, { session: created.session, taskId: "T-01" });
+			writeFileSync(artifactPath, "v3\n");
+			expect(verifyWorkbenchTasks(created.sessionDir, true).allCompleted).toBe(
+				false,
+			);
+			rmSync(artifactPath);
+			expect(() => closeSession(root, created.session)).toThrow();
+			writeFileSync(artifactPath, "v1\n");
+			closeSession(root, created.session);
+			rmSync(artifactPath);
+			expect(verifyWorkbenchTasks(created.sessionDir, true).allCompleted).toBe(
+				true,
+			);
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}

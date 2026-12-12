@@ -2,6 +2,7 @@ import { existsSync, lstatSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { loadJsonObject } from "../../core/schema";
 import { atomicWriteText } from "../io/atomic";
+import { assertReplacementMetadata } from "../io/replacement-metadata";
 import {
 	CANONICAL_PROJECT_CONFIG_PATH,
 	resolveProjectConfigPath,
@@ -346,6 +347,12 @@ function applyTransaction(
 			content: ownership === "managed" ? readFileSync(path, "utf8") : null,
 		};
 	});
+	// Check every participant before deleting or replacing a managed mirror.
+	if (configText !== config.raw) assertReplacementMetadata(config.path);
+	for (const snapshot of snapshots) {
+		if (desired.get(snapshot.id) || snapshot.ownership === "managed")
+			assertReplacementMetadata(snapshot.path);
+	}
 	try {
 		for (const snapshot of snapshots) {
 			const definition = ADAPTER_DEFINITIONS[snapshot.id];
@@ -365,7 +372,7 @@ function applyTransaction(
 				atomicWriteText(snapshot.path, snapshot.content);
 			}
 		}
-		atomicWriteText(config.path, config.raw);
+		if (configText !== config.raw) atomicWriteText(config.path, config.raw);
 		throw error;
 	}
 }
