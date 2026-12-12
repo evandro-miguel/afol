@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import {
 	envelopeErr,
@@ -22,6 +22,13 @@ import {
 import { listBenchScenarios } from "../services/benchmark/scenarios";
 import type { BenchResult, BenchScenario } from "../services/benchmark/types";
 import { DEFAULT_BENCH_PACK_ID } from "../services/benchmark/types";
+import {
+	LIVE_PROFILE,
+	LIVE_RESULT_SCHEMA,
+	LIVE_SNAPSHOT,
+	readLiveSnapshot,
+	validateLiveHeader,
+} from "../validate/runtime-live";
 import { type CommandIo, DEFAULT_IO } from "./io";
 
 type BenchAction =
@@ -32,8 +39,6 @@ type BenchAction =
 	| "baseline"
 	| "runtime-live";
 
-const RUNTIME_LIVE_SNAPSHOT_RELATIVE_PATH =
-	".afol/data/benchmarks/snapshots/runtime-flow-live-agent-v4-latest.json";
 const RUNTIME_LIVE_VALIDATE_COMMAND =
 	"afol validate bench --pack runtime-live-agent --json";
 const RUNTIME_LIVE_RECEIPT_GUIDANCE =
@@ -116,13 +121,13 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 		: null;
 }
 
-function readJsonFile(path: string): {
+function loadSnapshot(root: string): {
 	data: Record<string, unknown> | null;
 	error: string | null;
 } {
 	try {
 		return {
-			data: asRecord(JSON.parse(readFileSync(path, "utf8"))),
+			data: readLiveSnapshot(root),
 			error: null,
 		};
 	} catch (error) {
@@ -130,29 +135,34 @@ function readJsonFile(path: string): {
 	}
 }
 
-function runtimeLiveProfile(snapshot: Record<string, unknown> | null): {
-	runtime: string;
-	model: string;
-	reasoning_effort: string;
-} {
+function snapshotProfile(snapshot: Record<string, unknown> | null) {
 	const profile = asRecord(snapshot?.benchmark_profile);
+	if (!profile) return null;
 	return {
-		runtime: typeof profile?.runtime === "string" ? profile.runtime : "codex",
-		model: typeof profile?.model === "string" ? profile.model : "gpt-5.6-luna",
+		runtime: typeof profile.runtime === "string" ? profile.runtime : null,
+		model: typeof profile.model === "string" ? profile.model : null,
 		reasoning_effort:
-			typeof profile?.reasoning_effort === "string"
+			typeof profile.reasoning_effort === "string"
 				? profile.reasoning_effort
-				: "medium",
+				: null,
 	};
 }
 
 function runtimeLiveDryRun(projectRoot: string): Record<string, unknown> {
-	const snapshotPath = join(projectRoot, RUNTIME_LIVE_SNAPSHOT_RELATIVE_PATH);
+	const snapshotPath = join(projectRoot, LIVE_SNAPSHOT);
 	const snapshotExists = existsSync(snapshotPath);
 	const loadedSnapshot = snapshotExists
-		? readJsonFile(snapshotPath)
+		? loadSnapshot(projectRoot)
 		: { data: null, error: null };
 	const snapshot = loadedSnapshot.data;
+	let headerError = loadedSnapshot.error;
+	if (snapshot) {
+		try {
+			validateLiveHeader(snapshot);
+		} catch (error) {
+			headerError = (error as Error).message;
+		}
+	}
 	const scenariosRaw = snapshot?.scenarios;
 	const scenarioIds = Array.isArray(scenariosRaw)
 		? scenariosRaw
@@ -168,13 +178,20 @@ function runtimeLiveDryRun(projectRoot: string): Record<string, unknown> {
 		: "receipt validation preview; AFOL does not execute benchmark agents";
 	return {
 		pack_id: "runtime-live-agent",
-		live_pack_id: snapshot?.pack_id ?? "runtime-flow-live-agent-v4",
+		live_pack_id: "runtime-flow-live-agent-v4",
 		mode: "receipt-required",
 		receipt_required: true,
-		receipt_path: RUNTIME_LIVE_SNAPSHOT_RELATIVE_PATH,
+		receipt_path: LIVE_SNAPSHOT,
 		snapshot_exists: snapshotExists,
 		saved_result_path: snapshot?.saved_result_path ?? null,
-		benchmark_profile: runtimeLiveProfile(snapshot),
+		benchmark_profile: LIVE_PROFILE,
+		required_schema: LIVE_RESULT_SCHEMA,
+		snapshot_profile: snapshotProfile(snapshot),
+		snapshot_schema:
+			typeof snapshot?.schema_version === "string"
+				? snapshot.schema_version
+				: null,
+		snapshot_header_error: headerError,
 		snapshot_parse_error: loadedSnapshot.error,
 		scenario_count: scenarioIds.length,
 		scenario_ids: scenarioIds,
@@ -185,13 +202,23 @@ function runtimeLiveDryRun(projectRoot: string): Record<string, unknown> {
 }
 
 function formatRuntimeLiveDryRun(data: Record<string, unknown>): string {
-	const profile = runtimeLiveProfile(asRecord(data));
+	const profile = LIVE_PROFILE;
+	const observed = asRecord(data.snapshot_profile);
 	return [
 		`bench runtime-live: ${data.mode}`,
 		`receipt_required: ${data.receipt_required}`,
 		`receipt: ${data.receipt_path} exists=${data.snapshot_exists}`,
 		`profile: ${profile.model}/${profile.reasoning_effort}`,
-		`scenarios: ${data.scenario_count}`,
+		`required schema: ${data.required_schema}`,
+		...(observed
+			? [
+					`receipt profile: ${observed.model}/${observed.reasoning_effort} schema=${data.snapshot_schema}`,
+				]
+			: []),
+		...(data.snapshot_header_error
+			? [`receipt rejected: ${data.snapshot_header_error}`]
+			: []),
+		`receipt scenarios: ${data.scenario_count}`,
 		`validate: ${data.validation_command}`,
 		`receipt guidance: ${data.receipt_guidance}`,
 		String(data.note),

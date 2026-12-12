@@ -93,6 +93,23 @@ trimmed to meet the bundle budget: `CTX_BUDGET_INSUFFICIENT` reports the
 estimated size when the remaining content cannot fit. Token budgets are
 estimates, not provider-reported token usage.
 
+Use `afol skill list` to see the installed catalog. New projects include
+`afol-memory`, `afol-library`, `afol-maintenance`, and `afol-rules`. Run
+`afol skill search memory` to discover a skill and `afol skill show afol-memory`
+to inspect an exact match. Search ignores exclusions introduced by
+“Do not use” or “Do not activate” through the end of that sentence or a
+semicolon. Later uses remain searchable. Explicit searches also match
+fragments and file paths. Context suggestions match whole terms in names
+and positive descriptions. This keeps a shared installation directory
+from selecting every skill and prevents `UI` from matching `continuity`.
+
+For example, after `afol ctx build`, run
+`afol ctx bundle --surface memory --role worker --json --full`. The bundle
+can suggest the memory skill when the generic role adds no match. Suggestions
+do not guarantee that an external agent will select a skill. The unchanged
+empty memory template stays fresh until the project starts managing it.
+Existing memory dates and content are preserved.
+
 AFOL includes its own integrity checks. Declare stack-specific checks through
 matching project hooks in `.afol/adm/hooks/index.json`, using
 `contributions.validation_commands` (for example, `python -m pytest`). Hooks

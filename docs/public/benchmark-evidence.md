@@ -5,6 +5,13 @@ harness run and executes the deterministic acceptance checks declared in the
 project's scenario catalog. AFOL does not run models. A completed agent turn,
 an external `pass: true`, or a favorable token count does not establish delivery.
 
+Use `afol bench runtime-live --json` to inspect the requirements. The
+`benchmark_profile` and `required_schema` fields describe the next run.
+The separate `snapshot_profile` and `snapshot_schema` describe the stored
+receipt. A `snapshot_header_error` explains a rejected header. A valid
+header alone cannot establish scenario acceptance. Preserve historical
+results under their original profile.
+
 ## Freeze acceptance before the run
 
 Add `acceptance` to each selected scenario in

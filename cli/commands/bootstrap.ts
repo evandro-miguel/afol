@@ -132,6 +132,8 @@ type TargetTransaction = {
 	afterTargetBackup?: ((relativePath: string) => void) | undefined;
 	backups: TargetBackup[];
 	moves: Array<{ sourcePath: string; destinationPath: string }>;
+	plannedCreations?: Set<string>;
+	plannedDirectories?: Set<string>;
 	createdPaths: string[];
 	createdDirectories: string[];
 };
@@ -189,6 +191,16 @@ function persistTargetTransaction(transaction: TargetTransaction): void {
 					from: relative(transaction.targetRoot, move.sourcePath),
 					to: relative(transaction.targetRoot, move.destinationPath),
 				})),
+				...(transaction.plannedCreations && transaction.state === "active"
+					? {
+							planned_creations: [...transaction.plannedCreations].map((path) =>
+								relative(transaction.targetRoot, path),
+							),
+							planned_directories: [
+								...(transaction.plannedDirectories ?? []),
+							].map((path) => relative(transaction.targetRoot, path)),
+						}
+					: {}),
 				created_paths: transaction.createdPaths.map((path) =>
 					relative(transaction.targetRoot, path),
 				),
@@ -237,6 +249,31 @@ function warnForInterruptedBootstrapTransactions(targetRoot: string): void {
 	}
 }
 
+// An all-new scaffold needs a durable intent before the first write.
+// Never use planned paths for rollback: only undo observed mutations.
+function planFreshCreations(
+	transaction: TargetTransaction,
+	files: string[],
+): void {
+	const paths = new Set<string>();
+	const directories = new Set<string>();
+	for (const file of files) {
+		const path = resolveBootstrapWritePath(transaction.targetRoot, file);
+		if (existsSync(path)) return;
+		paths.add(path);
+		for (
+			let parent = dirname(path);
+			parent !== transaction.targetRoot && !existsSync(parent);
+			parent = dirname(parent)
+		) {
+			directories.add(parent);
+		}
+	}
+	transaction.plannedCreations = paths;
+	transaction.plannedDirectories = directories;
+	persistTargetTransaction(transaction);
+}
+
 function ensureTrackedDirectory(
 	transaction: TargetTransaction,
 	path: string,
@@ -253,7 +290,8 @@ function ensureTrackedDirectory(
 	for (const directory of missing.reverse()) {
 		transaction.createdDirectories.push(directory);
 	}
-	if (missing.length > 0) persistTargetTransaction(transaction);
+	if (missing.some((dir) => !transaction.plannedDirectories?.has(dir)))
+		persistTargetTransaction(transaction);
 }
 
 function backupTargetPath(
@@ -318,14 +356,18 @@ async function writeTrackedFile(
 	ensureTrackedDirectory(transaction, dirname(targetPath));
 	if (previous === undefined) {
 		transaction.createdPaths.push(targetPath);
-		persistTargetTransaction(transaction);
+		if (!transaction.plannedCreations?.has(targetPath))
+			persistTargetTransaction(transaction);
 	}
 	const fileMode = mode ?? previous?.mode;
-	atomicWriteBytes(
-		targetPath,
-		Buffer.from(payload),
-		fileMode === undefined ? {} : { ...previous, mode: fileMode },
-	);
+	atomicWriteBytes(targetPath, Buffer.from(payload), {
+		...previous,
+		...(fileMode === undefined ? {} : { mode: fileMode }),
+		// New file data is synced individually. Parent entries are synced
+		// together, deepest first, before the commit record is published.
+		syncDirectory:
+			previous !== undefined || !transaction.plannedCreations?.has(targetPath),
+	});
 }
 
 function moveTrackedPath(
@@ -1376,17 +1418,24 @@ export async function runBootstrapCommand(
 							).replaceAll("\\", "/"),
 						)
 					: [];
+				const targetFiles = [
+					...writable.map((operation) => operation.path),
+					...forcedWrites.map((operation) => operation.path),
+					...mutableBaselinePlan
+						.filter((operation) => operation.kind === "create")
+						.map((operation) => operation.path),
+				];
 				preflightBootstrapPaths(parsed.targetRoot, {
-					files: [
-						...writable.map((operation) => operation.path),
-						...forcedWrites.map((operation) => operation.path),
-						...mutableBaselinePlan
-							.filter((operation) => operation.kind === "create")
-							.map((operation) => operation.path),
-					],
+					files: targetFiles,
 					sources: [...cleanupSources, ...providerSources],
 					destinations: [...cleanupDestinations, ...providerDestinations],
 				});
+				if (
+					!cleanupSources.length &&
+					!providerSources.length &&
+					!forcedWrites.length
+				)
+					planFreshCreations(transaction, targetFiles);
 				for (const operation of writable) {
 					if (operation.path === ".gitignore") {
 						await writeTrackedFile(
@@ -1477,12 +1526,6 @@ export async function runBootstrapCommand(
 						}
 					}
 				}
-				const indexOk = buildLocalStateIndexes(parsed.targetRoot, runtime);
-				console.log(
-					indexOk
-						? "local_state_index: ok"
-						: "local_state_index: failed; next: run afol local-state rebuild",
-				);
 				if (transaction !== null) {
 					syncParentEntries(transaction.targetRoot, [
 						...transaction.createdPaths,
@@ -1503,6 +1546,12 @@ export async function runBootstrapCommand(
 						);
 					}
 				}
+				const indexOk = buildLocalStateIndexes(parsed.targetRoot, runtime);
+				console.log(
+					indexOk
+						? "local_state_index: ok"
+						: "local_state_index: failed; next: run afol local-state rebuild",
+				);
 				return 0;
 			} catch (error) {
 				if (transaction !== null) {

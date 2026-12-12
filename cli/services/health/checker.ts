@@ -18,7 +18,7 @@ import {
 	detectSessionHealth,
 	validateWorkBenchIndex,
 } from "../local-state/workbench-index";
-import { readMemory } from "../memory";
+import { isPristineEmptyMemoryTemplate, readMemory } from "../memory";
 import { readProjectConfig, resolveProjectPaths } from "../project/paths";
 import { readMaintenanceReviewSummary } from "./maintenance-review";
 import type { HealthArea, HealthFinding, HealthReport } from "./types";
@@ -286,6 +286,11 @@ function checkMemoryHealth(root: string, deep: boolean): HealthFinding[] {
 	const ageDays = ageInDays(memory.updated_at);
 	const maintenance =
 		memory.entries.length === 0 ? readMaintenanceReviewSummary(root) : null;
+	const pristineEmptyTemplate =
+		ageDays !== null &&
+		ageDays > MEMORY_STALE_AFTER_DAYS &&
+		memory.entries.length === 0 &&
+		isPristineEmptyMemoryTemplate(root);
 	const hasFreshEmptyReview =
 		maintenance?.store_status === "ok" &&
 		!maintenance.due_areas.includes("memory");
@@ -298,7 +303,11 @@ function checkMemoryHealth(root: string, deep: boolean): HealthFinding[] {
 				"fix the project memory frontmatter",
 			),
 		);
-	} else if (ageDays > MEMORY_STALE_AFTER_DAYS && !hasFreshEmptyReview) {
+	} else if (
+		ageDays > MEMORY_STALE_AFTER_DAYS &&
+		!hasFreshEmptyReview &&
+		!pristineEmptyTemplate
+	) {
 		findings.push(
 			makeFinding(
 				"memory",

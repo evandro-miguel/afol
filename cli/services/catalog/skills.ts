@@ -11,6 +11,18 @@ export type SkillEntry = {
 	description: string;
 };
 
+function searchWords(value: string): string[] {
+	return value.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
+function positiveDescription(description: string): string {
+	// A later sentence may describe another supported use. Keep dots in filenames.
+	return description.replace(
+		/(?:^|\s)do not (?:use|activate)\b.*?(?:[.!?;](?=\s|$)|$)/gi,
+		" ",
+	);
+}
+
 function frontmatterBlock(content: string): Record<string, unknown> {
 	const match = /^---\n([\s\S]*?)\n---/.exec(content);
 	if (!match?.[1]) {
@@ -104,14 +116,47 @@ export function findSkill(
 	return matches[0] ?? null;
 }
 
-export function searchSkills(projectRoot: string, query: string): SkillEntry[] {
+function matchSkills(
+	skills: SkillEntry[],
+	query: string,
+	scope: "search" | "context",
+): SkillEntry[] {
 	const needle = query.trim().toLowerCase();
-	if (!needle) {
-		return [];
+	if (!needle) return [];
+	const terms = searchWords(needle);
+	if (scope === "context" && !terms.length) return [];
+	const phrases: SkillEntry[] = [];
+	const allTerms: SkillEntry[] = [];
+	for (const skill of skills) {
+		const values = [skill.name, positiveDescription(skill.description)];
+		// All installed skills share a directory and filename. Neither signals relevance.
+		if (scope === "search") values.push(skill.path);
+		const words = new Set(searchWords(values.join(" ")));
+		const coversTerms = terms.every((term) => words.has(term));
+		// Explicit searches accept fragments. A surface like UI must not match continuity.
+		if (scope === "context" && !coversTerms) continue;
+		if (values.some((value) => value.toLowerCase().includes(needle))) {
+			phrases.push(skill);
+		} else if (terms.length > 1 && coversTerms) {
+			allTerms.push(skill);
+		}
 	}
-	return listSkills(projectRoot).filter((skill) =>
-		[skill.name, skill.description, skill.path].some((value) =>
-			value.toLowerCase().includes(needle),
-		),
-	);
+	return phrases.length ? phrases : allTerms;
+}
+
+export function searchSkills(projectRoot: string, query: string): SkillEntry[] {
+	return matchSkills(listSkills(projectRoot), query, "search");
+}
+
+export function suggestSkills(
+	projectRoot: string,
+	surface: string,
+	role: string,
+): SkillEntry[] {
+	const skills = listSkills(projectRoot);
+	if (surface && role) {
+		const matches = matchSkills(skills, `${surface} ${role}`, "context");
+		if (matches.length) return matches;
+	}
+	return matchSkills(skills, surface || role, "context");
 }

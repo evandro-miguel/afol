@@ -119,3 +119,72 @@ test("a cross-device backup failure leaves the original intact with guidance", a
 		rmSync(root, { recursive: true, force: true });
 	}
 });
+
+test("fresh bootstrap durably declares all creations once before writing", async () => {
+	const root = mkdtempSync(join(tmpdir(), "bootstrap-plan-"));
+	const writes = spyOn(atomic, "atomicWriteText");
+	const bytes = atomic.atomicWriteBytes;
+	let plan: string[] = [];
+	const spy = spyOn(atomic, "atomicWriteBytes").mockImplementation(
+		(path, data, opts) => {
+			if (!plan.length) {
+				const dir = readdirSync(root).find((n) =>
+					n.startsWith(".afol-bootstrap-transaction-"),
+				);
+				const record = JSON.parse(
+					readFileSync(join(root, dir ?? "", "transaction.json"), "utf8"),
+				);
+				plan = record.planned_creations ?? [];
+			}
+			bytes(path, data, opts);
+		},
+	);
+	try {
+		expect(await runBootstrapCommand([root])).toBe(0);
+		const committed = writes.mock.calls.filter(([file]) =>
+			file.endsWith("transaction.json"),
+		);
+		expect(committed.length).toBeLessThanOrEqual(3);
+		const final = JSON.parse(committed.at(-1)?.[1] ?? "{}");
+		expect(final.state).toBe("committed");
+		expect(plan.length).toBeGreaterThan(10);
+		expect([...plan].sort()).toEqual(final.created_paths.sort());
+	} finally {
+		spy.mockRestore();
+		writes.mockRestore();
+		rmSync(root, { recursive: true, force: true });
+	}
+});
+
+test("a failed final directory sync rolls back the fresh scaffold before indexing", async () => {
+	const root = mkdtempSync(join(tmpdir(), "bootstrap-sync-"));
+	const durable = await import("../services/io/durable-sync");
+	const original = durable.syncParentEntries;
+	let injected = false;
+	const spy = spyOn(durable, "syncParentEntries").mockImplementation(
+		(target, paths) => {
+			const entries = [...paths];
+			if (
+				!injected &&
+				target === root &&
+				entries.includes(join(root, ".afol/config.json"))
+			) {
+				injected = true;
+				throw new Error("Injected directory sync failure");
+			}
+			original(target, entries);
+		},
+	);
+	const errors = spyOn(console, "error").mockImplementation(() => {});
+	try {
+		writeFileSync(join(root, "untouched.txt"), "original");
+		expect(await runBootstrapCommand([root])).toBe(2);
+		expect(injected).toBe(true);
+		expect(readdirSync(root)).toEqual(["untouched.txt"]);
+		expect(readFileSync(join(root, "untouched.txt"), "utf8")).toBe("original");
+	} finally {
+		spy.mockRestore();
+		errors.mockRestore();
+		rmSync(root, { recursive: true, force: true });
+	}
+});
