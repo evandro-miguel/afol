@@ -6,8 +6,8 @@ metadata:
   tags: "afol, rules, governance, hooks, context-budget, lifecycle, token-economy"
   triggers: "afol rules, create rule, update rule, rule drift, stale rule, rule budget, hook context, lifecycle rule, .afol/adm/rules"
   references: "rules, hooks, governance, token-economy"
-  version: "1.1.0"
-  updated_at: "2026-08-10T00:00:00Z"
+  version: "1.1.2"
+  updated_at: "2026-12-12T00:00:00Z"
   target_provider: universal
   tier: 1
 ---
@@ -50,7 +50,8 @@ Reject or fix rules that conflict with:
 
 - live AFOL commands or tests;
 - retired `.agents` runtime surfaces;
-- lifecycle through State Board plus `afol start/evidence/done/close`;
+- lifecycle through State Board plus `afol st` / `afol d -x` / `afol c`
+  (or `qt`); `e` is diagnostic only, not a required hop;
 - the ban on parallel `T-xx` checkbox lifecycle rows;
 - token-budget, hook, or skill-path contracts;
 - project-local skills under `.agents/skills/**`, not `.afol/skills/**`.
@@ -62,12 +63,6 @@ Fix related drift in the same change. Report unrelated drift.
 - Hooks in `.afol/adm/hooks/**` are static context metadata only.
 - Select injected rules through hook metadata; do not execute scripts or mutate
   state from hooks.
-- For rule/hook/budget/template changes, run the smallest relevant check:
-
-```bash
-afol v project
-afol s
-bun test cli/tests/rule-command.test.ts cli/tests/context-system.test.ts
-bun run kernel -- ck
-bun run cli/dev/generate-template.ts
-```
+- Run `afol v project` and `afol rule list` to check the project and rule
+  discovery. Run `afol ctx build` after changing context selection and
+  inspect the relevant bundle with `afol ctx bundle --json --summary`.

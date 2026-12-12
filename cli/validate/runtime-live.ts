@@ -10,14 +10,14 @@ import type {
 import { asString, isObject } from "./shared";
 import type { BenchmarkResult, Scenario } from "./types";
 
-const SNAPSHOT =
+export const LIVE_SNAPSHOT =
 	".afol/data/benchmarks/snapshots/runtime-flow-live-agent-v4-latest.json";
 const PACK = "runtime-flow-live-agent-v4";
-const SCHEMA = "2.0.0";
+export const LIVE_RESULT_SCHEMA = "2.0.0";
 const MAX_BYTES = 4 * 1024 * 1024;
 const REFRESH =
 	"provide a fresh schema 2.0.0 external receipt and catalog acceptance contract; AFOL does not execute models";
-const PROFILE = {
+export const LIVE_PROFILE = {
 	runtime: "codex",
 	model: "gpt-5.6-luna",
 	reasoning_effort: "medium",
@@ -66,8 +66,20 @@ function readArtifact(root: string, path: string): Record<string, unknown> {
 	return data;
 }
 
-function validateHeader(data: Record<string, unknown>): string {
-	if (data.schema_version !== SCHEMA)
+export function readLiveSnapshot(root: string): Record<string, unknown> {
+	try {
+		return readArtifact(root, LIVE_SNAPSHOT);
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT")
+			throw new Error(
+				`runtime-live-snapshot-missing:${LIVE_SNAPSHOT};${REFRESH}`,
+			);
+		throw error;
+	}
+}
+
+export function validateLiveHeader(data: Record<string, unknown>): string {
+	if (data.schema_version !== LIVE_RESULT_SCHEMA)
 		throw new Error(
 			`runtime-live-acceptance-required:schema=${String(data.schema_version)};${REFRESH}`,
 		);
@@ -76,7 +88,7 @@ function validateHeader(data: Record<string, unknown>): string {
 	const profile = data.benchmark_profile;
 	if (
 		!isObject(profile) ||
-		Object.entries(PROFILE).some(([key, value]) => profile[key] !== value)
+		Object.entries(LIVE_PROFILE).some(([key, value]) => profile[key] !== value)
 	)
 		throw new Error("runtime-live-profile-mismatch");
 	const generatedAt = asString(data.generated_at, "generated_at");
@@ -152,19 +164,19 @@ function timingSamples(
 }
 
 function loadEvidence(root: string): Evidence {
-	const snapshot = readArtifact(root, SNAPSHOT);
-	const generatedAt = validateHeader(snapshot);
+	const snapshot = readLiveSnapshot(root);
+	const generatedAt = validateLiveHeader(snapshot);
 	const path =
 		snapshot.saved_result_path === undefined
-			? SNAPSHOT
+			? LIVE_SNAPSHOT
 			: asString(snapshot.saved_result_path, "saved_result_path");
-	const payload = path === SNAPSHOT ? snapshot : readArtifact(root, path);
-	if (validateHeader(payload) !== generatedAt)
+	const payload = path === LIVE_SNAPSHOT ? snapshot : readArtifact(root, path);
+	if (validateLiveHeader(payload) !== generatedAt)
 		throw new Error("runtime-live-result-timestamp-mismatch");
 	const profile = payload.event_profile;
 	if (
 		!isObject(profile) ||
-		profile.harness !== PROFILE.runtime ||
+		profile.harness !== LIVE_PROFILE.runtime ||
 		typeof profile.version !== "string" ||
 		!profile.version.trim()
 	)
@@ -219,7 +231,7 @@ function emptyResult(
 	note: string,
 ): BenchmarkResult {
 	return {
-		schema_version: SCHEMA,
+		schema_version: LIVE_RESULT_SCHEMA,
 		run_id: `live-runtime-live-agent-${scenario.scenario_id}-${scenario.scenario_version}`,
 		scenario_id: scenario.scenario_id,
 		scenario_version: scenario.scenario_version,

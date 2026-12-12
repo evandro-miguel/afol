@@ -2,20 +2,17 @@
 
 ## Purpose
 
-This repository uses AFOL to keep work, decisions, and evidence resumable across coding-agent harnesses.
-Project code and docs remain the product; AFOL stores operational context needed to continue work.
-
-Replace this section with the project's purpose, users, and primary constraints.
+AFOL preserves work, decisions and evidence across coding agents. Project code and docs remain the product.
+Describe the project, its users and its main constraints here.
 
 ## Canonical paths
 
-- `AGENTS.md` is the canonical harness-neutral instruction file.
-- `.afol/adm/specs/` contains durable specifications.
-- `.afol/adm/rules/` contains detailed project rules.
-- `.afol/adm/decisions/` contains durable decisions.
-- `.afol/wb/` contains current workbench state.
-- `.afol/data/` contains generated local indexes and evidence metadata.
-- `.agents/` contains AFOL metadata and project-local skills.
+- `AGENTS.md` is the canonical guide for all agents.
+- `.afol/adm/` holds durable `specs/`, detailed `rules/` and project `decisions/`.
+- `.afol/wb/` holds sessions. `.afol/data/` holds indexes and evidence metadata.
+- `.agents/` holds metadata and local skills.
+  Use `afol-library` for sourced claims, knowledge notes and aliases.
+  Use `afol-memory` for project continuity and handoff notes.
 
 Treat `.afol/wb/`, `.afol/data/`, `.afol/state/`, and `.afol/tmp/` as local runtime state unless
 this project documents otherwise. Never store credentials, raw transcripts, production data, or secrets in AFOL.
