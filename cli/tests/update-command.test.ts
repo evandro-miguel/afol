@@ -1,16 +1,19 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
+import * as fs from "node:fs";
 import {
+	chmodSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
 	rmSync,
+	statSync,
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { runUpdateCommand } from "../commands/update";
 import { agentOperationContext } from "../core/operation-context";
 import { DEFAULT_TEMPLATE_FILES } from "../generated/template";
@@ -37,7 +40,7 @@ function templateJson<T>(path: TemplateUpdatePath): T {
 	return JSON.parse(templateText(path)) as T;
 }
 
-function sha256Hex(value: string): string {
+function sha256Hex(value: string | Uint8Array): string {
 	return createHash("sha256").update(value).digest("hex");
 }
 
@@ -1082,6 +1085,69 @@ describe("update command", () => {
 		}
 	});
 
+	test("apply dry-run labels a preserve-only plan and performs no writes", async () => {
+		const root = mkRoot();
+		const preservedPath = ".afol/adm/rules/RULE-004-validation-linting.md";
+		try {
+			for (const [path, entry] of Object.entries(DEFAULT_TEMPLATE_FILES)) {
+				const target = join(root, path);
+				mkdirSync(dirname(target), { recursive: true });
+				writeFileSync(target, Buffer.from(entry.contentBase64, "base64"));
+			}
+			writeFileSync(join(root, ".gitignore"), ".afol/wb/.locks/\n", "utf8");
+			const manifest = templateJson<Record<string, unknown>>(
+				".agents/manifest.json",
+			);
+			const ownership = manifest.ownership as Record<string, string[]>;
+			ownership["project-owned"] = [
+				...new Set([
+					...(ownership["project-owned"] ?? []),
+					".agents/manifest.json",
+					preservedPath,
+				]),
+			];
+			writeFileSync(
+				join(root, ".agents/manifest.json"),
+				`${JSON.stringify(manifest, null, 2)}\n`,
+				"utf8",
+			);
+			writeFileSync(join(root, preservedPath), "local rules\n", "utf8");
+			const plan = checkTemplateUpdate(root, []);
+			expect(
+				plan.operations.some(
+					(operation) => operation.kind === "preserve-project-owned",
+				),
+			).toBe(true);
+			expect(
+				plan.operations.every(
+					(operation) =>
+						operation.kind === "skip-identical" ||
+						operation.kind === "preserve-project-owned",
+				),
+			).toBe(true);
+			const output = capture();
+			expect(
+				await runUpdateCommand(["apply", "--dry-run"], root, output.io, {
+					removedTemplatePaths: [],
+				}),
+			).toBe(0);
+			expect(output.stdout.join("\n")).toContain(
+				"update apply: preserved-only",
+			);
+			expect(output.stdout.join("\n")).toContain(
+				"No managed files changed; project-owned paths were preserved.",
+			);
+			expect(readFileSync(join(root, preservedPath), "utf8")).toBe(
+				"local rules\n",
+			);
+			expect(
+				existsSync(join(root, ".afol", "data", "mutations", "mutations.jsonl")),
+			).toBe(false);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
 	test("apply accepts registered binary provenance without package.json", async () => {
 		const root = mkRoot();
 		const cliRoot = mkCliRuntimeRoot({
@@ -1672,17 +1738,31 @@ describe("update command", () => {
 				"utf8",
 			);
 			const rollback = capture();
-			expect(
-				await runUpdateCommand(
-					["rollback", "--batch-id", batchId, "--reason", "double failure"],
-					root,
-					rollback.io,
-					{
-						failBeforeJournalAppend: true,
-						failBeforeRollbackJournalAppend: true,
-					},
-				),
-			).toBe(2);
+			const copy = fs.cpSync;
+			const unsafeCopies: string[] = [];
+			const observer = spyOn(fs, "cpSync").mockImplementation(
+				(from, to, options) => {
+					if (String(to).endsWith("lock.json") && !existsSync(to))
+						unsafeCopies.push(String(to));
+					return copy(from, to, options);
+				},
+			);
+			try {
+				expect(
+					await runUpdateCommand(
+						["rollback", "--batch-id", batchId, "--reason", "double failure"],
+						root,
+						rollback.io,
+						{
+							failBeforeJournalAppend: true,
+							failBeforeRollbackJournalAppend: true,
+						},
+					),
+				).toBe(2);
+			} finally {
+				observer.mockRestore();
+			}
+			expect(unsafeCopies).toEqual([]);
 			expect(rollback.stderr.join("\n")).toContain("INTEGRITY_ERROR");
 			expect(rollback.stderr.join("\n")).toContain(
 				"Injected update rollback failure before journal append",
@@ -1760,6 +1840,870 @@ describe("update command", () => {
 });
 
 describe("update transactional public contract", () => {
+	test("apply journals exact byte digests and preserves existing target modes", async () => {
+		const root = mkRoot();
+		const lockPath = join(root, ".agents", "lock.json");
+		try {
+			chmodSync(lockPath, 0o640);
+			const beforeBytes = readFileSync(lockPath);
+			const apply = capture();
+			await withAfolTestEnv(async () => {
+				expect(
+					await runUpdateCommand(
+						[
+							"apply",
+							"--reason",
+							"metadata fixture",
+							"--allow-unbound-context",
+						],
+						root,
+						apply.io,
+					),
+				).toBe(0);
+			});
+			const row = loadMutationJournalStrict(root).records.find(
+				(record) =>
+					record.kind === "update" &&
+					record.status === "committed" &&
+					record.sourcePath === ".agents/lock.json",
+			);
+			expect(row?.kind).toBe("update");
+			if (row?.kind !== "update" || !row.backupPath)
+				throw new Error("missing committed update metadata fixture");
+			expect(row.beforeDigest).toBe(sha256Hex(beforeBytes));
+			expect(row.backupDigest).toBe(sha256Hex(beforeBytes));
+			expect(row.beforeMode).toBe(0o640);
+			expect(row.afterDigest).toBe(sha256Hex(readFileSync(lockPath)));
+			expect(statSync(lockPath).mode & 0o7777).toBe(0o640);
+			expect(readFileSync(row.backupPath)).toEqual(beforeBytes);
+			const rollback = capture();
+			expect(
+				await runUpdateCommand(
+					[
+						"rollback",
+						"--batch-id",
+						row.batchId ?? "",
+						"--reason",
+						"restore mode",
+					],
+					root,
+					rollback.io,
+				),
+			).toBe(0);
+			expect(readFileSync(lockPath)).toEqual(beforeBytes);
+			expect(statSync(lockPath).mode & 0o7777).toBe(0o640);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("durably syncs preimage backups before writes and aborts on sync failure", async () => {
+		const root = mkRoot();
+		try {
+			const syncPaths: string[] = [];
+			const output = capture();
+			await withAfolTestEnv(async () => {
+				expect(
+					await runUpdateCommand(
+						[
+							"apply",
+							"--reason",
+							"backup durability fixture",
+							"--allow-unbound-context",
+						],
+						root,
+						output.io,
+						{ beforeBackupSync: (path: string) => syncPaths.push(path) },
+					),
+				).toBe(0);
+			});
+			const records = loadMutationJournalStrict(root).records;
+			const backupPaths = records.flatMap((record) =>
+				record.kind === "update" &&
+				record.status === "committed" &&
+				record.beforeExisted &&
+				record.backupPath
+					? [record.backupPath]
+					: [],
+			);
+			expect(backupPaths.length).toBeGreaterThan(0);
+			for (const path of backupPaths) expect(syncPaths).toContain(path);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+
+		const failingRoot = mkRoot();
+		const failingLockPath = join(failingRoot, ".agents", "lock.json");
+		const failingManifestPath = join(failingRoot, ".agents", "manifest.json");
+		const beforeLock = readFileSync(failingLockPath);
+		const beforeManifest = readFileSync(failingManifestPath);
+		try {
+			const output = capture();
+			await withAfolTestEnv(async () => {
+				expect(
+					await runUpdateCommand(
+						[
+							"apply",
+							"--reason",
+							"backup sync failure fixture",
+							"--allow-unbound-context",
+						],
+						failingRoot,
+						output.io,
+						{
+							beforeBackupSync: () => {
+								throw new Error("Injected backup sync failure");
+							},
+						},
+					),
+				).toBe(2);
+			});
+			expect(output.stderr.join("\n")).toContain(
+				"Injected backup sync failure",
+			);
+			expect(readFileSync(failingLockPath)).toEqual(beforeLock);
+			expect(readFileSync(failingManifestPath)).toEqual(beforeManifest);
+			expect(loadMutationJournalStrict(failingRoot).issues).toHaveLength(0);
+		} finally {
+			rmSync(failingRoot, { recursive: true, force: true });
+		}
+	});
+
+	test("rollback rejects a changed backup before restoring any batch target", async () => {
+		const root = mkRoot();
+		try {
+			const apply = capture();
+			await withAfolTestEnv(async () => {
+				expect(
+					await runUpdateCommand(
+						[
+							"apply",
+							"--reason",
+							"backup digest fixture",
+							"--allow-unbound-context",
+							"--json",
+						],
+						root,
+						apply.io,
+					),
+				).toBe(0);
+			});
+			const batchId =
+				(
+					JSON.parse(apply.stdout[0] ?? "{}") as {
+						data?: { batch_id?: string };
+					}
+				).data?.batch_id ?? "";
+			const target = join(root, ".agents", "lock.json");
+			const appliedBytes = readFileSync(target);
+			const row = loadMutationJournalStrict(root).records.find(
+				(record) =>
+					record.kind === "update" &&
+					record.status === "committed" &&
+					record.batchId === batchId &&
+					record.sourcePath === ".agents/lock.json",
+			);
+			if (row?.kind !== "update" || !row.backupPath)
+				throw new Error("missing backup digest fixture");
+			writeFileSync(row.backupPath, "tampered backup\n", "utf8");
+			const rollback = capture();
+			expect(
+				await runUpdateCommand(
+					[
+						"rollback",
+						"--batch-id",
+						batchId,
+						"--reason",
+						"reject drift",
+						"--json",
+					],
+					root,
+					rollback.io,
+				),
+			).toBe(4);
+			expect(rollback.stdout.join("\n")).toContain(
+				"rollback-backup-digest-mismatch",
+			);
+			expect(readFileSync(target)).toEqual(appliedBytes);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("rollback blocks truncated and missing preimage backups", async () => {
+		for (const corruption of ["truncated", "missing"] as const) {
+			const root = mkRoot();
+			try {
+				const apply = capture();
+				await withAfolTestEnv(async () => {
+					expect(
+						await runUpdateCommand(
+							[
+								"apply",
+								"--reason",
+								"backup integrity fixture",
+								"--allow-unbound-context",
+								"--json",
+							],
+							root,
+							apply.io,
+						),
+					).toBe(0);
+				});
+				const batchId =
+					(
+						JSON.parse(apply.stdout[0] ?? "{}") as {
+							data?: { batch_id?: string };
+						}
+					).data?.batch_id ?? "";
+				const target = join(root, ".agents", "lock.json");
+				const appliedBytes = readFileSync(target);
+				const row = loadMutationJournalStrict(root).records.find(
+					(record) =>
+						record.kind === "update" &&
+						record.status === "committed" &&
+						record.batchId === batchId &&
+						record.sourcePath === ".agents/lock.json",
+				);
+				if (row?.kind !== "update" || !row.backupPath)
+					throw new Error("missing rollback backup fixture");
+				if (corruption === "missing") rmSync(row.backupPath);
+				else {
+					const backup = readFileSync(row.backupPath);
+					writeFileSync(row.backupPath, backup.subarray(0, backup.length - 1));
+				}
+				const rollback = capture();
+				expect(
+					await runUpdateCommand(
+						[
+							"rollback",
+							"--batch-id",
+							batchId,
+							"--reason",
+							corruption,
+							"--json",
+						],
+						root,
+						rollback.io,
+					),
+				).toBe(4);
+				expect(rollback.stdout.join("\n")).toContain(
+					corruption === "missing"
+						? "rollback-backup-missing"
+						: "rollback-backup-digest-mismatch",
+				);
+				expect(readFileSync(target)).toEqual(appliedBytes);
+			} finally {
+				rmSync(root, { recursive: true, force: true });
+			}
+		}
+	});
+
+	test("rollback accepts an exact empty preimage backup", async () => {
+		const root = mkRoot();
+		const gitignore = join(root, ".gitignore");
+		try {
+			writeFileSync(gitignore, "", "utf8");
+			const apply = capture();
+			await withAfolTestEnv(async () => {
+				expect(
+					await runUpdateCommand(
+						[
+							"apply",
+							"--reason",
+							"empty backup fixture",
+							"--allow-unbound-context",
+							"--json",
+						],
+						root,
+						apply.io,
+					),
+				).toBe(0);
+			});
+			const batchId =
+				(
+					JSON.parse(apply.stdout[0] ?? "{}") as {
+						data?: { batch_id?: string };
+					}
+				).data?.batch_id ?? "";
+			const row = loadMutationJournalStrict(root).records.find(
+				(record) =>
+					record.kind === "update" &&
+					record.status === "committed" &&
+					record.batchId === batchId &&
+					record.sourcePath === ".gitignore",
+			);
+			if (row?.kind !== "update" || !row.backupPath)
+				throw new Error("missing empty backup fixture");
+			expect(row.beforeExisted).toBe(true);
+			expect(row.beforeDigest).toBe(sha256Hex(Buffer.alloc(0)));
+			expect(readFileSync(row.backupPath)).toEqual(Buffer.alloc(0));
+			const rollback = capture();
+			expect(
+				await runUpdateCommand(
+					[
+						"rollback",
+						"--batch-id",
+						batchId,
+						"--reason",
+						"restore empty",
+						"--json",
+					],
+					root,
+					rollback.io,
+				),
+			).toBe(0);
+			expect(existsSync(gitignore)).toBe(true);
+			expect(readFileSync(gitignore)).toEqual(Buffer.alloc(0));
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("legacy update records remain rollbackable through their byte hashes", async () => {
+		const root = mkRoot();
+		try {
+			const original = readFileSync(join(root, ".agents", "lock.json"));
+			const apply = capture();
+			await withAfolTestEnv(async () => {
+				expect(
+					await runUpdateCommand(
+						[
+							"apply",
+							"--reason",
+							"legacy backup fixture",
+							"--allow-unbound-context",
+							"--json",
+						],
+						root,
+						apply.io,
+					),
+				).toBe(0);
+			});
+			const batchId =
+				(
+					JSON.parse(apply.stdout[0] ?? "{}") as {
+						data?: { batch_id?: string };
+					}
+				).data?.batch_id ?? "";
+			const journalPath = join(
+				root,
+				".afol",
+				"data",
+				"mutations",
+				"mutations.jsonl",
+			);
+			const legacyRecords = loadMutationJournalStrict(root).records.map(
+				(record) => {
+					if (record.kind !== "update" || record.batchId !== batchId)
+						return record;
+					const legacy = { ...record } as Record<string, unknown>;
+					for (const key of [
+						"beforeDigest",
+						"afterDigest",
+						"backupDigest",
+						"beforeMode",
+						"afterMode",
+					])
+						delete legacy[key];
+					return legacy;
+				},
+			);
+			writeFileSync(
+				journalPath,
+				`${legacyRecords.map((record) => JSON.stringify(record)).join("\n")}\n`,
+				"utf8",
+			);
+			const rollback = capture();
+			expect(
+				await runUpdateCommand(
+					[
+						"rollback",
+						"--batch-id",
+						batchId,
+						"--reason",
+						"legacy rollback",
+						"--json",
+					],
+					root,
+					rollback.io,
+				),
+			).toBe(0);
+			expect(readFileSync(join(root, ".agents", "lock.json"))).toEqual(
+				original,
+			);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	for (const key of ["mutations_dir", "mutation_backups_dir", "lock_file"])
+		test(`legacy update refuses to relocate ${key} before preparation`, async () => {
+			const root = mkRoot();
+			try {
+				writeFileSync(
+					join(root, ".agents/config.json"),
+					JSON.stringify({
+						schema_version: 1,
+						paths: { [key]: ".agents/custom" },
+					}),
+				);
+				if (key === "lock_file") {
+					fs.renameSync(
+						join(root, ".agents/lock.json"),
+						join(root, ".agents/custom-lock.json"),
+					);
+					writeFileSync(
+						join(root, ".agents/config.json"),
+						JSON.stringify({
+							schema_version: 1,
+							paths: { lock_file: ".agents/custom-lock.json" },
+						}),
+					);
+				}
+				const result = capture();
+				await withAfolTestEnv(async () => {
+					const code = await runUpdateCommand(
+						[
+							"apply",
+							"--reason",
+							"legacy journal",
+							"--allow-unbound-context",
+							"--json",
+						],
+						root,
+						result.io,
+					);
+					expect(code).not.toBe(0);
+				});
+				expect(result.stdout.join(" ")).toContain("UPDATE_STORAGE_CHANGE");
+				expect(existsSync(join(root, ".afol/config.json"))).toBe(false);
+				expect(existsSync(join(root, ".agents/custom"))).toBe(false);
+				expect(loadMutationJournalStrict(root).records).toEqual([]);
+			} finally {
+				rmSync(root, { recursive: true, force: true });
+			}
+		});
+	for (const resaved of [false, true])
+		test(`legacy lossy UTF-8 backup digests block rollback (resaved ${resaved})`, async () => {
+			const root = mkRoot();
+			const gitignore = join(root, ".gitignore");
+			const original = Buffer.from([0x80]);
+			try {
+				writeFileSync(gitignore, original);
+				const apply = capture();
+				await withAfolTestEnv(async () => {
+					expect(
+						await runUpdateCommand(
+							[
+								"apply",
+								"--reason",
+								"legacy lossy backup fixture",
+								"--allow-unbound-context",
+								"--json",
+							],
+							root,
+							apply.io,
+						),
+					).toBe(0);
+				});
+				const batchId =
+					(
+						JSON.parse(apply.stdout[0] ?? "{}") as {
+							data?: { batch_id?: string };
+						}
+					).data?.batch_id ?? "";
+				const journalPath = join(
+					root,
+					".afol",
+					"data",
+					"mutations",
+					"mutations.jsonl",
+				);
+				const records = loadMutationJournalStrict(root).records.map(
+					(record) => {
+						if (
+							record.kind !== "update" ||
+							record.batchId !== batchId ||
+							record.sourcePath !== ".gitignore"
+						)
+							return record;
+						const legacy = { ...record } as Record<string, unknown>;
+						legacy.beforeHash = sha256Hex(
+							Buffer.from(original.toString("utf8")),
+						);
+						for (const key of [
+							"beforeDigest",
+							"afterDigest",
+							"backupDigest",
+							"beforeMode",
+							"afterMode",
+						])
+							delete legacy[key];
+						return legacy as unknown as MutationRecord;
+					},
+				);
+				const update = records.find(
+					(record) =>
+						record.kind === "update" &&
+						record.batchId === batchId &&
+						record.sourcePath === ".gitignore",
+				);
+				if (update?.kind !== "update" || !update.backupPath)
+					throw new Error("missing legacy lossy backup fixture");
+				writeFileSync(
+					update.backupPath,
+					resaved
+						? Buffer.from(original.toString("utf8"))
+						: Buffer.from([0x81]),
+				);
+				writeFileSync(
+					journalPath,
+					`${records.map((record) => JSON.stringify(record)).join("\n")}\n`,
+					"utf8",
+				);
+				const appliedBytes = readFileSync(gitignore);
+				const rollback = capture();
+				expect(
+					await runUpdateCommand(
+						[
+							"rollback",
+							"--batch-id",
+							batchId,
+							"--reason",
+							"reject ambiguous legacy backup",
+							"--json",
+						],
+						root,
+						rollback.io,
+					),
+				).toBe(4);
+				expect(rollback.stdout.join("\n")).toContain(
+					"rollback-backup-legacy-unverifiable:.gitignore",
+				);
+				expect(readFileSync(gitignore)).toEqual(appliedBytes);
+			} finally {
+				rmSync(root, { recursive: true, force: true });
+			}
+		});
+
+	test("rollback recovers a mixed interrupted apply as one batch", async () => {
+		const root = mkRoot();
+		try {
+			const apply = capture();
+			await withAfolTestEnv(async () => {
+				expect(
+					await runUpdateCommand(
+						[
+							"apply",
+							"--reason",
+							"interrupted apply fixture",
+							"--allow-unbound-context",
+							"--json",
+						],
+						root,
+						apply.io,
+					),
+				).toBe(0);
+			});
+			const batchId =
+				(
+					JSON.parse(apply.stdout[0] ?? "{}") as {
+						data?: { batch_id?: string };
+					}
+				).data?.batch_id ?? "";
+			const journalPath = join(
+				root,
+				".afol",
+				"data",
+				"mutations",
+				"mutations.jsonl",
+			);
+			const records = loadMutationJournalStrict(root).records;
+			const prepared = records.filter(
+				(record) =>
+					record.kind === "update" &&
+					record.status === "prepared" &&
+					record.batchId === batchId,
+			);
+			const journalAfterPrepare = records.filter(
+				(record) =>
+					!(
+						record.kind === "update" &&
+						record.status === "committed" &&
+						record.batchId === batchId
+					),
+			);
+			writeFileSync(
+				journalPath,
+				`${journalAfterPrepare.map((record) => JSON.stringify(record)).join("\n")}\n`,
+				"utf8",
+			);
+			const interruptedTarget = prepared.find(
+				(record) =>
+					record.kind === "update" && record.beforeExisted && record.backupPath,
+			);
+			if (interruptedTarget?.kind !== "update" || !interruptedTarget.backupPath)
+				throw new Error("missing prepared update recovery fixture");
+			writeFileSync(
+				join(root, interruptedTarget.sourcePath),
+				readFileSync(interruptedTarget.backupPath),
+			);
+			const recovery = capture();
+			expect(
+				await runUpdateCommand(
+					[
+						"rollback",
+						"--batch-id",
+						batchId,
+						"--reason",
+						"recover apply",
+						"--json",
+					],
+					root,
+					recovery.io,
+				),
+			).toBe(4);
+			expect(recovery.stdout.join("\n")).toContain("update-batch-not-found");
+			expect(loadMutationJournalStrict(root).issues).toHaveLength(0);
+			for (const record of prepared) {
+				if (record.kind !== "update") continue;
+				const target = join(root, record.sourcePath);
+				if (record.beforeExisted)
+					expect(readFileSync(target)).toEqual(
+						readFileSync(record.backupPath as string),
+					);
+				else expect(existsSync(target)).toBe(false);
+			}
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("real apply recovers a pending managed-file conflict after context gates", async () => {
+		const root = mkRoot();
+		const managedRelative = ".afol/adm/rules/README.md";
+		const managedPath = join(root, managedRelative);
+		const oldBytes = Buffer.from("previous version\n");
+		const journalPath = join(
+			root,
+			".afol",
+			"data",
+			"mutations",
+			"mutations.jsonl",
+		);
+		try {
+			mkdirSync(dirname(managedPath), { recursive: true });
+			writeFileSync(managedPath, oldBytes);
+			const oldHash = sha256Hex(oldBytes);
+			const lock = templateJson<Record<string, unknown>>(".agents/lock.json");
+			lock.revision = "old";
+			lock.managed_hashes = {
+				...(lock.managed_hashes as Record<string, string>),
+				[managedRelative]: oldHash,
+			};
+			const manifest = {
+				version: 1,
+				commands: { status: ["s", "status"] },
+				managed_hashes: { [managedRelative]: oldHash },
+			};
+			writeFileSync(
+				join(root, ".agents", "lock.json"),
+				`${JSON.stringify(lock, null, 2)}\n`,
+				"utf8",
+			);
+			writeFileSync(
+				join(root, ".agents", "manifest.json"),
+				`${JSON.stringify(manifest, null, 2)}\n`,
+				"utf8",
+			);
+			const initial = capture();
+			await withAfolTestEnv(async () => {
+				expect(
+					await runUpdateCommand(
+						[
+							"apply",
+							"--reason",
+							"prepare stale-file recovery",
+							"--allow-unbound-context",
+							"--json",
+						],
+						root,
+						initial.io,
+					),
+				).toBe(0);
+			});
+			const batchId =
+				(
+					JSON.parse(initial.stdout[0] ?? "{}") as {
+						data?: { batch_id?: string };
+					}
+				).data?.batch_id ?? "";
+			const records = loadMutationJournalStrict(root).records;
+			const prepared = records.filter(
+				(record) =>
+					record.kind === "update" &&
+					record.status === "prepared" &&
+					record.batchId === batchId,
+			);
+			writeFileSync(
+				journalPath,
+				`${records
+					.filter(
+						(record) =>
+							!(record.batchId === batchId && record.status !== "prepared"),
+					)
+					.map((record) => JSON.stringify(record))
+					.join("\n")}\n`,
+				"utf8",
+			);
+			const staleRecord = prepared.find(
+				(record) =>
+					record.kind === "update" &&
+					record.sourcePath === managedRelative &&
+					record.backupPath,
+			);
+			if (staleRecord?.kind !== "update" || !staleRecord.backupPath)
+				throw new Error("missing managed-file recovery backup");
+			writeFileSync(managedPath, readFileSync(staleRecord.backupPath));
+			expect(
+				checkTemplateUpdate(root).operations.find(
+					(operation) => operation.path === managedRelative,
+				),
+			).toMatchObject({ kind: "conflict" });
+
+			const unauthorized = capture();
+			const journalBeforeUnauthorizedApply = readFileSync(journalPath);
+			expect(
+				await runUpdateCommand(["apply", "--json"], root, unauthorized.io),
+			).toBe(2);
+			expect(unauthorized.stdout.join("\n")).toContain(
+				"requires --session, --task-id, and --reason",
+			);
+			expect(readFileSync(managedPath)).toEqual(oldBytes);
+			expect(readFileSync(journalPath)).toEqual(journalBeforeUnauthorizedApply);
+
+			const recovered = capture();
+			await withAfolTestEnv(async () => {
+				expect(
+					await runUpdateCommand(
+						[
+							"apply",
+							"--reason",
+							"recover stale-file conflict",
+							"--allow-unbound-context",
+							"--json",
+						],
+						root,
+						recovered.io,
+					),
+				).toBe(0);
+			});
+			expect(readFileSync(managedPath, "utf8")).toBe(
+				templateText(managedRelative),
+			);
+			expect(loadMutationJournalStrict(root).issues).toHaveLength(0);
+			expect(
+				loadMutationJournalStrict(root).records.some(
+					(record) =>
+						record.kind === "update" &&
+						record.status === "rolled_back" &&
+						record.batchId === batchId,
+				),
+			).toBe(true);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("rollback completes a mixed interrupted undo as one batch", async () => {
+		const root = mkRoot();
+		try {
+			const apply = capture();
+			await withAfolTestEnv(async () => {
+				expect(
+					await runUpdateCommand(
+						[
+							"apply",
+							"--reason",
+							"interrupted undo fixture",
+							"--allow-unbound-context",
+							"--json",
+						],
+						root,
+						apply.io,
+					),
+				).toBe(0);
+			});
+			const batchId =
+				(
+					JSON.parse(apply.stdout[0] ?? "{}") as {
+						data?: { batch_id?: string };
+					}
+				).data?.batch_id ?? "";
+			const failedUndo = capture();
+			expect(
+				await runUpdateCommand(
+					[
+						"rollback",
+						"--batch-id",
+						batchId,
+						"--reason",
+						"interrupt undo",
+						"--json",
+					],
+					root,
+					failedUndo.io,
+					{
+						failBeforeJournalAppend: true,
+						failBeforeRollbackJournalAppend: true,
+					},
+				),
+			).toBe(2);
+			const records = loadMutationJournalStrict(root).records;
+			const originalLock = records.find(
+				(record) =>
+					record.kind === "update" &&
+					record.status === "committed" &&
+					record.batchId === batchId &&
+					record.sourcePath === ".agents/lock.json",
+			);
+			if (originalLock?.kind !== "update" || !originalLock.backupPath)
+				throw new Error("missing interrupted undo fixture");
+			writeFileSync(
+				join(root, originalLock.sourcePath),
+				readFileSync(originalLock.backupPath),
+			);
+			const recovered = capture();
+			const recoveredCode = await runUpdateCommand(
+				[
+					"rollback",
+					"--batch-id",
+					batchId,
+					"--reason",
+					"finish undo",
+					"--json",
+				],
+				root,
+				recovered.io,
+			);
+			if (recoveredCode !== 4)
+				throw new Error(
+					recovered.stdout.join("\n") || recovered.stderr.join("\n"),
+				);
+			expect(recovered.stdout.join("\n")).toContain("already-rolled-back");
+			expect(readFileSync(join(root, ".agents", "lock.json"))).toEqual(
+				readFileSync(originalLock.backupPath),
+			);
+			expect(existsSync(join(root, ".afol", "adm", "rules", "README.md"))).toBe(
+				false,
+			);
+			expect(loadMutationJournalStrict(root).issues).toHaveLength(0);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
 	test("apply journals the full prepared batch before a fault and rolls it back", async () => {
 		const root = mkRoot();
 		try {

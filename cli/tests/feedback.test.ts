@@ -1,3 +1,4 @@
+import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -302,6 +303,32 @@ describe("offline feedback backend", () => {
 			const reloaded = getFeedback(report.report_id, local);
 			expect(reloaded?.metadata).toEqual({ malformed: true });
 		} finally {
+			removeTestRoot(root);
+		}
+	});
+
+	test("waits for a transient lock while switching a fresh database to WAL", async () => {
+		const root = mkdtempSync(join(tmpdir(), "feedback-wal-"));
+		const local = env(root);
+		const db = new Database(resolveFeedbackDbPath(local));
+		try {
+			db.exec(
+				"PRAGMA journal_mode=DELETE; CREATE TABLE seed(id INTEGER); BEGIN IMMEDIATE;",
+			);
+			const modulePath = join(process.cwd(), "cli/services/feedback/index.ts");
+			const script = `import {recordFeedback} from ${JSON.stringify(modulePath)}; console.log("ready"); recordFeedback({message:"after lock"},process.env);`;
+			const child = Bun.spawn(["bun", "-e", script], {
+				env: local,
+				stdout: "pipe",
+			});
+			const ready = await child.stdout.getReader().read();
+			expect(new TextDecoder().decode(ready.value)).toContain("ready");
+			await Bun.sleep(100);
+			db.exec("COMMIT");
+			expect(await child.exited).toBe(0);
+			expect(listFeedback(10, local)).toHaveLength(1);
+		} finally {
+			db.close();
 			removeTestRoot(root);
 		}
 	});

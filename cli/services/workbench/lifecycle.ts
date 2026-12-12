@@ -29,6 +29,10 @@ import {
 	countHotPathOperation,
 } from "../hot-path/instrumentation";
 import { atomicWriteText } from "../io/atomic";
+import {
+	assertCreationDirectory,
+	assertReplacementMetadata,
+} from "../io/replacement-metadata";
 import { withSessionLock } from "../io/session-lock";
 import { appendWorkbenchEvent } from "../local-state/workbench-events";
 import type {
@@ -100,6 +104,7 @@ import {
 	verificationRunAuthorizes,
 } from "./verification-runs";
 import {
+	assertArtifactCurrent,
 	type CompletionPolicy,
 	completionPolicyFromNotes,
 	evidenceCompletionAuthorization,
@@ -1144,7 +1149,9 @@ export function newWorkstream(
 	runtime: LifecycleAuxiliaryRuntime = {},
 ): NewWorkstreamResult {
 	return withSessionLock(root, NEW_SESSION_LOCK_SESSION, () => {
-		const wbRoot = resolveProjectPaths(root).abs.wbDir;
+		const { wbDir: wbRoot, activeSessionFile } = resolveProjectPaths(root).abs;
+		assertCreationDirectory(wbRoot);
+		assertReplacementMetadata(activeSessionFile);
 		mkdirSync(wbRoot, { recursive: true });
 
 		const baseSession = `${buildSessionPrefix(new Date())}_${sanitizeTheme(
@@ -2554,18 +2561,11 @@ export function doneTask(
 			authorizingEntry?.artifact &&
 			authorizingEntry.artifact_sha256
 		) {
-			const resolved = resolveProjectPath(root, authorizingEntry.artifact);
-			if (!resolved.ok || !existsSync(resolved.value.path))
-				throw new Error(
-					`Authorizing artifact is missing: ${authorizingEntry.artifact}`,
-				);
-			const currentHash = createHash("sha256")
-				.update(readFileSync(resolved.value.path))
-				.digest("hex");
-			if (currentHash !== authorizingEntry.artifact_sha256)
-				throw new Error(
-					`Authorizing artifact changed after evidence: ${authorizingEntry.artifact}`,
-				);
+			assertArtifactCurrent(
+				root,
+				authorizingEntry.artifact,
+				authorizingEntry.artifact_sha256,
+			);
 		}
 		if (taskState === "done") {
 			return { authorizingEvidenceId: authorization.evidenceId };
@@ -2811,6 +2811,9 @@ export function completeObservedTasks(
 		const deferredEventRecords: Record<string, unknown>[] = [];
 		const { fencingCheck: _fencingCheck, ...commitRuntime } = runtime;
 		const paths = sessionPaths(root, input.session);
+		// A failed batch must be able to restore both files after any append.
+		assertReplacementMetadata(paths.taskPath);
+		assertReplacementMetadata(paths.evidencePath);
 		const originalTask = readFileSync(paths.taskPath, "utf8");
 		const hadEvidence = existsSync(paths.evidencePath);
 		const originalEvidence = hadEvidence
@@ -2968,6 +2971,24 @@ export function closeSession(
 		};
 		const checklistCloseWarnings: string[] = [];
 		if (state.kind === "open") {
+			// Check the whole close before carrying tasks or publishing a report.
+			// A protected file would also reject the compensating write.
+			assertReplacementMetadata(paths.taskPath);
+			if (originalPlan !== undefined) assertReplacementMetadata(paths.planPath);
+			// A canonical summary can be read from a protected log without rewriting it.
+			const knownSummary =
+				summary ||
+				(reportStatus === "missing" && options.allowNoReport
+					? `Report waived: ${options.reason?.trim()}`
+					: logSummary);
+			if (
+				!knownSummary ||
+				canonicalizeLogSummary(originalLog, closeMarkdownText(knownSummary)) !==
+					originalLog
+			)
+				assertReplacementMetadata(paths.logPath);
+			if (reportStatus === "missing" && !options.allowNoReport)
+				assertReplacementMetadata(reportPath);
 			const blockingRows = taskRows.filter((row) =>
 				BLOCKING_STATES.has(row.state),
 			);
@@ -2979,6 +3000,19 @@ export function closeSession(
 					const carryReason = sanitizeCarryOpenReason(reason);
 					if (!carryReason)
 						throw new Error("Missing --reason for close carry-open.");
+					// Detect stale task evidence before creating a continuation. Keep the
+					// post-transfer verification for changes during the handoff.
+					const invalid = verifyWorkbenchTasks(
+						paths.sessionDir,
+						true,
+						root,
+					).issues.find(
+						(issue) => issue.type === "invalid_evidence" && issue.taskId,
+					);
+					if (invalid)
+						throw new Error(
+							`Session ${session} failed strict verification: ${invalid.message}`,
+						);
 					continuationCarryRows = blockingRows;
 					continuationCarryReason = carryReason;
 					const carry = carryOpenMetadata(
@@ -3035,7 +3069,7 @@ export function closeSession(
 					throw new Error(`Session ${session} has no open tasks to carry.`);
 				}
 			}
-			const verification = verifyWorkbenchTasks(paths.sessionDir, true);
+			const verification = verifyWorkbenchTasks(paths.sessionDir, true, root);
 			if (options.admitLegacyBaseline) {
 				const baseline = validLegacyEvidenceBaseline(root);
 				verification.issues = verification.issues.filter(
@@ -3165,7 +3199,7 @@ export function closeSession(
 			// An omitted close event can be recovered after an interrupted auxiliary
 			// write, but only if the durable close is strictly terminally coherent.
 			if (!closeEventRecorded) {
-				const verification = verifyWorkbenchTasks(paths.sessionDir, true);
+				const verification = verifyWorkbenchTasks(paths.sessionDir, true, root);
 				if (options.admitTransitionAdmission) {
 					verification.issues = verification.issues.filter(
 						(issue) =>

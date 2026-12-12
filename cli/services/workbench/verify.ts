@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import {
@@ -5,7 +6,8 @@ import {
 	parseCanonicalStateBoardTasks,
 } from "../local-state/workbench-index";
 import { resolveProjectPaths } from "../project/paths";
-import { loadProjectRoot } from "../project/root";
+import { loadProjectRoot, resolveProjectPath } from "../project/root";
+import { parseTaskLifecycleState } from "./session-lifecycle-state";
 import {
 	readVerificationRunLedgerAtSessionPath,
 	verificationRunRecordsAuthorize,
@@ -725,10 +727,71 @@ export function evidenceCompletionStatus(
 	return evidenceCompletionAuthorization(entries).status;
 }
 
+export function assertArtifactCurrent(
+	root: string,
+	artifact: string,
+	expectedHash: string,
+): void {
+	const resolved = resolveProjectPath(root, artifact);
+	if (
+		!resolved.ok ||
+		!existsSync(resolved.value.path) ||
+		!statSync(resolved.value.path).isFile()
+	)
+		throw new Error(`Authorizing artifact is missing: ${artifact}`);
+	const currentHash = createHash("sha256")
+		.update(readFileSync(resolved.value.path))
+		.digest("hex");
+	if (currentHash !== expectedHash)
+		throw new Error(`Authorizing artifact changed after evidence: ${artifact}`);
+}
+
+function checkOpenArtifact(
+	scope: string,
+	content: string,
+	taskFile: string,
+	artifact: string,
+	hash: unknown,
+	projectRoot?: string,
+) {
+	// An explicitly configured workbench belongs to its caller even when it
+	// lies inside another project. Discover a nested root only for other paths.
+	const owned =
+		projectRoot &&
+		dirname(scope) === resolveProjectPaths(projectRoot).abs.wbDir;
+	const project = owned ? undefined : loadProjectRoot(scope);
+	const root = owned
+		? projectRoot
+		: project?.ok &&
+				(!projectRoot ||
+					resolveProjectPath(
+						projectRoot,
+						relative(projectRoot, project.value.root),
+					).ok)
+			? project.value.root
+			: (projectRoot ?? resolve(scope, "../../.."));
+	const copied = dirname(scope) !== resolveProjectPaths(root).abs.wbDir;
+	const sessionId =
+		copied && basename(taskFile).endsWith("_task_01.md")
+			? basename(taskFile, "_task_01.md")
+			: basename(scope);
+	if (parseTaskLifecycleState(content, taskFile, sessionId).kind === "closed")
+		return;
+	if (
+		(project && !project.ok && project.error.code !== 3) ||
+		(!projectRoot && copied) ||
+		typeof hash !== "string"
+	)
+		throw new Error("Invalid artifact context");
+	assertArtifactCurrent(root, artifact, hash);
+}
+
 function doneTaskEvidenceIssue(
 	task: VerifyTask,
 	entries: EvidenceVerificationEntry[],
 	evidenceScope: string,
+	taskContent: string,
+	projectRoot?: string,
 ): VerifyIssue | null {
 	const attemptEntries = entries.filter(
 		(entry) => (entry.attempt ?? 0) === task.attempt,
@@ -750,6 +813,29 @@ function doneTaskEvidenceIssue(
 		const authorizingEntry = attemptEntries.find(
 			(entry) => entry.id === authorization.evidenceId,
 		);
+		if (
+			task.completionPolicy === "artifact" &&
+			typeof authorizingEntry?.artifact === "string"
+		) {
+			try {
+				checkOpenArtifact(
+					evidenceScope,
+					taskContent,
+					task.file,
+					authorizingEntry.artifact,
+					authorizingEntry.artifact_sha256,
+					projectRoot,
+				);
+			} catch {
+				return {
+					type: "invalid_evidence",
+					taskId: task.id,
+					file: task.file,
+					line: task.line,
+					message: `Task ${task.id} authorizing artifact missing, changed or unverifiable`,
+				};
+			}
+		}
 		if (typeof authorizingEntry?.verification_run_id === "string") {
 			try {
 				const records = readVerificationRunLedgerAtSessionPath(evidenceScope);
@@ -859,6 +945,7 @@ export function verifyTaskText(content: string, file: string): VerifyResult {
 export function verifyWorkbenchTasks(
 	sessionPath: string,
 	strict = false,
+	projectRoot?: string,
 ): VerifyResult {
 	const scanRoot = resolveVerifyScopeRoot(sessionPath);
 	const result = emptyResult(scanRoot, strict);
@@ -915,6 +1002,8 @@ export function verifyWorkbenchTasks(
 					task,
 					scopedEvidence?.byTask.get(task.id) ?? [],
 					evidenceScope,
+					content,
+					projectRoot,
 				);
 				if (issue) {
 					result.issues.push(issue);
@@ -1043,7 +1132,7 @@ export function verifyAllSessions(
 		if (!existsSync(sessionPath)) {
 			continue;
 		}
-		const result = verifyWorkbenchTasks(sessionPath, strict);
+		const result = verifyWorkbenchTasks(sessionPath, strict, root);
 		result.sessionPath = sessionPath;
 		results.push(result);
 	}
