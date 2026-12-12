@@ -270,7 +270,7 @@ function main(): void {
 		]);
 		assertOk(localStateRebuild, "dist local-state rebuild before radar");
 
-		const statusAfterNew = runDist(lifecycleTarget, ["status"]);
+		const statusAfterNew = runDist(lifecycleTarget, ["status", "-S", session]);
 		assertOk(statusAfterNew, "dist status after new");
 		assertContains(statusAfterNew, "dist status after new", [
 			"STATUS: pending",
@@ -325,7 +325,13 @@ function main(): void {
 				"AFOL_SESSION=dotenv-must-not-load\n",
 				"utf8",
 			);
-			start = runDist(lifecycleTarget, ["start", "--task-id", "T-01"]);
+			start = runDist(lifecycleTarget, [
+				"start",
+				"-S",
+				session,
+				"--task-id",
+				"T-01",
+			]);
 		} finally {
 			removeTempEnvFile(lifecycleEnvPath);
 		}
@@ -333,6 +339,8 @@ function main(): void {
 
 		const done = runDist(lifecycleTarget, [
 			"done",
+			"-S",
+			session,
 			"--task-id",
 			"T-01",
 			"--test",
@@ -361,7 +369,7 @@ function main(): void {
 			throw new Error(`evidence doc missing result\n${evidenceDoc}`);
 		}
 
-		const close = runDist(lifecycleTarget, ["close"]);
+		const close = runDist(lifecycleTarget, ["close", "-S", session]);
 		assertOk(close, "dist close");
 
 		if (existsSync(join(lifecycleTarget, ".afol", "wb", ".active_session"))) {
