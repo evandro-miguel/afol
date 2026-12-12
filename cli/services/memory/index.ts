@@ -3,6 +3,7 @@ export {
 	archiveEntry,
 	getEntry,
 	invalidateEntry,
+	isPristineEmptyMemoryTemplate,
 	type MemoryRecallEntry,
 	promoteEntry,
 	proposeEntry,

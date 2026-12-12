@@ -66,6 +66,12 @@ or discard an older transaction. Each move in the record describes
 an intended archive operation. Check both locations before restoring
 anything. An interruption can occur before the rename takes effect.
 
+On a fresh installation, an active record can list `planned_creations`
+and `planned_directories` before writing the first file. They describe
+intent only. Check the actual files before taking action. A path on the
+plan may never have been created. Existing files still require individual
+backups before replacement.
+
 On Linux, AFOL checks managed replacement targets and the update
 journal before writing. It stops with `AFOL_METADATA_UNSUPPORTED` when
 a file has visible extended attributes (including POSIX access ACLs),
@@ -106,6 +112,13 @@ Apply only after reviewing ownership classifications. AFOL journals managed
 mutations and reports conflicts instead of silently replacing project-owned
 files. Never delete `.afol/` wholesale: it contains task, evidence, and
 recovery state.
+
+Installed skills in `.agents/skills/` belong to the project. An update
+preserves those files, even if a new project would receive different
+instructions. To adopt a revision, compare the relevant skill with the same
+file under `src/project-template/.agents/skills/` in the reviewed source
+checkout. Merge the guidance you need, retain project-specific instructions
+and verify the result with `afol skill show <name>` and `afol v project`.
 
 Save the batch ID printed by a real apply. To inspect the request without
 writing, run `afol update rollback --batch-id <id> --reason "<reason>" --dry-run`.

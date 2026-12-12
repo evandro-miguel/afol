@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { checkActiveSessionPointerMutation } from "../drift/checker";
 import { detectSessionHealth } from "../local-state/workbench-index";
-import { readMemory } from "../memory";
+import { isPristineEmptyMemoryTemplate, readMemory } from "../memory";
 import { resolveProjectPaths } from "../project/paths";
 import { checkPstrStale } from "../pstr";
 import { openDb, validateState } from "../state";
@@ -59,7 +59,9 @@ function memoryCheck(root: string, report: SweepReport): void {
 	}
 	const updatedAt = Date.parse(memory.updated_at);
 	const stale =
-		!Number.isFinite(updatedAt) || Date.now() - updatedAt > 30 * DAY_MS;
+		!Number.isFinite(updatedAt) ||
+		(Date.now() - updatedAt > 30 * DAY_MS &&
+			(memory.entries.length > 0 || !isPristineEmptyMemoryTemplate(root)));
 	addCheck(report, 1, stale ? 1 : 0, stale ? ["refresh project memory"] : []);
 }
 

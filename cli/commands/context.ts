@@ -20,7 +20,10 @@ import {
 import type { ContextRetrievalMode } from "../services/context/types";
 import { checkAreaHealth } from "../services/health/checker";
 import { listTopics } from "../services/library/crud";
-import { readMemory } from "../services/memory/crud";
+import {
+	isPristineEmptyMemoryTemplate,
+	readMemory,
+} from "../services/memory/crud";
 import { resolveProjectPaths } from "../services/project/paths";
 import { checkPstrStale, validatePstrIndex } from "../services/pstr/builder";
 import { type CommandIo, createJsonWriters, DEFAULT_IO } from "./io";
@@ -289,7 +292,12 @@ function memoryFreshness(root: string): "fresh" | "stale" | "missing" {
 	if (!memory) return "missing";
 	const updated = Date.parse(memory.updated_at);
 	if (!Number.isFinite(updated)) return "stale";
-	return Date.now() - updated > 30 * 24 * 60 * 60 * 1000 ? "stale" : "fresh";
+	const stale = Date.now() - updated > 30 * 24 * 60 * 60 * 1000;
+	if (!stale) return "fresh";
+	if (memory.entries.length === 0 && isPristineEmptyMemoryTemplate(root)) {
+		return "fresh";
+	}
+	return "stale";
 }
 
 function pstrFreshness(root: string): "fresh" | "stale" | "missing" {
