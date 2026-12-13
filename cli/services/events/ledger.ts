@@ -1134,9 +1134,16 @@ export function readEventLedgerTailRecords(
 			verifyOpenedTarget(path, opened);
 			const size = opened.size;
 			if (size === 0) return [];
-			if (!hasLfTail(fd, size)) throwStrictEventLedgerError(root);
 			const decoder = new TextDecoder("utf-8", { fatal: true });
 			const matches: Record<string, unknown>[] = [];
+			const validationState = {
+				errorCount: 0,
+				warningCount: 0,
+				issues: [] as EventLedgerIssue[],
+				totalIssues: 0,
+				recordCount: 0,
+			};
+			const windowIds = new Set<string>();
 			let end = size;
 			let leftover = Buffer.alloc(0);
 			while (end > 0 && matches.length < options.minRecords) {
@@ -1185,12 +1192,22 @@ export function readEventLedgerTailRecords(
 					} catch {
 						throwStrictEventLedgerError(root);
 					}
+					if (text.trim().length === 0) continue;
 					let parsed: unknown;
 					try {
 						parsed = JSON.parse(text);
 					} catch {
 						throwStrictEventLedgerError(root);
 					}
+					inspectParsedRecord(
+						parsed,
+						0,
+						line.length,
+						validationState,
+						windowIds,
+						[],
+						false,
+					);
 					if (!isRecord(parsed)) continue;
 					if (!options.predicate || options.predicate(parsed)) {
 						matches.unshift(parsed);
@@ -1207,6 +1224,15 @@ export function readEventLedgerTailRecords(
 					} catch {
 						throwStrictEventLedgerError(root);
 					}
+					inspectParsedRecord(
+						parsed,
+						0,
+						leftover.length,
+						validationState,
+						windowIds,
+						[],
+						false,
+					);
 					if (
 						isRecord(parsed) &&
 						(!options.predicate || options.predicate(parsed))
@@ -1214,6 +1240,7 @@ export function readEventLedgerTailRecords(
 						matches.unshift(parsed);
 				}
 			}
+			if (validationState.errorCount > 0) throwStrictEventLedgerError(root);
 			return matches;
 		} finally {
 			closeSync(fd);
