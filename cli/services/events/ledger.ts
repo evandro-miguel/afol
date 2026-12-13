@@ -1216,7 +1216,13 @@ export function readEventLedgerTailRecords(
 				}
 			}
 			if (end === 0 && matches.length < options.minRecords) {
-				const firstLine = leftover.toString("utf8").trim();
+				let firstLineText: string;
+				try {
+					firstLineText = decoder.decode(leftover);
+				} catch {
+					throwStrictEventLedgerError(root);
+				}
+				const firstLine = firstLineText.trim();
 				if (firstLine.length > 0) {
 					let parsed: unknown;
 					try {
