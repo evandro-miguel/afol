@@ -156,6 +156,33 @@ test("fresh bootstrap durably declares all creations once before writing", async
 	}
 });
 
+test.skipIf(process.platform === "win32")(
+	"fresh nested bootstrap syncs every newly created root ancestor",
+	async () => {
+		const base = mkdtempSync(join(tmpdir(), "bootstrap-root-sync-"));
+		const target = join(base, "missing", "nested", "project");
+		const durable = await import("../services/io/durable-sync");
+		const original = durable.syncDirectoryDurablyIfSupported;
+		const synced = new Set<string>();
+		const spy = spyOn(
+			durable,
+			"syncDirectoryDurablyIfSupported",
+		).mockImplementation((path, options) => {
+			synced.add(path);
+			original(path, options);
+		});
+		try {
+			expect(await runBootstrapCommand([target])).toBe(0);
+			expect(synced).toContain(join(base, "missing", "nested"));
+			expect(synced).toContain(join(base, "missing"));
+			expect(synced).toContain(base);
+		} finally {
+			spy.mockRestore();
+			rmSync(base, { recursive: true, force: true });
+		}
+	},
+);
+
 test("a failed final directory sync rolls back the fresh scaffold before indexing", async () => {
 	const root = mkdtempSync(join(tmpdir(), "bootstrap-sync-"));
 	const durable = await import("../services/io/durable-sync");

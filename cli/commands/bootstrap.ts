@@ -277,7 +277,7 @@ function planFreshCreations(
 function ensureTrackedDirectory(
 	transaction: TargetTransaction,
 	path: string,
-): void {
+): string {
 	const missing: string[] = [];
 	let current = resolve(path);
 	while (!existsSync(current)) {
@@ -292,6 +292,7 @@ function ensureTrackedDirectory(
 	}
 	if (missing.some((dir) => !transaction.plannedDirectories?.has(dir)))
 		persistTargetTransaction(transaction);
+	return realpathSync(current);
 }
 
 function backupTargetPath(
@@ -1398,7 +1399,10 @@ export async function runBootstrapCommand(
 				assertCreationDirectory(parsed.targetRoot);
 				transaction = beginTargetTransaction(parsed.targetRoot, runtime);
 				staging = validateTemplateStaging(templateFiles, parsed.targetRoot);
-				ensureTrackedDirectory(transaction, parsed.targetRoot);
+				const targetSyncBoundary = ensureTrackedDirectory(
+					transaction,
+					parsed.targetRoot,
+				);
 				initializeTargetTransaction(transaction);
 				const forcedWrites = parsed.forceManaged ? conflicts : [];
 				const cleanupSources = parsed.cleanupObsolete
@@ -1527,13 +1531,17 @@ export async function runBootstrapCommand(
 					}
 				}
 				if (transaction !== null) {
-					syncParentEntries(transaction.targetRoot, [
-						...transaction.createdPaths,
-						...transaction.moves.flatMap((m) => [
-							m.sourcePath,
-							m.destinationPath,
-						]),
-					]);
+					syncParentEntries(
+						transaction.targetRoot,
+						[
+							...transaction.createdPaths,
+							...transaction.moves.flatMap((m) => [
+								m.sourcePath,
+								m.destinationPath,
+							]),
+						],
+						targetSyncBoundary,
+					);
 					transaction.state = "committed";
 					persistTargetTransaction(transaction);
 					const backupContainer = transaction.container;

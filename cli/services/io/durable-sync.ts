@@ -82,14 +82,18 @@ export function syncDirectoryDurablyIfSupported(
 
 // Include ancestors because a newly created directory also needs its
 // entry in the parent persisted. Absent targets still require a parent sync.
-export function syncParentEntries(root: string, paths: Iterable<string>): void {
-	const boundary = resolve(root);
+export function syncParentEntries(
+	root: string,
+	paths: Iterable<string>,
+	boundary = resolve(root),
+): void {
+	const stop = resolve(boundary);
 	const directories = new Set<string>();
 	for (const path of paths) {
 		let dir = dirname(resolve(path));
 		while (!directories.has(dir)) {
 			directories.add(dir);
-			if (dir === boundary || dirname(dir) === dir) break;
+			if (dir === stop || dirname(dir) === dir) break;
 			dir = dirname(dir);
 		}
 	}
