@@ -36,6 +36,7 @@ import {
 	isValidIanaTimezone,
 	isValidProjectUuid,
 } from "../services/evolution/config";
+import { syncParentEntries } from "../services/io/durable-sync";
 import { withExternalPathLock } from "../services/io/session-lock";
 import { rebuildProjectIndexes } from "../services/local-state/project-indexes";
 import { rebuildWorkBenchIndex } from "../services/local-state/workbench-index";
@@ -1029,6 +1030,18 @@ export async function runBootstrapCommand(
 				if (hasRealMutations) {
 					mkdirSync(parsed.targetRoot, { recursive: true });
 				}
+				const durableMutationPaths = [initialCanonicalTarget];
+				for (const operation of [
+					...writable,
+					...(parsed.forceManaged ? conflicts : []),
+					...mutableBaselinePlan.filter(
+						(operation) => operation.kind === "create",
+					),
+				]) {
+					durableMutationPaths.push(
+						resolveBootstrapWritePath(parsed.targetRoot, operation.path),
+					);
+				}
 				for (const operation of writable) {
 					if (operation.path === ".gitignore") {
 						const target = resolveBootstrapWritePath(
@@ -1103,6 +1116,7 @@ export async function runBootstrapCommand(
 						}
 					}
 				}
+				syncParentEntries(initialCanonicalTarget, durableMutationPaths);
 				const indexOk = buildLocalStateIndexes(parsed.targetRoot, runtime);
 				console.log(
 					indexOk

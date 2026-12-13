@@ -1,5 +1,6 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
+import * as nodeFs from "node:fs";
 import {
 	existsSync,
 	lstatSync,
@@ -1182,6 +1183,42 @@ describe("bootstrap provider-compatible mutable state", () => {
 			rmSync(target, { recursive: true, force: true });
 		}
 	});
+});
+
+describe("bootstrap durability", () => {
+	test.skipIf(process.platform === "win32")(
+		"fsyncs the parent directory when creating a nonexistent target root",
+		async () => {
+			const root = mkdtempSync(join(tmpdir(), "bootstrap-root-durability-"));
+			const target = join(root, "project");
+			const opened = new Map<number, string>();
+			const synced: string[] = [];
+			const originalOpen = nodeFs.openSync;
+			const originalSync = nodeFs.fsyncSync;
+			const openSpy = spyOn(nodeFs, "openSync").mockImplementation(
+				(...args) => {
+					const fd = originalOpen(...args);
+					if (typeof args[0] === "string" && args[1] === "r") {
+						opened.set(fd, args[0]);
+					}
+					return fd;
+				},
+			);
+			const syncSpy = spyOn(nodeFs, "fsyncSync").mockImplementation((fd) => {
+				const path = opened.get(fd);
+				if (path) synced.push(path);
+				return originalSync(fd);
+			});
+			try {
+				expect(await runBootstrapCommand([target])).toBe(0);
+				expect(synced).toContain(root);
+			} finally {
+				openSpy.mockRestore();
+				syncSpy.mockRestore();
+				rmSync(root, { recursive: true, force: true });
+			}
+		},
+	);
 });
 
 describe("bootstrap local-state index build", () => {
