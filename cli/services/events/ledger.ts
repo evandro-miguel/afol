@@ -1077,6 +1077,183 @@ export function readEventLedgerRecordsMatching(
 	return inspection.records;
 }
 
+const TAIL_READ_CHUNK_BYTES = 64 * 1024;
+
+function tailValidationError(
+	code: EventLedgerIssueCode,
+): EventLedgerValidationError {
+	return new EventLedgerValidationError({
+		ok: false,
+		record_count: 0,
+		error_count: 1,
+		warning_count: 0,
+		issues: [{ code, severity: "error" }],
+		omitted_issue_count: 0,
+	});
+}
+
+/**
+ * Read the latest ledger records matching a predicate by scanning the ledger
+ * backwards in fixed-size chunks, stopping as soon as `minRecords` matches
+ * are collected or the start of the file is reached.
+ *
+ * Unlike `readEventLedgerRecords`, this does not validate the whole ledger:
+ * records outside the scanned window are never parsed, so corruption deep in
+ * the ledger is not reported here. Within the scanned window, malformed JSON
+ * and a missing final newline fail with the same validation error a full read
+ * would raise. Matches are returned in forward file order.
+ *
+ * Corruption detected inside the window is re-raised through the strict
+ * full-ledger inspection so the error stays line-aware; corrupt ledgers are
+ * the rare path, so that re-read cost is irrelevant.
+ */
+function throwStrictEventLedgerError(root: string): never {
+	const inspection = inspectEventLedger(root);
+	if (!inspection.ok) throw new EventLedgerValidationError(inspection);
+	throw tailValidationError("EVENT_LEDGER_MALFORMED_JSON");
+}
+
+export function readEventLedgerTailRecords(
+	root: string,
+	options: {
+		minRecords: number;
+		predicate?: (record: Record<string, unknown>) => boolean;
+	},
+): Record<string, unknown>[] {
+	if (!Number.isSafeInteger(options.minRecords) || options.minRecords < 1)
+		throw new Error("minRecords must be a positive integer");
+	const path = resolveEventLedgerPath(root);
+	return withResourceLocks(root, [path], () => {
+		if (resolveEventLedgerPath(root) !== path)
+			throw tailValidationError("EVENT_LEDGER_UNREADABLE");
+		const before = assertSafeSourceFile(path, EVENT_LEDGER_LABEL);
+		if (!before) return [];
+		const fd = openSync(path, safeOpenFlags(fsConstants.O_RDONLY));
+		try {
+			const opened = fstatSync(fd);
+			verifyOpenedTarget(path, opened);
+			const size = opened.size;
+			if (size === 0) return [];
+			const decoder = new TextDecoder("utf-8", { fatal: true });
+			const matches: Record<string, unknown>[] = [];
+			const validationState = {
+				errorCount: 0,
+				warningCount: 0,
+				issues: [] as EventLedgerIssue[],
+				totalIssues: 0,
+				recordCount: 0,
+			};
+			const windowIds = new Set<string>();
+			let end = size;
+			let leftover = Buffer.alloc(0);
+			while (end > 0 && matches.length < options.minRecords) {
+				const start = Math.max(0, end - TAIL_READ_CHUNK_BYTES);
+				const length = end - start;
+				const chunk = Buffer.allocUnsafe(length);
+				let offset = 0;
+				while (offset < length) {
+					const bytesRead = readSync(
+						fd,
+						chunk,
+						offset,
+						length - offset,
+						start + offset,
+					);
+					if (bytesRead === 0)
+						throw new Error("event ledger changed during tail read");
+					offset += bytesRead;
+				}
+				end = start;
+				const data =
+					leftover.length > 0 ? Buffer.concat([chunk, leftover]) : chunk;
+				const firstNewline = data.indexOf(0x0a);
+				if (firstNewline === -1) {
+					leftover = data;
+					continue;
+				}
+				leftover = data.subarray(0, firstNewline);
+				const complete = data.subarray(firstNewline + 1);
+				const lines: Buffer[] = [];
+				let lineStart = 0;
+				for (let index = 0; index < complete.length; index += 1) {
+					if (complete[index] === 0x0a) {
+						lines.push(complete.subarray(lineStart, index));
+						lineStart = index + 1;
+					}
+				}
+				if (lineStart < complete.length)
+					lines.push(complete.subarray(lineStart));
+				for (let index = lines.length - 1; index >= 0; index -= 1) {
+					const line = lines[index];
+					if (!line || line.length === 0) continue;
+					let text: string;
+					try {
+						text = decoder.decode(line);
+					} catch {
+						throwStrictEventLedgerError(root);
+					}
+					if (text.trim().length === 0) continue;
+					let parsed: unknown;
+					try {
+						parsed = JSON.parse(text);
+					} catch {
+						throwStrictEventLedgerError(root);
+					}
+					inspectParsedRecord(
+						parsed,
+						0,
+						line.length,
+						validationState,
+						windowIds,
+						[],
+						false,
+					);
+					if (!isRecord(parsed)) continue;
+					if (!options.predicate || options.predicate(parsed)) {
+						matches.unshift(parsed);
+						if (matches.length >= options.minRecords) break;
+					}
+				}
+			}
+			if (end === 0 && matches.length < options.minRecords) {
+				let firstLineText: string;
+				try {
+					firstLineText = decoder.decode(leftover);
+				} catch {
+					throwStrictEventLedgerError(root);
+				}
+				const firstLine = firstLineText.trim();
+				if (firstLine.length > 0) {
+					let parsed: unknown;
+					try {
+						parsed = JSON.parse(firstLine);
+					} catch {
+						throwStrictEventLedgerError(root);
+					}
+					inspectParsedRecord(
+						parsed,
+						0,
+						leftover.length,
+						validationState,
+						windowIds,
+						[],
+						false,
+					);
+					if (
+						isRecord(parsed) &&
+						(!options.predicate || options.predicate(parsed))
+					)
+						matches.unshift(parsed);
+				}
+			}
+			if (validationState.errorCount > 0) throwStrictEventLedgerError(root);
+			return matches;
+		} finally {
+			closeSync(fd);
+		}
+	});
+}
+
 /**
  * Read the full ledger text under the canonical resource lock after the same
  * validation pass as record reads. Byte-offset paging callers use this so a

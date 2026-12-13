@@ -8,6 +8,7 @@ import {
 	inspectEventLedgerText,
 	readEventLedgerRecords,
 	readEventLedgerRecordsMatching,
+	readEventLedgerTailRecords,
 } from "./ledger";
 
 /**
@@ -127,6 +128,27 @@ export function appendTelemetryEvent(
  */
 export function readTelemetryEvents(root: string): TelemetryEvent[] {
 	return telemetryRecords(readEventLedgerRecords(root));
+}
+
+/**
+ * Read the latest telemetry events matching the given type/session filters by
+ * scanning the ledger backwards, collecting at most `limit` events without
+ * parsing the whole file. Returned in forward file order.
+ */
+export function readLatestTelemetryEvents(
+	root: string,
+	limit: number,
+	filter: { type?: TelemetryEventType | null; session?: string | null } = {},
+): TelemetryEvent[] {
+	return readEventLedgerTailRecords(root, {
+		minRecords: limit,
+		predicate: (record) =>
+			record.schema_version === "1" &&
+			typeof record.event_type === "string" &&
+			typeof record.session_id === "string" &&
+			(filter.type ? record.event_type === filter.type : true) &&
+			(filter.session ? record.session_id === filter.session : true),
+	}) as TelemetryEvent[];
 }
 
 export function parseTelemetryEvents(text: string): TelemetryEvent[] {

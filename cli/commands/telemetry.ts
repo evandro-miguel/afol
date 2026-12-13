@@ -1,6 +1,6 @@
 import { envelopeErr, envelopeOk, stringifyEnvelope } from "../core/envelope";
 import {
-	readTelemetryEvents,
+	readLatestTelemetryEvents,
 	type TelemetryEvent,
 	type TelemetryEventType,
 } from "../services/events/telemetry";
@@ -183,7 +183,13 @@ export async function runTelemetryCommand(
 		const invocation = normalizeInvocation(action, args);
 		const telemetryAction = invocation.action;
 		const parsed = parseArgs(invocation.args);
-		const events = filterEvents(readTelemetryEvents(projectRoot), parsed);
+		const events = filterEvents(
+			readLatestTelemetryEvents(projectRoot, parsed.limit, {
+				type: parsed.type,
+				session: parsed.session,
+			}),
+			parsed,
+		);
 		if (telemetryAction === "query") {
 			if (parsed.json)
 				emitJson(io, "telemetry.query", { events, count: events.length });
