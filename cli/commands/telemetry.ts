@@ -93,9 +93,12 @@ function parseArgs(args: string[]): ParsedArgs {
 		if (value === "--limit") {
 			if (!next || next.startsWith("-"))
 				throw new Error("Missing value for --limit.");
+			if (!/^\d+$/.test(next)) {
+				throw new Error("--limit must be an integer between 1 and 1000.");
+			}
 			const limit = Number.parseInt(next, 10);
 			if (!Number.isFinite(limit) || limit < 1 || limit > 1000) {
-				throw new Error("--limit must be between 1 and 1000.");
+				throw new Error("--limit must be an integer between 1 and 1000.");
 			}
 			parsed.limit = limit;
 			index += 1;

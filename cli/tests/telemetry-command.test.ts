@@ -197,6 +197,31 @@ describe("telemetry command", () => {
 		}
 	});
 
+	test("query rejects a malformed --limit value", async () => {
+		const root = mkRoot();
+		try {
+			for (const bad of ["1garbage", "abc", "1.5", "0", "1001"]) {
+				const captured = captureIo();
+				expect(
+					await runTelemetryCommand(
+						"query",
+						["--limit", bad],
+						root,
+						captured.io,
+					),
+				).toBe(2);
+				expect(captured.stderr.join("\n")).toContain("--limit");
+			}
+
+			const valid = captureIo();
+			expect(
+				await runTelemetryCommand("query", ["--limit", "5"], root, valid.io),
+			).toBe(0);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
 	test("export defaults to an envelope unless jsonl is requested", async () => {
 		const root = mkRoot();
 		try {
