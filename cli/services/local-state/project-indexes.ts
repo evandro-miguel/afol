@@ -2,12 +2,15 @@ import { spawnSync } from "node:child_process";
 import {
 	type Dirent,
 	existsSync,
+	lstatSync,
 	mkdirSync,
 	readdirSync,
 	readFileSync,
+	type Stats,
 	statSync,
 } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
+import { toPosixPath } from "../../core/file-paths";
 import { listRules, type RuleEntry } from "../catalog/rules";
 import { listSkills, type SkillEntry } from "../catalog/skills";
 import { atomicWriteText } from "../io/atomic";
@@ -184,7 +187,7 @@ function writeSnapshot<T>(path: string, snapshot: T): T {
 }
 
 function toRelativeProjectPath(projectRoot: string, pathValue: string): string {
-	return relative(projectRoot, pathValue).replace(/\\/g, "/");
+	return toPosixPath(relative(projectRoot, pathValue));
 }
 
 function sortByPath<T extends { path: string }>(entries: T[]): T[] {
@@ -279,7 +282,7 @@ function isDirectoryExcluded(
 	projectPaths = resolveProjectPaths(projectRoot),
 ): boolean {
 	return isNormalizedDirectoryExcluded(
-		toRelativeProjectPath(projectRoot, directoryPath).replace(/\\/g, "/"),
+		toRelativeProjectPath(projectRoot, directoryPath),
 		projectPaths,
 	);
 }
@@ -295,6 +298,11 @@ function isNormalizedFileExcluded(normalizedPath: string): boolean {
 function isFileExcluded(projectRoot: string, filePath: string): boolean {
 	return isNormalizedFileExcluded(toRelativeProjectPath(projectRoot, filePath));
 }
+
+type FileIndexCandidate = {
+	path: string;
+	stats?: Stats;
+};
 
 function collectFilesUnder(
 	root: string,
@@ -362,7 +370,10 @@ function parentDirectoryPath(relativePath: string): string {
 	return separator === -1 ? "." : relativePath.slice(0, separator);
 }
 
-function collectFileIndexFiles(projectRoot: string, sorted = true): string[] {
+function collectFileIndexFiles(
+	projectRoot: string,
+	sorted = true,
+): FileIndexCandidate[] {
 	// Select Git membership before traversal: ignored runtime trees may be
 	// unreadable, private, or enormous and must never be entered just to filter later.
 	const gitFiles = listGitFilesForIndex(projectRoot);
@@ -393,8 +404,16 @@ function collectFileIndexFiles(projectRoot: string, sorted = true): string[] {
 				}
 				return true;
 			})
-			.map((relativePath) => resolve(projectRoot, relativePath));
-		return sorted ? files.sort((a, b) => a.localeCompare(b)) : files;
+			.flatMap((relativePath) => {
+				const path = resolve(projectRoot, relativePath);
+				try {
+					const stats = lstatSync(path);
+					return stats.isFile() ? [{ path, stats }] : [];
+				} catch {
+					return [];
+				}
+			});
+		return sorted ? files.sort((a, b) => a.path.localeCompare(b.path)) : files;
 	}
 	return collectFilesUnder(
 		projectRoot,
@@ -403,7 +422,7 @@ function collectFileIndexFiles(projectRoot: string, sorted = true): string[] {
 		sorted,
 		undefined,
 		projectPaths,
-	);
+	).map((path) => ({ path }));
 }
 
 function listGitFilesForIndex(projectRoot: string): Set<string> | null {
@@ -436,7 +455,7 @@ function listGitFilesForIndex(projectRoot: string): Set<string> | null {
 		filesResult.stdout
 			.split("\0")
 			.filter(Boolean)
-			.map((filePath) => filePath.replace(/\\/g, "/")),
+			.map((filePath) => filePath),
 	);
 }
 
@@ -500,8 +519,15 @@ function latestSpecsSource(root: string): number {
 }
 
 function latestFilesSource(root: string): number {
-	const files = collectFileIndexFiles(root, false);
-	return sourceLatestFromPaths(files);
+	let latest = 0;
+	for (const file of collectFileIndexFiles(root, false)) {
+		try {
+			latest = Math.max(latest, (file.stats ?? statSync(file.path)).mtimeMs);
+		} catch {
+			// Ignore files that disappear during validation.
+		}
+	}
+	return latest;
 }
 
 function isIsoDate(value: unknown): boolean {
@@ -719,13 +745,13 @@ export function validateSpecsIndex(root: string): ValidationResult {
 
 export function rebuildFilesIndex(root: string): FilesIndexSnapshot {
 	const files = sortByPath(
-		collectFileIndexFiles(root).map((filePath) => {
-			const stats = statSync(filePath);
+		collectFileIndexFiles(root).map((file) => {
+			const stats = file.stats ?? statSync(file.path);
 			return {
-				path: toRelativeProjectPath(root, filePath),
+				path: toRelativeProjectPath(root, file.path),
 				bytes: stats.size,
-				touched_at: parseTouchedAt(filePath),
-				extension: extname(filePath).replace(/^\./, ""),
+				touched_at: stats.mtime.toISOString(),
+				extension: extname(file.path).replace(/^\./, ""),
 			};
 		}),
 	);
