@@ -1596,6 +1596,29 @@ describe("local-state project indexer", () => {
 	});
 
 	test.skipIf(process.platform === "win32")(
+		"files index rebuild fails instead of truncating unreadable tracked files",
+		() => {
+			const root = buildFixture();
+			const blocked = join(root, "blocked");
+			try {
+				mkdirSync(blocked, { recursive: true });
+				writeFileSync(join(blocked, "payload.txt"), "payload", "utf8");
+				expect(spawnSync("git", ["init", "-q"], { cwd: root }).status).toBe(0);
+				expect(
+					spawnSync("git", ["add", "blocked/payload.txt"], { cwd: root })
+						.status,
+				).toBe(0);
+				chmodSync(blocked, 0o000);
+
+				expect(() => rebuildFilesIndex(root)).toThrow();
+			} finally {
+				chmodSync(blocked, 0o700);
+				rmSync(root, { recursive: true, force: true });
+			}
+		},
+	);
+
+	test.skipIf(process.platform === "win32")(
 		"files index preserves literal backslashes in POSIX filenames",
 		() => {
 			const root = buildFixture();

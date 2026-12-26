@@ -304,6 +304,15 @@ type FileIndexCandidate = {
 	stats?: Stats;
 };
 
+function isMissingPathError(error: unknown): boolean {
+	return (
+		typeof error === "object" &&
+		error !== null &&
+		"code" in error &&
+		["ENOENT", "ENOTDIR"].includes((error as { code?: unknown }).code as string)
+	);
+}
+
 function collectFilesUnder(
 	root: string,
 	startPath: string,
@@ -409,8 +418,8 @@ function collectFileIndexFiles(
 				try {
 					const stats = lstatSync(path);
 					return stats.isFile() ? [{ path, stats }] : [];
-				} catch {
-					return [];
+				} catch (error) {
+					return isMissingPathError(error) ? [] : [{ path }];
 				}
 			});
 		return sorted ? files.sort((a, b) => a.path.localeCompare(b.path)) : files;
