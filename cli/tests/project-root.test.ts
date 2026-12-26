@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import {
 	mkdirSync,
 	mkdtempSync,
+	readFileSync,
 	realpathSync,
 	rmSync,
 	symlinkSync,
@@ -11,7 +12,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadJsonObject, loadYamlObject } from "../core/schema";
-import { resolveProjectPaths } from "../services/project/paths";
+import {
+	resolveProjectPaths,
+	withProjectPathResolutionCache,
+} from "../services/project/paths";
 import {
 	loadProjectRoot,
 	resolveProjectPath,
@@ -60,6 +64,33 @@ describe("project root loader", () => {
 			expect(paths.abs.admDir).toBe(join(root, ".afol/adm"));
 			expect(paths.abs.stateDb).toBe(join(root, ".afol/state/afol.db"));
 			expect(paths.abs.memoryFile).toBe(join(root, ".afol/memory/memory.md"));
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("scopes project path resolution cache to one read-only operation", () => {
+		const root = mkProjectRoot("path-resolution-cache");
+		try {
+			const configPath = join(root, ".afol", "config.json");
+			withProjectPathResolutionCache(() => {
+				const initial = resolveProjectPaths(root);
+				expect(initial.memoryFile).toBe(".afol/memory/memory.md");
+
+				const config = JSON.parse(readFileSync(configPath, "utf8")) as Record<
+					string,
+					unknown
+				>;
+				config.paths = { memory_file: ".afol/memory/changed.md" };
+				writeFileSync(configPath, JSON.stringify(config), "utf8");
+
+				expect(resolveProjectPaths(root).memoryFile).toBe(
+					".afol/memory/memory.md",
+				);
+			});
+			expect(resolveProjectPaths(root).memoryFile).toBe(
+				".afol/memory/changed.md",
+			);
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}

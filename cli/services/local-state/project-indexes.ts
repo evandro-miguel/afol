@@ -199,36 +199,24 @@ function sortByName<T extends { name: string }>(entries: T[]): T[] {
 	return [...entries].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-function uniqueSorted(items: string[]): string[] {
-	return [...new Set(items)].sort();
-}
-
 function sourceLatestFromPaths(paths: string[]): number {
 	let latest = 0;
 
 	for (const sourcePath of paths) {
-		if (!existsSync(sourcePath)) {
-			continue;
-		}
 		try {
 			latest = Math.max(latest, statSync(sourcePath).mtimeMs);
 		} catch {
-			// Ignore paths that disappear during a rebuild.
+			// Ignore missing paths and paths that disappear during validation.
 		}
 	}
 
 	return latest;
 }
 
-function isDirectoryExcluded(
-	projectRoot: string,
-	directoryPath: string,
-	projectPaths = resolveProjectPaths(projectRoot),
+function isNormalizedDirectoryExcluded(
+	normalizedPath: string,
+	projectPaths: ReturnType<typeof resolveProjectPaths>,
 ): boolean {
-	const normalizedPath = toRelativeProjectPath(
-		projectRoot,
-		directoryPath,
-	).replace(/\\/g, "/");
 	const pathMatches = (base: string): boolean =>
 		normalizedPath === base || normalizedPath.startsWith(`${base}/`);
 	const allowedOperationalRoots = [
@@ -285,13 +273,27 @@ function isDirectoryExcluded(
 	);
 }
 
-function isFileExcluded(projectRoot: string, filePath: string): boolean {
-	const normalizedPath = toRelativeProjectPath(projectRoot, filePath);
+function isDirectoryExcluded(
+	projectRoot: string,
+	directoryPath: string,
+	projectPaths = resolveProjectPaths(projectRoot),
+): boolean {
+	return isNormalizedDirectoryExcluded(
+		toRelativeProjectPath(projectRoot, directoryPath).replace(/\\/g, "/"),
+		projectPaths,
+	);
+}
+
+function isNormalizedFileExcluded(normalizedPath: string): boolean {
 	const segments = normalizedPath.split("/");
 	return (
 		FILE_INDEX_EXCLUDED_PATHS.has(normalizedPath) ||
 		segments.some((segment) => isSensitiveFileIndexSegment(segment))
 	);
+}
+
+function isFileExcluded(projectRoot: string, filePath: string): boolean {
+	return isNormalizedFileExcluded(toRelativeProjectPath(projectRoot, filePath));
 }
 
 function collectFilesUnder(
@@ -300,6 +302,7 @@ function collectFilesUnder(
 	predicate: (entry: Dirent, relativePath: string, fullPath: string) => boolean,
 	sorted = true,
 	includeDirectory?: (relativePath: string) => boolean,
+	projectPaths = resolveProjectPaths(root),
 ): string[] {
 	const startRoot = resolve(root, startPath);
 	if (!existsSync(startRoot)) {
@@ -308,8 +311,6 @@ function collectFilesUnder(
 
 	const out: string[] = [];
 	const stack: string[] = [startRoot];
-	const projectPaths = resolveProjectPaths(root);
-
 	while (stack.length > 0) {
 		const current = stack.pop();
 		if (!current) {
@@ -356,26 +357,52 @@ function collectSpecFiles(projectRoot: string): string[] {
 	);
 }
 
+function parentDirectoryPath(relativePath: string): string {
+	const separator = relativePath.lastIndexOf("/");
+	return separator === -1 ? "." : relativePath.slice(0, separator);
+}
+
 function collectFileIndexFiles(projectRoot: string, sorted = true): string[] {
 	// Select Git membership before traversal: ignored runtime trees may be
 	// unreadable, private, or enormous and must never be entered just to filter later.
 	const gitFiles = listGitFilesForIndex(projectRoot);
-	const gitDirectories = new Set<string>();
-	for (const filePath of gitFiles ?? []) {
-		let directory = dirname(filePath);
-		while (directory !== "." && !gitDirectories.has(directory)) {
-			gitDirectories.add(directory);
-			directory = dirname(directory);
-		}
+	const projectPaths = resolveProjectPaths(projectRoot);
+	if (gitFiles !== null) {
+		const directoryExclusions = new Map<string, boolean>();
+		const directoryExcluded = (directory: string): boolean => {
+			let excluded = directoryExclusions.get(directory);
+			if (excluded === undefined) {
+				excluded = isNormalizedDirectoryExcluded(directory, projectPaths);
+				directoryExclusions.set(directory, excluded);
+			}
+			return excluded;
+		};
+		const files = [...gitFiles]
+			.filter((relativePath) => {
+				if (isNormalizedFileExcluded(relativePath)) {
+					return false;
+				}
+				for (
+					let parent = parentDirectoryPath(relativePath);
+					parent !== ".";
+					parent = parentDirectoryPath(parent)
+				) {
+					if (directoryExcluded(parent)) {
+						return false;
+					}
+				}
+				return true;
+			})
+			.map((relativePath) => resolve(projectRoot, relativePath));
+		return sorted ? files.sort((a, b) => a.localeCompare(b)) : files;
 	}
 	return collectFilesUnder(
 		projectRoot,
 		".",
-		(_entry, relativePath) => gitFiles === null || gitFiles.has(relativePath),
+		() => true,
 		sorted,
-		gitFiles === null
-			? undefined
-			: (relativePath) => gitDirectories.has(relativePath),
+		undefined,
+		projectPaths,
 	);
 }
 
@@ -443,20 +470,15 @@ function frontmatterFrom(content: string): Record<string, string> {
 	return out;
 }
 
-function collectSourceFiles(paths: string[]): string[] {
-	return uniqueSorted(paths.filter((path) => existsSync(path)));
-}
-
 function latestRulesSource(root: string): number {
 	const rulesRoot = resolveProjectPaths(root).abs.rulesDir;
 	const rules = listRules(root);
 	const rulePaths = rules.map((rule) => join(root, rule.path));
-	const sourcePaths = collectSourceFiles([
+	return sourceLatestFromPaths([
 		rulesRoot,
 		join(rulesRoot, "index.json"),
 		...rulePaths,
 	]);
-	return sourceLatestFromPaths(sourcePaths);
 }
 
 function latestSkillsSource(root: string): number {
@@ -468,19 +490,18 @@ function latestSkillsSource(root: string): number {
 			dirname(join(root, skill.path)),
 		])
 		.concat(skillsRoot);
-	const sourcePaths = collectSourceFiles(skillPaths);
-	return sourceLatestFromPaths(sourcePaths);
+	return sourceLatestFromPaths(skillPaths);
 }
 
 function latestSpecsSource(root: string): number {
 	const specsPath = join(root, ".afol", "adm", "specs");
 	const specs = collectSpecFiles(root);
-	return sourceLatestFromPaths(collectSourceFiles([specsPath, ...specs]));
+	return sourceLatestFromPaths([specsPath, ...specs]);
 }
 
 function latestFilesSource(root: string): number {
 	const files = collectFileIndexFiles(root, false);
-	return sourceLatestFromPaths(collectSourceFiles([...files]));
+	return sourceLatestFromPaths(files);
 }
 
 function isIsoDate(value: unknown): boolean {
