@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { loadJsonObject, type SchemaObject } from "../../core/schema";
@@ -49,6 +50,26 @@ type ProjectPathConfig = {
 export type ResolvedProjectPaths = ProjectPathConfig & {
 	abs: ProjectPathConfig;
 };
+
+type ProjectPathsCache = Map<string, ResolvedProjectPaths>;
+
+const projectPathsCacheStorage = new AsyncLocalStorage<ProjectPathsCache>();
+
+/**
+ * Run a bounded read-only operation with repeated project path resolution reused.
+ * The cache is scoped by AsyncLocalStorage, so concurrent operations cannot share
+ * stale project state. Callers must not mutate the returned path objects.
+ */
+export function withProjectPathResolutionCache<T>(callback: () => T): T {
+	if (projectPathsCacheStorage.getStore()) {
+		return callback();
+	}
+	return projectPathsCacheStorage.run(new Map(), callback);
+}
+
+function cachedProjectPaths(paths: ResolvedProjectPaths): ResolvedProjectPaths {
+	return { ...paths, abs: { ...paths.abs } };
+}
 
 function isMissingPathError(error: unknown): boolean {
 	return (
@@ -262,7 +283,20 @@ function absolute(root: string, paths: ProjectPathConfig): ProjectPathConfig {
 
 export function resolveProjectPaths(root: string): ResolvedProjectPaths {
 	const projectRoot = realpathSync(root);
-	return resolvePathsFromConfig(projectRoot, readProjectConfig(projectRoot));
+	const cache = projectPathsCacheStorage.getStore();
+	if (!cache) {
+		return resolvePathsFromConfig(projectRoot, readProjectConfig(projectRoot));
+	}
+	const cached = cache.get(projectRoot);
+	if (cached) {
+		return cachedProjectPaths(cached);
+	}
+	const resolved = resolvePathsFromConfig(
+		projectRoot,
+		readProjectConfig(projectRoot),
+	);
+	cache.set(projectRoot, resolved);
+	return cachedProjectPaths(resolved);
 }
 
 export function resolvePathsFromConfig(

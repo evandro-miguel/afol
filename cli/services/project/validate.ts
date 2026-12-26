@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { loadJsonObject } from "../../core/schema";
 import {
 	scanTemplateForbiddenPaths,
-	scanTemplateToolchainClaims,
+	scanTemplateToolchainClaimsAsync,
 	TEMPLATE_ROOT,
 } from "../../schemas/template-policy";
 import { ADAPTER_IDS, describeAdapter } from "../adapter/antigravity";
@@ -24,7 +24,11 @@ import {
 	admitsLegacyEvidenceIssue,
 	validLegacyEvidenceBaseline,
 } from "./legacy-evidence-baseline";
-import { resolveProjectConfigPath, resolveProjectPaths } from "./paths";
+import {
+	resolveProjectConfigPath,
+	resolveProjectPaths,
+	withProjectPathResolutionCache,
+} from "./paths";
 import { inspectSessionArtifactLocations } from "./session-artifacts";
 import {
 	collectFreshnessReportFast,
@@ -515,11 +519,11 @@ function validateSpecsMarkdownIndex(projectRoot: string): {
 	return { ok: true, message: `ok ${indexPath}` };
 }
 
-export async function validateProjectStructure(
+async function validateProjectStructureUncached(
 	projectRoot: string,
 	options?: ProjectValidationOptions,
 ): Promise<ProjectValidationReport> {
-	const toolchainClaims = scanTemplateToolchainClaims();
+	const toolchainClaimsPromise = scanTemplateToolchainClaimsAsync();
 	const projectPaths = resolveProjectPaths(projectRoot);
 	const eventLedger = inspectEventLedger(projectRoot);
 	const freshness = collectFreshnessReportFast(projectRoot, {
@@ -691,9 +695,9 @@ export async function validateProjectStructure(
 				message: warnings.map((w) => w.message).join("; "),
 			};
 		})(),
-		(() => {
+		await (async () => {
 			// Toolchain claims check — only CRITICAL failures cause validate to fail
-			const claims = toolchainClaims;
+			const claims = await toolchainClaimsPromise;
 			const missing = claims.filter((c) => !c.available);
 			const criticalMissing = missing.filter((c) => c.critical);
 			if (missing.length === 0) {
@@ -736,4 +740,13 @@ export async function validateProjectStructure(
 		ok: effectiveChecks.every((check) => check.ok),
 		checks: effectiveChecks,
 	};
+}
+
+export async function validateProjectStructure(
+	projectRoot: string,
+	options?: ProjectValidationOptions,
+): Promise<ProjectValidationReport> {
+	return withProjectPathResolutionCache(() =>
+		validateProjectStructureUncached(projectRoot, options),
+	);
 }

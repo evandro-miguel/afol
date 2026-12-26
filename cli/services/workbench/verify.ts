@@ -946,8 +946,9 @@ export function verifyWorkbenchTasks(
 	sessionPath: string,
 	strict = false,
 	projectRoot?: string,
+	options?: { scopeRoot?: string },
 ): VerifyResult {
-	const scanRoot = resolveVerifyScopeRoot(sessionPath);
+	const scanRoot = options?.scopeRoot ?? resolveVerifyScopeRoot(sessionPath);
 	const result = emptyResult(scanRoot, strict);
 
 	if (!existsSync(scanRoot)) {
@@ -1132,7 +1133,9 @@ export function verifyAllSessions(
 		if (!existsSync(sessionPath)) {
 			continue;
 		}
-		const result = verifyWorkbenchTasks(sessionPath, strict, root);
+		const result = verifyWorkbenchTasks(sessionPath, strict, root, {
+			scopeRoot: sessionPath,
+		});
 		result.sessionPath = sessionPath;
 		results.push(result);
 	}

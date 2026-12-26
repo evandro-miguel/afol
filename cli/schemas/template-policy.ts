@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Glob } from "bun";
@@ -224,6 +224,49 @@ export function scanTemplateToolchainClaims(): ToolchainClaim[] {
 			stdio: "ignore",
 			timeout: 5000,
 		});
+		if (toolProbeSucceeded(result)) {
+			return { tool, available: true, critical };
+		}
+		return {
+			tool,
+			available: false,
+			critical,
+			error: `"${tool}" not found in PATH or not responding`,
+		};
+	});
+}
+
+function probeTool(tool: string): Promise<ToolProbeResult> {
+	return new Promise((resolve) => {
+		let settled = false;
+		const finish = (result: ToolProbeResult) => {
+			if (settled) return;
+			settled = true;
+			clearTimeout(timeout);
+			resolve(result);
+		};
+		const child = spawn(tool, ["--version"], { stdio: "ignore" });
+		const timeout = setTimeout(() => {
+			child.kill();
+			finish({ status: null, signal: "SIGTERM" });
+		}, 5000);
+		child.once("error", () => finish({ status: null, signal: null }));
+		child.once("close", (status, signal) => finish({ status, signal }));
+	});
+}
+
+/** Concurrent probe for callers that can overlap validation work with subprocess startup. */
+export async function scanTemplateToolchainClaimsAsync(): Promise<
+	ToolchainClaim[]
+> {
+	const results = await Promise.all(
+		CLAIMED_TOOLS.map(async (tool) => ({
+			tool,
+			critical: tool === "bun",
+			result: await probeTool(tool),
+		})),
+	);
+	return results.map(({ tool, critical, result }): ToolchainClaim => {
 		if (toolProbeSucceeded(result)) {
 			return { tool, available: true, critical };
 		}

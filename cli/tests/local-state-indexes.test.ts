@@ -1563,6 +1563,78 @@ describe("local-state project indexer", () => {
 		}
 	});
 
+	test("files index rebuild skips deleted tracked files and gitlinks", () => {
+		const root = buildFixture();
+		try {
+			writeFileSync(join(root, "deleted.txt"), "deleted", "utf8");
+			mkdirSync(join(root, "submodule"), { recursive: true });
+			expect(spawnSync("git", ["init", "-q"], { cwd: root }).status).toBe(0);
+			expect(
+				spawnSync("git", ["add", "deleted.txt"], { cwd: root }).status,
+			).toBe(0);
+			rmSync(join(root, "deleted.txt"));
+			expect(
+				spawnSync(
+					"git",
+					[
+						"update-index",
+						"--add",
+						"--cacheinfo",
+						"160000,1111111111111111111111111111111111111111,submodule",
+					],
+					{ cwd: root },
+				).status,
+			).toBe(0);
+
+			const snapshot = rebuildFilesIndex(root);
+			const paths = snapshot.files.map((entry) => entry.path);
+			expect(paths).not.toContain("deleted.txt");
+			expect(paths).not.toContain("submodule");
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test.skipIf(process.platform === "win32")(
+		"files index rebuild fails instead of truncating unreadable tracked files",
+		() => {
+			const root = buildFixture();
+			const blocked = join(root, "blocked");
+			try {
+				mkdirSync(blocked, { recursive: true });
+				writeFileSync(join(blocked, "payload.txt"), "payload", "utf8");
+				expect(spawnSync("git", ["init", "-q"], { cwd: root }).status).toBe(0);
+				expect(
+					spawnSync("git", ["add", "blocked/payload.txt"], { cwd: root })
+						.status,
+				).toBe(0);
+				chmodSync(blocked, 0o000);
+
+				expect(() => rebuildFilesIndex(root)).toThrow();
+			} finally {
+				chmodSync(blocked, 0o700);
+				rmSync(root, { recursive: true, force: true });
+			}
+		},
+	);
+
+	test.skipIf(process.platform === "win32")(
+		"files index preserves literal backslashes in POSIX filenames",
+		() => {
+			const root = buildFixture();
+			try {
+				const fileName = "literal\\file.txt";
+				writeFileSync(join(root, fileName), "backslash", "utf8");
+				expect(spawnSync("git", ["init", "-q"], { cwd: root }).status).toBe(0);
+
+				const snapshot = rebuildFilesIndex(root);
+				expect(snapshot.files.map((entry) => entry.path)).toContain(fileName);
+			} finally {
+				rmSync(root, { recursive: true, force: true });
+			}
+		},
+	);
+
 	test("files index prunes ignored directories before attempting an unreadable traversal", () => {
 		const root = buildFixture();
 		const blocked = join(root, "ignored-runtime");
