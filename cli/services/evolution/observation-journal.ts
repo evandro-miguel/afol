@@ -37,6 +37,7 @@ import {
 import { writeEvolutionProjectionCheckpoint } from "./projection-checkpoint";
 import {
 	clearProjectionWatermark,
+	journalTailFingerprint,
 	writeProjectionWatermark,
 } from "./projection-watermark";
 import {
@@ -716,6 +717,31 @@ function replayObservationProjection(
 	}).immediate();
 }
 
+/**
+ * The watermark stores the journal tip fingerprint observed when the
+ * projection was last written. When it still matches the journal on disk,
+ * the projection already reflects every event and a full delete-and-reinsert
+ * replay would rewrite identical rows, so callers can skip it.
+ */
+function observationProjectionMatchesJournal(
+	db: Database,
+	path: string,
+): boolean {
+	const current = journalTailFingerprint(path);
+	if (!current) return false;
+	const row = db
+		.query("SELECT value FROM evolution_metadata WHERE key = ?")
+		.get("observation_journal_watermark") as { value?: unknown } | null;
+	if (!row) return false;
+	try {
+		return (
+			JSON.stringify(JSON.parse(String(row.value))) === JSON.stringify(current)
+		);
+	} catch {
+		return false;
+	}
+}
+
 function appendUnlocked(input: AppendObservationJournalInput): {
 	event: ObservationJournalEvent;
 	appended: boolean;
@@ -752,7 +778,7 @@ function appendUnlocked(input: AppendObservationJournalInput): {
 		input.projectId,
 		context.evolutionEventsDir,
 	);
-	if (input.db)
+	if (input.db && !observationProjectionMatchesJournal(input.db, path))
 		replayObservationProjection(
 			input.db,
 			input.projectId,
@@ -934,7 +960,7 @@ export function appendRecurrenceDecisionReceipt(
 			input.projectId,
 			context.evolutionEventsDir,
 		);
-		if (input.db)
+		if (input.db && !observationProjectionMatchesJournal(input.db, path))
 			replayObservationProjection(
 				input.db,
 				input.projectId,
