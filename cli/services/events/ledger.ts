@@ -172,6 +172,67 @@ function sameSnapshot(
 	);
 }
 
+type EventLedgerSnapshotIdentity = {
+	dev: string;
+	ino: string;
+	size: number;
+	mtimeMs: number;
+	ctimeMs: number;
+};
+
+type ValidatedEventLedgerCacheEntry = {
+	identity: EventLedgerSnapshotIdentity;
+	recordCount: number;
+	ids: Set<string>;
+};
+
+// Validation metadata is reusable only while the exact file snapshot matches;
+// append re-proves that snapshot before writing, otherwise validation falls back.
+const MAX_VALIDATED_LEDGER_CACHE_ENTRIES = 8;
+const validatedEventLedgerCache = new Map<
+	string,
+	ValidatedEventLedgerCacheEntry
+>();
+
+function snapshotIdentity(
+	stat: ReturnType<typeof fstatSync>,
+): EventLedgerSnapshotIdentity {
+	return {
+		dev: String(stat.dev),
+		ino: String(stat.ino),
+		size: Number(stat.size),
+		mtimeMs: Number(stat.mtimeMs),
+		ctimeMs: Number(stat.ctimeMs),
+	};
+}
+
+function sameSnapshotIdentity(
+	identity: EventLedgerSnapshotIdentity,
+	stat: ReturnType<typeof fstatSync>,
+): boolean {
+	return (
+		identity.dev === String(stat.dev) &&
+		identity.ino === String(stat.ino) &&
+		identity.size === Number(stat.size) &&
+		identity.mtimeMs === Number(stat.mtimeMs) &&
+		identity.ctimeMs === Number(stat.ctimeMs)
+	);
+}
+
+function cacheSizeBoundedSet(
+	path: string,
+	entry: ValidatedEventLedgerCacheEntry,
+): void {
+	if (
+		!validatedEventLedgerCache.has(path) &&
+		validatedEventLedgerCache.size >= MAX_VALIDATED_LEDGER_CACHE_ENTRIES
+	) {
+		const oldest = validatedEventLedgerCache.keys().next().value;
+		if (oldest !== undefined) validatedEventLedgerCache.delete(oldest);
+	}
+	validatedEventLedgerCache.set(path, entry);
+}
+
 function safeOpenFlags(flags: number): number {
 	return (
 		flags | (process.platform === "win32" ? 0 : (fsConstants.O_NOFOLLOW ?? 0))
@@ -490,23 +551,47 @@ export function appendValidatedEventLedgerRecords<
 			EVENT_LEDGER_LABEL,
 			false,
 		);
-		const existing = readInspectionUnlocked(path, EVENT_LEDGER_LIMITS, true);
-		if (!existing.ok) {
-			throw new EventLedgerValidationError(existing);
-		}
-		io.afterValidation?.();
-		const currentIdentity = assertSafeSourceFile(
-			path,
-			EVENT_LEDGER_LABEL,
-			false,
-		);
-		if (
-			(validatedIdentity === null && currentIdentity !== null) ||
-			(validatedIdentity !== null &&
-				(currentIdentity === null ||
-					!sameSnapshot(validatedIdentity, currentIdentity)))
-		) {
+		if (validatedIdentity === null) {
 			throw new Error("event ledger target changed after validation");
+		}
+		let metadata = validatedEventLedgerCache.get(path);
+		if (
+			metadata &&
+			!sameSnapshotIdentity(metadata.identity, validatedIdentity)
+		) {
+			metadata = undefined;
+		}
+
+		if (!metadata) {
+			const existing = readInspectionUnlocked(path, EVENT_LEDGER_LIMITS, true);
+			if (!existing.ok) {
+				validatedEventLedgerCache.delete(path);
+				throw new EventLedgerValidationError(existing);
+			}
+			io.afterValidation?.();
+			const currentIdentity = assertSafeSourceFile(
+				path,
+				EVENT_LEDGER_LABEL,
+				false,
+			);
+			if (
+				currentIdentity === null ||
+				!sameSnapshot(validatedIdentity, currentIdentity)
+			) {
+				throw new Error("event ledger target changed after validation");
+			}
+			metadata = {
+				identity: snapshotIdentity(currentIdentity),
+				recordCount: existing.record_count,
+				ids: new Set(
+					existing.records
+						.map((record) => record.id)
+						.filter((id): id is string => nonemptyString(id)),
+				),
+			};
+			cacheSizeBoundedSet(path, metadata);
+		} else {
+			io.afterValidation?.();
 		}
 
 		const prospectiveText = `${records
@@ -516,33 +601,48 @@ export function appendValidatedEventLedgerRecords<
 		if (!prospective.ok) {
 			throw new EventLedgerValidationError(prospective);
 		}
-		const existingIds = new Set(
-			existing.records
-				.map((record) => record.id)
-				.filter((id): id is string => nonemptyString(id)),
-		);
 		for (const [index, record] of records.entries()) {
-			if (nonemptyString(record.id) && existingIds.has(record.id)) {
+			if (nonemptyString(record.id) && metadata.ids.has(record.id)) {
 				throw new EventLedgerValidationError({
 					ok: false,
-					record_count: existing.record_count,
+					record_count: metadata.recordCount,
 					error_count: 1,
 					warning_count: 0,
 					issues: [
 						{
 							code: "EVENT_LEDGER_DUPLICATE_ID",
 							severity: "error",
-							line: existing.record_count + index + 1,
+							line: metadata.recordCount + index + 1,
 						},
 					],
 					omitted_issue_count: 0,
 				});
 			}
 		}
-		return appendEventLedgerRecords(root, records, io, {
+		const appended = appendEventLedgerRecords(root, records, io, {
 			identity: validatedIdentity,
-			recordCount: existing.record_count,
+			recordCount: metadata.recordCount,
 		});
+		try {
+			const appendedIdentity = assertSafeSourceFile(
+				path,
+				EVENT_LEDGER_LABEL,
+				false,
+			);
+			if (appendedIdentity) {
+				for (const record of records) {
+					if (nonemptyString(record.id)) metadata.ids.add(record.id);
+				}
+				cacheSizeBoundedSet(path, {
+					identity: snapshotIdentity(appendedIdentity),
+					recordCount: metadata.recordCount + records.length,
+					ids: metadata.ids,
+				});
+			}
+		} catch {
+			validatedEventLedgerCache.delete(path);
+		}
+		return appended;
 	});
 }
 
