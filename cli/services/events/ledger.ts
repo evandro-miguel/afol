@@ -182,9 +182,9 @@ type ValidatedEventLedgerCacheEntry = {
 };
 
 // Cache hits are byte-verified because appends themselves change snapshot times.
-// Two entries bound the copies of the already size-bounded ledgers while covering
-// repeated work in one project and a narrow handoff between two projects.
-const MAX_VALIDATED_LEDGER_CACHE_ENTRIES = 2;
+// One entry bounds the retained copy of an already size-bounded ledger while
+// covering the dominant repeated-write loop for one active project.
+const MAX_VALIDATED_LEDGER_CACHE_ENTRIES = 1;
 const MAX_VALIDATED_LEDGER_CACHE_SEGMENTS = 128;
 const validatedEventLedgerCache = new Map<
 	string,
