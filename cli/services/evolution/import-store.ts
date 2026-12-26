@@ -5,8 +5,12 @@ import {
 	type ImportAcceptanceEvent,
 	type ImportAcceptancePayload,
 	type ImportCheckpoint,
+	type ImportJournalContent,
+	type ImportJournalWatermark,
 	importDigest,
 	readImportJournal,
+	readImportJournalContent,
+	readImportJournalSnapshot,
 	truncateImportJournal,
 	withImportMutationLock,
 } from "./import-journal";
@@ -143,19 +147,137 @@ export function projectImportAcceptanceEvent(
 	projectImport(db, event);
 }
 
+const IMPORT_WATERMARK_KEY = "import_journal_watermark";
+
+function writeImportJournalWatermark(
+	db: Database,
+	watermark: ImportJournalWatermark,
+): void {
+	db.query(
+		"INSERT INTO evolution_metadata(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+	).run(IMPORT_WATERMARK_KEY, JSON.stringify(watermark));
+}
+
+function readImportJournalWatermark(
+	db: Database,
+): ImportJournalWatermark | null {
+	const row = db
+		.query("SELECT value FROM evolution_metadata WHERE key = ?")
+		.get(IMPORT_WATERMARK_KEY) as { value?: unknown } | null;
+	if (!row) return null;
+	try {
+		const value = JSON.parse(String(row.value ?? "")) as Record<
+			string,
+			unknown
+		>;
+		if (
+			!Number.isInteger(value.sequence) ||
+			Number(value.sequence) < 0 ||
+			!Number.isInteger(value.session_count) ||
+			Number(value.session_count) < 0 ||
+			!Number.isInteger(value.link_count) ||
+			Number(value.link_count) < 0 ||
+			!Number.isInteger(value.checkpoint_count) ||
+			Number(value.checkpoint_count) < 0 ||
+			!Number.isInteger(value.size) ||
+			Number(value.size) < 0 ||
+			!/^[a-f0-9]{64}$|^GENESIS$/.test(String(value.tail_digest)) ||
+			!/^[a-f0-9]{32}$/.test(String(value.content_fingerprint))
+		)
+			return null;
+		return {
+			sequence: Number(value.sequence),
+			session_count: Number(value.session_count),
+			link_count: Number(value.link_count),
+			checkpoint_count: Number(value.checkpoint_count),
+			size: Number(value.size),
+			tail_digest: String(value.tail_digest),
+			content_fingerprint: String(value.content_fingerprint),
+		};
+	} catch {
+		return null;
+	}
+}
+
+function projectionRowCount(
+	db: Database,
+	projectId: string,
+	table:
+		| "external_imports"
+		| "external_sessions"
+		| "session_links"
+		| "import_checkpoints",
+): number {
+	const sql = {
+		external_imports:
+			"SELECT COUNT(*) AS count FROM external_imports WHERE project_id = ?",
+		external_sessions:
+			"SELECT COUNT(*) AS count FROM external_sessions WHERE project_id = ?",
+		session_links:
+			"SELECT COUNT(*) AS count FROM session_links WHERE project_id = ?",
+		import_checkpoints:
+			"SELECT COUNT(*) AS count FROM import_checkpoints WHERE project_id = ?",
+	}[table];
+	return Number(
+		(db.query(sql).get(projectId) as { count?: unknown } | null)?.count ?? 0,
+	);
+}
+
+function projectionCountsMatch(
+	db: Database,
+	projectId: string,
+	watermark: ImportJournalWatermark,
+): boolean {
+	return (
+		projectionRowCount(db, projectId, "external_imports") ===
+			watermark.sequence &&
+		projectionRowCount(db, projectId, "external_sessions") ===
+			watermark.session_count &&
+		projectionRowCount(db, projectId, "session_links") ===
+			watermark.link_count &&
+		projectionRowCount(db, projectId, "import_checkpoints") ===
+			watermark.checkpoint_count
+	);
+}
+
+function importProjectionSynchronized(input: {
+	root: string;
+	projectId: string;
+	db: Database;
+	eventsDir?: string;
+}): {
+	watermark: ImportJournalWatermark;
+	content: ImportJournalContent;
+} | null {
+	const watermark = readImportJournalWatermark(input.db);
+	if (!watermark) return null;
+	if (!projectionCountsMatch(input.db, input.projectId, watermark)) return null;
+	const content = readImportJournalContent(input.root, input.eventsDir);
+	if (
+		content.size !== watermark.size ||
+		content.content_fingerprint !== watermark.content_fingerprint
+	)
+		return null;
+	return { watermark, content };
+}
+
 /** Caller must hold the shared evolution import mutation lock. */
 export function acceptExternalImportUnderLock(
 	input: AcceptExternalImportInput,
 ): AcceptedExternalImport {
 	applyMigrations(input.db);
-	const journalEvent = readImportJournal(
-		input.root,
-		input.projectId,
-		input.eventsDir,
-	).find(
-		(event) =>
-			event.payload.manifest.import_id === input.payload.manifest.import_id,
-	);
+	let synchronized = importProjectionSynchronized(input);
+	if (!synchronized) {
+		rebuildExternalImportProjection({
+			root: input.root,
+			projectId: input.projectId,
+			db: input.db,
+			...(input.eventsDir ? { eventsDir: input.eventsDir } : {}),
+			onProjectedOnly: "fail",
+		});
+		synchronized = importProjectionSynchronized(input);
+	}
+	const watermark = synchronized?.watermark ?? null;
 	const existing = input.db
 		.query(
 			"SELECT journal_event_id FROM external_imports WHERE project_id = ? AND import_id = ?",
@@ -164,32 +286,20 @@ export function acceptExternalImportUnderLock(
 		journal_event_id?: string;
 	} | null;
 	if (existing) {
+		const journalEvent = readImportJournal(
+			input.root,
+			input.projectId,
+			input.eventsDir,
+		).find(
+			(event) =>
+				event.payload.manifest.import_id === input.payload.manifest.import_id,
+		);
 		if (
 			!journalEvent ||
 			existing.journal_event_id !== journalEvent.event_id ||
 			importDigest(journalEvent.payload) !== importDigest(input.payload)
 		)
 			throw new Error("import projection and journal disagree");
-		return {
-			event: journalEvent,
-			checkpoint: readImportCheckpoint(
-				input.db,
-				input.projectId,
-				input.payload.manifest.import_id,
-			),
-			duplicate: true,
-		};
-	}
-	if (journalEvent) {
-		if (importDigest(journalEvent.payload) !== importDigest(input.payload))
-			throw new Error("import projection and journal disagree");
-		rebuildExternalImportProjection({
-			root: input.root,
-			projectId: input.projectId,
-			db: input.db,
-			...(input.eventsDir ? { eventsDir: input.eventsDir } : {}),
-		});
-		input.commitCursor?.();
 		return {
 			event: journalEvent,
 			checkpoint: readImportCheckpoint(
@@ -207,11 +317,40 @@ export function acceptExternalImportUnderLock(
 		...(input.eventsDir ? { eventsDir: input.eventsDir } : {}),
 		...(input.eventId ? { eventId: input.eventId } : {}),
 		...(input.now ? { now: input.now } : {}),
+		...(watermark && process.platform !== "win32"
+			? { trustedTip: watermark }
+			: {}),
+		...(synchronized ? { journalContent: synchronized.content } : {}),
 	});
+	const noAppend =
+		watermark !== null &&
+		append.watermark.size === watermark.size &&
+		append.watermark.sequence === watermark.sequence;
+	if (noAppend) {
+		if (importDigest(append.event.payload) !== importDigest(input.payload))
+			throw new Error("import projection and journal disagree");
+		rebuildExternalImportProjection({
+			root: input.root,
+			projectId: input.projectId,
+			db: input.db,
+			...(input.eventsDir ? { eventsDir: input.eventsDir } : {}),
+		});
+		input.commitCursor?.();
+		return {
+			event: append.event,
+			checkpoint: readImportCheckpoint(
+				input.db,
+				input.projectId,
+				input.payload.manifest.import_id,
+			),
+			duplicate: true,
+		};
+	}
 	try {
 		input.db.exec("BEGIN IMMEDIATE");
 		try {
 			projectImport(input.db, append.event);
+			writeImportJournalWatermark(input.db, append.watermark);
 			input.beforeCommit?.();
 			input.db.exec("COMMIT");
 		} catch (error) {
@@ -356,12 +495,24 @@ export function rebuildExternalImportProjection(input: {
 	projectId: string;
 	db: Database;
 	eventsDir?: string;
+	/** Automatic accept paths fail closed on destructive drift; explicit repair defaults to removing stale rows. */
+	onProjectedOnly?: "fail" | "repair";
 }): void {
-	const events = readImportJournal(
+	const snapshot = readImportJournalSnapshot(
 		input.root,
 		input.projectId,
 		input.eventsDir,
 	);
+	const journalImportIds = new Set(
+		snapshot.events.map((event) => event.payload.manifest.import_id),
+	);
+	const projectedOnly = input.db
+		.query("SELECT import_id FROM external_imports WHERE project_id = ?")
+		.all(input.projectId)
+		.map((row) => String((row as Record<string, unknown>).import_id ?? ""))
+		.filter((importId) => !journalImportIds.has(importId));
+	if (projectedOnly.length > 0 && input.onProjectedOnly === "fail")
+		throw new Error("import projection and journal disagree");
 	input.db.exec("BEGIN IMMEDIATE");
 	try {
 		input.db
@@ -376,7 +527,8 @@ export function rebuildExternalImportProjection(input: {
 		input.db
 			.prepare("DELETE FROM external_imports WHERE project_id = ?")
 			.run(input.projectId);
-		for (const event of events) projectImport(input.db, event);
+		for (const event of snapshot.events) projectImport(input.db, event);
+		writeImportJournalWatermark(input.db, snapshot.watermark);
 		input.db.exec("COMMIT");
 	} catch (error) {
 		try {

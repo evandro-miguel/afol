@@ -106,10 +106,21 @@ export type ImportJournalContext = {
 	eventsDir?: string;
 };
 
+export type ImportJournalWatermark = {
+	sequence: number;
+	session_count: number;
+	link_count: number;
+	checkpoint_count: number;
+	size: number;
+	tail_digest: string;
+	content_fingerprint: string;
+};
+
 export type ImportJournalAppendResult = {
 	event: ImportAcceptanceEvent;
 	path: string;
 	previous_size: number;
+	watermark: ImportJournalWatermark;
 };
 
 export function stableImportJson(value: unknown): string {
@@ -363,15 +374,66 @@ function parseEvent(
 	return event;
 }
 
-export function readImportJournal(
+export type ImportJournalContent = {
+	raw: Buffer;
+	size: number;
+	content_fingerprint: string;
+};
+
+function importJournalContentFingerprint(raw: Buffer): string {
+	const xxhash = Bun.hash.xxHash3(raw).toString(16).padStart(16, "0");
+	const wyhash = Bun.hash.wyhash(raw).toString(16).padStart(16, "0");
+	return `${xxhash}${wyhash}`;
+}
+
+export function readImportJournalContent(
 	root: string,
-	projectId: string,
 	eventsDir?: string,
-): ImportAcceptanceEvent[] {
+): ImportJournalContent {
 	const path = importJournalPath(root, eventsDir);
 	const stat = assertSafeEvolutionTarget(path, "import journal target");
-	if (!stat) return [];
-	const text = readFileSync(path, "utf8");
+	if (!stat)
+		return {
+			raw: Buffer.alloc(0),
+			size: 0,
+			content_fingerprint: importJournalContentFingerprint(Buffer.alloc(0)),
+		};
+	const raw = readFileSync(path);
+	return {
+		raw,
+		size: raw.byteLength,
+		content_fingerprint: importJournalContentFingerprint(raw),
+	};
+}
+
+function importJournalWatermarkFor(
+	content: ImportJournalContent,
+	events: readonly ImportAcceptanceEvent[],
+): ImportJournalWatermark {
+	return {
+		sequence: events.length,
+		session_count: events.reduce(
+			(total, event) => total + event.payload.sessions.length,
+			0,
+		),
+		link_count: events.reduce(
+			(total, event) => total + (event.payload.links?.length ?? 0),
+			0,
+		),
+		checkpoint_count: events.reduce(
+			(total, event) => total + (event.payload.checkpoint ? 1 : 0),
+			0,
+		),
+		size: content.size,
+		tail_digest: events.at(-1)?.event_digest ?? GENESIS_DIGEST,
+		content_fingerprint: content.content_fingerprint,
+	};
+}
+
+function parseImportJournalText(
+	text: string,
+	projectId: string,
+): ImportAcceptanceEvent[] {
 	if (text.length > 100 * 1024 * 1024)
 		throw new Error("import journal exceeds size limit");
 	if (text.length > 0 && !text.endsWith("\n"))
@@ -397,15 +459,69 @@ export function readImportJournal(
 	return events;
 }
 
+export function readImportJournalSnapshot(
+	root: string,
+	projectId: string,
+	eventsDir?: string,
+): {
+	raw: Buffer;
+	events: ImportAcceptanceEvent[];
+	watermark: ImportJournalWatermark;
+} {
+	const content = readImportJournalContent(root, eventsDir);
+	const events = parseImportJournalText(
+		content.raw.toString("utf8"),
+		projectId,
+	);
+	return {
+		raw: content.raw,
+		events,
+		watermark: importJournalWatermarkFor(content, events),
+	};
+}
+
+export function readImportJournal(
+	root: string,
+	projectId: string,
+	eventsDir?: string,
+): ImportAcceptanceEvent[] {
+	return readImportJournalSnapshot(root, projectId, eventsDir).events;
+}
+
 export function withImportMutationLock<T>(root: string, operation: () => T): T {
 	return withSessionLock(root, JOURNAL_LOCK, operation);
 }
 
+function importJournalTailEventFromText(
+	text: string,
+): ImportAcceptanceEvent | null {
+	if (text.length === 0) return null;
+	const line = text.trimEnd().split("\n").at(-1) ?? "";
+	if (!line) throw new Error("import journal tail is invalid");
+	let value: unknown;
+	try {
+		value = JSON.parse(line);
+	} catch {
+		throw new Error("invalid import journal tail JSON");
+	}
+	const event = value as ImportAcceptanceEvent;
+	const { event_digest: storedDigest, ...withoutDigest } = event;
+	if (
+		!Number.isInteger(event.sequence) ||
+		!/^[a-f0-9]{64}$/.test(String(storedDigest ?? "")) ||
+		importDigest(withoutDigest) !== storedDigest
+	)
+		throw new Error("invalid import journal tail digest");
+	return event;
+}
 export function appendImportJournalEventUnlocked(
 	input: ImportJournalContext & {
 		payload: ImportAcceptancePayload;
 		eventId?: string;
 		now?: Date;
+		/** Validated journal tip and bytes supplied by the projection store while holding the mutation lock. */
+		trustedTip?: ImportJournalWatermark;
+		journalContent?: ImportJournalContent;
 		/** Narrow fault-injection seam for durability tests. */
 		io?: {
 			write?: WriteBufferSync;
@@ -424,25 +540,65 @@ export function appendImportJournalEventUnlocked(
 		throw new Error("external import event id is invalid");
 	validatePayload(input.payload, input.projectId);
 	const path = importJournalPath(input.root, input.eventsDir);
-	const events = readImportJournal(
-		input.root,
-		input.projectId,
-		input.eventsDir,
-	);
-	const previousSize = Number(
-		assertSafeEvolutionTarget(path, "import journal target")?.size ?? 0,
-	);
+	const content =
+		input.journalContent ??
+		readImportJournalContent(input.root, input.eventsDir);
+	const text = content.raw.toString("utf8");
+	if (content.size > 100 * 1024 * 1024)
+		throw new Error("import journal exceeds size limit");
+	if (text.length > 0 && !text.endsWith("\n"))
+		throw new Error("import journal must end with a newline");
+	const trustedTip = input.trustedTip;
+	let trusted = false;
+	if (
+		trustedTip &&
+		trustedTip.size === content.size &&
+		trustedTip.content_fingerprint === content.content_fingerprint
+	) {
+		if (trustedTip.sequence === 0) trusted = content.size === 0;
+		else {
+			try {
+				const tail = importJournalTailEventFromText(text);
+				trusted =
+					tail?.sequence === trustedTip.sequence &&
+					tail.event_digest === trustedTip.tail_digest;
+			} catch {
+				trusted = false;
+			}
+		}
+	}
+	let parsed: {
+		events: ImportAcceptanceEvent[];
+	} | null = null;
+	if (!trusted) {
+		parsed = {
+			events: parseImportJournalText(text, input.projectId),
+		};
+	}
+	const events = parsed?.events ?? null;
+	const sequence = trusted
+		? (trustedTip?.sequence ?? 0)
+		: (events?.length ?? 0);
+	const previousDigest = trusted
+		? (trustedTip?.tail_digest ?? GENESIS_DIGEST)
+		: (events?.at(-1)?.event_digest ?? GENESIS_DIGEST);
+	const previousSize = content.size;
 	const importId = input.payload.manifest.import_id;
-	const duplicate = events.find(
+	const duplicate = events?.find(
 		(event) => event.payload.manifest.import_id === importId,
 	);
 	if (duplicate) {
 		if (importDigest(duplicate.payload) !== importDigest(input.payload))
 			throw new Error("import id already exists with different content");
-		return { event: duplicate, path, previous_size: previousSize };
+		return {
+			event: duplicate,
+			path,
+			previous_size: previousSize,
+			watermark: importJournalWatermarkFor(content, events ?? []),
+		};
 	}
 	const base = {
-		sequence: events.length + 1,
+		sequence: sequence + 1,
 		event_id: input.eventId ?? `IMP-${randomUUID()}`,
 		event_type: "import_acceptance" as const,
 		action: "accept" as const,
@@ -454,7 +610,7 @@ export function appendImportJournalEventUnlocked(
 		subject_id: importId,
 		timestamp: (input.now ?? new Date()).toISOString(),
 		command: "afol evolve import accept",
-		previous_event_digest: events.at(-1)?.event_digest ?? GENESIS_DIGEST,
+		previous_event_digest: previousDigest,
 		payload: input.payload,
 		payload_digest: importDigest(input.payload),
 		source_refs: [{ id: importId, kind: "import" }],
@@ -463,7 +619,7 @@ export function appendImportJournalEventUnlocked(
 		...base,
 		event_digest: importDigest(base),
 	} as ImportAcceptanceEvent;
-	parseEvent(event, events.length, base.previous_event_digest, input.projectId);
+	parseEvent(event, sequence, base.previous_event_digest, input.projectId);
 	mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
 	if (process.platform !== "win32") chmodSync(dirname(path), 0o700);
 	input.io?.beforeOpen?.();
@@ -473,6 +629,9 @@ export function appendImportJournalEventUnlocked(
 		openFlags(fsConstants.O_RDWR | fsConstants.O_CREAT),
 		0o600,
 	);
+	const line = Buffer.from(`${JSON.stringify(event)}\n`, "utf8");
+	if (line.byteLength > MAX_EVENT_BYTES)
+		throw new Error("import journal event exceeds size limit");
 	try {
 		const opened = fstatSync(fd);
 		if (!opened.isFile() || opened.nlink !== 1)
@@ -484,9 +643,6 @@ export function appendImportJournalEventUnlocked(
 			if (readSync(fd, tail, 0, 1, opened.size - 1) !== 1 || tail[0] !== 0x0a)
 				throw new Error("import journal must end with a newline");
 		}
-		const line = Buffer.from(`${JSON.stringify(event)}\n`, "utf8");
-		if (line.byteLength > MAX_EVENT_BYTES)
-			throw new Error("import journal event exceeds size limit");
 		try {
 			writeBufferFullySync(
 				fd,
@@ -512,7 +668,29 @@ export function appendImportJournalEventUnlocked(
 	} finally {
 		closeSync(fd);
 	}
-	return { event, path, previous_size: previousSize };
+	const priorWatermark = trusted
+		? trustedTip
+		: importJournalWatermarkFor(content, events ?? []);
+	if (!priorWatermark) throw new Error("import journal watermark is missing");
+	return {
+		event,
+		path,
+		previous_size: previousSize,
+		watermark: {
+			sequence: event.sequence,
+			session_count:
+				priorWatermark.session_count + event.payload.sessions.length,
+			link_count:
+				priorWatermark.link_count + (event.payload.links?.length ?? 0),
+			checkpoint_count:
+				priorWatermark.checkpoint_count + (event.payload.checkpoint ? 1 : 0),
+			size: previousSize + line.byteLength,
+			tail_digest: event.event_digest,
+			content_fingerprint: importJournalContentFingerprint(
+				Buffer.concat([content.raw, line]),
+			),
+		},
+	};
 }
 
 export function truncateImportJournal(path: string, size: number): void {
