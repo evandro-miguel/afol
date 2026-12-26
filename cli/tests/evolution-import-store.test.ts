@@ -371,6 +371,106 @@ describe("external import acceptance store", () => {
 		}
 	});
 
+	test("rebuilds missing projection rows before accepting a new import", () => {
+		const root = mkdtempSync(join(tmpdir(), "evolution-import-count-drift-"));
+		const db = openEvolutionDb(evolutionDbPath(root));
+		try {
+			const firstPayload = payload("count-drift-first");
+			const secondPayload = payload("count-drift-second");
+			secondPayload.sessions = firstPayload.sessions.map((session) => ({
+				...session,
+				external_session_id: `EXT-${"d".repeat(32)}`,
+				provider_session_id: `SID-${"e".repeat(32)}`,
+			}));
+			const thirdPayload = payload("count-drift-third");
+			thirdPayload.sessions = firstPayload.sessions.map((session) => ({
+				...session,
+				external_session_id: `EXT-${"f".repeat(32)}`,
+				provider_session_id: `SID-${"a".repeat(32)}`,
+			}));
+			acceptExternalImport({
+				root,
+				db,
+				projectId: PROJECT_ID,
+				payload: firstPayload,
+			});
+			db.prepare("DELETE FROM external_sessions WHERE project_id = ?").run(
+				PROJECT_ID,
+			);
+
+			const second = acceptExternalImport({
+				root,
+				db,
+				projectId: PROJECT_ID,
+				payload: secondPayload,
+			});
+
+			expect(second.duplicate).toBe(false);
+			expect(listExternalImports(db, PROJECT_ID)).toHaveLength(2);
+
+			db.prepare("DELETE FROM session_links WHERE project_id = ?").run(
+				PROJECT_ID,
+			);
+			db.prepare("DELETE FROM import_checkpoints WHERE project_id = ?").run(
+				PROJECT_ID,
+			);
+			db.prepare("DELETE FROM external_sessions WHERE project_id = ?").run(
+				PROJECT_ID,
+			);
+			db.prepare(
+				"DELETE FROM external_imports WHERE project_id = ? AND import_id = ?",
+			).run(PROJECT_ID, firstPayload.manifest.import_id);
+
+			const third = acceptExternalImport({
+				root,
+				db,
+				projectId: PROJECT_ID,
+				payload: thirdPayload,
+			});
+
+			expect(third.duplicate).toBe(false);
+			expect(readImportJournal(root, PROJECT_ID)).toHaveLength(3);
+			expect(listExternalImports(db, PROJECT_ID)).toHaveLength(3);
+			expect(() =>
+				validateExternalImportProjection({ root, projectId: PROJECT_ID, db }),
+			).not.toThrow();
+		} finally {
+			db.close();
+			removeEvolutionTestRoot(root);
+		}
+	});
+
+	test("rejects in-place journal corruption before accepting through the fast path", () => {
+		const root = mkdtempSync(join(tmpdir(), "evolution-import-corruption-"));
+		const db = openEvolutionDb(evolutionDbPath(root));
+		try {
+			acceptExternalImport({
+				root,
+				db,
+				projectId: PROJECT_ID,
+				payload: payload("corruption-first"),
+			});
+			const path = importJournalPath(root);
+			const before = readFileSync(path, "utf8");
+			writeFileSync(path, before.replace("jsonl-v1", "jsonl-v2"));
+			const corrupted = readFileSync(path, "utf8");
+
+			expect(() =>
+				acceptExternalImport({
+					root,
+					db,
+					projectId: PROJECT_ID,
+					payload: payload("corruption-second"),
+				}),
+			).toThrow("unsupported external import format");
+			expect(readFileSync(path, "utf8")).toBe(corrupted);
+			expect(listExternalImports(db, PROJECT_ID)).toHaveLength(1);
+		} finally {
+			db.close();
+			removeEvolutionTestRoot(root);
+		}
+	});
+
 	test("health fails when a v7 import table is missing", () => {
 		const root = mkdtempSync(join(tmpdir(), "evolution-import-health-"));
 		const dbPath = evolutionDbPath(root);
