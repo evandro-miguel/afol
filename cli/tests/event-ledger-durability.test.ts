@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import {
 	closeSync,
 	existsSync,
+	fsyncSync,
 	linkSync,
 	mkdirSync,
 	mkdtempSync,
@@ -304,6 +305,118 @@ describe("shared event ledger durability", () => {
 					},
 				),
 			).toThrow("event ledger target changed after validation");
+			expect(readFileSync(path, "utf8")).toBe(`${original}${intruder}`);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("cached validated metadata detects duplicates in freshly changed ledger bytes", () => {
+		const root = configureRoot("validated-cache-external-change");
+		try {
+			const path = eventPath(root);
+			writeFileSync(path, "", "utf8");
+			appendValidatedEventLedgerRecords(root, [
+				canonicalWorkbenchRecord("E-cache-01"),
+			]);
+			writeFileSync(
+				path,
+				`${readFileSync(path, "utf8")}${JSON.stringify(canonicalWorkbenchRecord("E-cache-02"))}\n`,
+				"utf8",
+			);
+			const before = readFileSync(path, "utf8");
+
+			expect(() =>
+				appendValidatedEventLedgerRecords(root, [
+					canonicalWorkbenchRecord("E-cache-02"),
+				]),
+			).toThrow(EventLedgerValidationError);
+			expect(readFileSync(path, "utf8")).toBe(before);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("cached validated metadata remembers ids committed by prior appends", () => {
+		const root = configureRoot("validated-cache-committed-ids");
+		try {
+			writeFileSync(eventPath(root), "", "utf8");
+			appendValidatedEventLedgerRecords(root, [
+				canonicalWorkbenchRecord("E-cache-committed-01"),
+			]);
+			appendValidatedEventLedgerRecords(root, [
+				canonicalWorkbenchRecord("E-cache-committed-02"),
+			]);
+
+			expect(() =>
+				appendValidatedEventLedgerRecords(root, [
+					canonicalWorkbenchRecord("E-cache-committed-01"),
+				]),
+			).toThrow(EventLedgerValidationError);
+			expect(readEventLedgerRecords(root).map((record) => record.id)).toEqual([
+				"E-cache-committed-01",
+				"E-cache-committed-02",
+			]);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("cached validation still observes a same-inode change after inspection", () => {
+		const root = configureRoot("validated-cache-same-inode-race");
+		try {
+			const path = eventPath(root);
+			writeFileSync(path, "", "utf8");
+			appendValidatedEventLedgerRecords(root, [
+				canonicalWorkbenchRecord("E-cache-race-00"),
+			]);
+			const original = readFileSync(path, "utf8");
+			const intruder = `${JSON.stringify(canonicalWorkbenchRecord("E-cache-race-X"))}\n`;
+
+			expect(() =>
+				appendValidatedEventLedgerRecords(
+					root,
+					[canonicalWorkbenchRecord("E-cache-race-01")],
+					{
+						afterValidation: () => {
+							writeFileSync(path, `${original}${intruder}`, "utf8");
+						},
+					},
+				),
+			).toThrow("event ledger target changed after validation");
+			expect(readFileSync(path, "utf8")).toBe(`${original}${intruder}`);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("cached validation revalidates a same-inode write during durability sync", () => {
+		const root = configureRoot("validated-cache-sync-race");
+		try {
+			const path = eventPath(root);
+			writeFileSync(path, "", "utf8");
+			appendValidatedEventLedgerRecords(root, [
+				canonicalWorkbenchRecord("E-sync-race-base"),
+			]);
+			const original = readFileSync(path, "utf8");
+			const intruder = `${JSON.stringify(canonicalWorkbenchRecord("E-sync-race-intruder"))}\n`;
+
+			appendValidatedEventLedgerRecords(
+				root,
+				[canonicalWorkbenchRecord("E-sync-race-clean")],
+				{
+					syncFile: (fd) => {
+						writeFileSync(path, `${original}${intruder}`, "utf8");
+						fsyncSync(fd);
+					},
+				},
+			);
+
+			expect(() =>
+				appendValidatedEventLedgerRecords(root, [
+					canonicalWorkbenchRecord("E-sync-race-intruder"),
+				]),
+			).toThrow(EventLedgerValidationError);
 			expect(readFileSync(path, "utf8")).toBe(`${original}${intruder}`);
 		} finally {
 			rmSync(root, { recursive: true, force: true });

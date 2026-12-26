@@ -14,6 +14,8 @@ import {
 	assertSafeSourceFile,
 	type BoundedSourceLimits,
 	readBoundedSourceFile,
+	readBoundedSourceFileWithBytes,
+	readBoundedSourceRange,
 } from "../io/safe-source";
 import { withResourceLocks } from "../io/session-lock";
 import { resolveProjectPaths } from "../project/paths";
@@ -170,6 +172,85 @@ function sameSnapshot(
 		Number(left.mtimeMs) === Number(right.mtimeMs) &&
 		Number(left.ctimeMs) === Number(right.ctimeMs)
 	);
+}
+
+type ValidatedEventLedgerCacheEntry = {
+	recordCount: number;
+	ids: Set<string>;
+	byteLength: number;
+	segments: Buffer[];
+};
+
+// Cache hits are byte-verified because appends themselves change snapshot times.
+// One entry bounds the retained copy of an already size-bounded ledger while
+// covering the dominant repeated-write loop for one active project.
+const MAX_VALIDATED_LEDGER_CACHE_ENTRIES = 1;
+const MAX_VALIDATED_LEDGER_CACHE_SEGMENTS = 128;
+const validatedEventLedgerCache = new Map<
+	string,
+	ValidatedEventLedgerCacheEntry
+>();
+
+function cachedBytesEqual(
+	actual: Buffer,
+	metadata: ValidatedEventLedgerCacheEntry,
+): boolean {
+	let offset = 0;
+	for (const segment of metadata.segments) {
+		const end = offset + segment.byteLength;
+		if (end > actual.byteLength) return false;
+		if (!actual.subarray(offset, end).equals(segment)) return false;
+		offset = end;
+	}
+	return offset === metadata.byteLength;
+}
+
+function validatedCacheHit(
+	path: string,
+): ValidatedEventLedgerCacheEntry | undefined {
+	const metadata = validatedEventLedgerCache.get(path);
+	if (!metadata) return undefined;
+	let range: ReturnType<typeof readBoundedSourceRange>;
+	try {
+		range = readBoundedSourceRange(path, EVENT_LEDGER_LABEL, {
+			offset: 0,
+			maxBytes: Math.max(1, metadata.byteLength),
+		});
+	} catch {
+		return undefined;
+	}
+	return range.totalBytes === metadata.byteLength &&
+		cachedBytesEqual(range.bytes, metadata)
+		? metadata
+		: undefined;
+}
+
+function appendCacheSegments(
+	metadata: ValidatedEventLedgerCacheEntry,
+	payload: Buffer,
+): { byteLength: number; segments: Buffer[] } {
+	let segments = [...metadata.segments, payload];
+	if (segments.length >= MAX_VALIDATED_LEDGER_CACHE_SEGMENTS) {
+		segments = [Buffer.concat(segments)];
+	}
+	return {
+		byteLength: metadata.byteLength + payload.byteLength,
+		segments,
+	};
+}
+
+function cacheSizeBoundedSet(
+	path: string,
+	entry: ValidatedEventLedgerCacheEntry,
+): void {
+	if (
+		!validatedEventLedgerCache.has(path) &&
+		validatedEventLedgerCache.size >= MAX_VALIDATED_LEDGER_CACHE_ENTRIES
+	) {
+		const oldest = validatedEventLedgerCache.keys().next().value;
+		if (oldest !== undefined) validatedEventLedgerCache.delete(oldest);
+	}
+	validatedEventLedgerCache.set(path, entry);
 }
 
 function safeOpenFlags(flags: number): number {
@@ -490,59 +571,93 @@ export function appendValidatedEventLedgerRecords<
 			EVENT_LEDGER_LABEL,
 			false,
 		);
-		const existing = readInspectionUnlocked(path, EVENT_LEDGER_LIMITS, true);
-		if (!existing.ok) {
-			throw new EventLedgerValidationError(existing);
-		}
-		io.afterValidation?.();
-		const currentIdentity = assertSafeSourceFile(
-			path,
-			EVENT_LEDGER_LABEL,
-			false,
-		);
-		if (
-			(validatedIdentity === null && currentIdentity !== null) ||
-			(validatedIdentity !== null &&
-				(currentIdentity === null ||
-					!sameSnapshot(validatedIdentity, currentIdentity)))
-		) {
+		if (validatedIdentity === null) {
 			throw new Error("event ledger target changed after validation");
+		}
+		let metadata = validatedCacheHit(path);
+
+		if (!metadata) {
+			const existingRead = readInspectionWithBytesUnlocked(
+				path,
+				EVENT_LEDGER_LIMITS,
+				true,
+			);
+			const existing = existingRead.inspection;
+			if (!existing.ok) {
+				validatedEventLedgerCache.delete(path);
+				throw new EventLedgerValidationError(existing);
+			}
+			io.afterValidation?.();
+			const currentIdentity = assertSafeSourceFile(
+				path,
+				EVENT_LEDGER_LABEL,
+				false,
+			);
+			if (
+				currentIdentity === null ||
+				!sameSnapshot(validatedIdentity, currentIdentity)
+			) {
+				throw new Error("event ledger target changed after validation");
+			}
+			metadata = {
+				recordCount: existing.record_count,
+				ids: new Set(
+					existing.records
+						.map((record) => record.id)
+						.filter((id): id is string => nonemptyString(id)),
+				),
+				byteLength: existingRead.bytes?.byteLength ?? 0,
+				segments:
+					existingRead.bytes && existingRead.bytes.byteLength > 0
+						? [Buffer.from(existingRead.bytes)]
+						: [],
+			};
+			cacheSizeBoundedSet(path, metadata);
+		} else {
+			io.afterValidation?.();
 		}
 
 		const prospectiveText = `${records
 			.map((record) => JSON.stringify(record))
 			.join("\n")}\n`;
+		const prospectivePayload = Buffer.from(prospectiveText, "utf8");
 		const prospective = inspectEventLedgerText(prospectiveText);
 		if (!prospective.ok) {
 			throw new EventLedgerValidationError(prospective);
 		}
-		const existingIds = new Set(
-			existing.records
-				.map((record) => record.id)
-				.filter((id): id is string => nonemptyString(id)),
-		);
 		for (const [index, record] of records.entries()) {
-			if (nonemptyString(record.id) && existingIds.has(record.id)) {
+			if (nonemptyString(record.id) && metadata.ids.has(record.id)) {
 				throw new EventLedgerValidationError({
 					ok: false,
-					record_count: existing.record_count,
+					record_count: metadata.recordCount,
 					error_count: 1,
 					warning_count: 0,
 					issues: [
 						{
 							code: "EVENT_LEDGER_DUPLICATE_ID",
 							severity: "error",
-							line: existing.record_count + index + 1,
+							line: metadata.recordCount + index + 1,
 						},
 					],
 					omitted_issue_count: 0,
 				});
 			}
 		}
-		return appendEventLedgerRecords(root, records, io, {
+		const appended = appendEventLedgerRecords(root, records, io, {
 			identity: validatedIdentity,
-			recordCount: existing.record_count,
+			recordCount: metadata.recordCount,
 		});
+		for (const record of records) {
+			if (nonemptyString(record.id)) metadata.ids.add(record.id);
+		}
+		const nextContent = appendCacheSegments(metadata, prospectivePayload);
+		cacheSizeBoundedSet(path, {
+			recordCount: metadata.recordCount + records.length,
+			ids: metadata.ids,
+			byteLength: nextContent.byteLength,
+			segments: nextContent.segments,
+		});
+		return appended;
 	});
 }
 
@@ -972,29 +1087,52 @@ function unreadableInspection(
 	};
 }
 
+function readInspectionWithBytesUnlocked(
+	path: string,
+	limits: BoundedSourceLimits,
+	collectRecords = true,
+	filteredCollection?: FilteredRecordCollection,
+): { inspection: EventLedgerInspection; bytes: Buffer | null } {
+	try {
+		const contents = readBoundedSourceFileWithBytes(
+			path,
+			EVENT_LEDGER_LABEL,
+			limits,
+		);
+		const inspection =
+			contents === null
+				? inspectEventLedgerTextInternal("", collectRecords, filteredCollection)
+				: inspectEventLedgerTextInternal(
+						contents.text,
+						collectRecords,
+						filteredCollection,
+					);
+		return { inspection, bytes: contents?.bytes ?? null };
+	} catch (error) {
+		const message = error instanceof Error ? error.message : "";
+		return {
+			inspection: unreadableInspection(
+				message.includes("limit")
+					? "EVENT_LEDGER_LIMIT_EXCEEDED"
+					: "EVENT_LEDGER_UNREADABLE",
+			),
+			bytes: null,
+		};
+	}
+}
+
 function readInspectionUnlocked(
 	path: string,
 	limits: BoundedSourceLimits,
 	collectRecords = true,
 	filteredCollection?: FilteredRecordCollection,
 ): EventLedgerInspection {
-	try {
-		const text = readBoundedSourceFile(path, EVENT_LEDGER_LABEL, limits);
-		return text === null
-			? inspectEventLedgerTextInternal("", collectRecords, filteredCollection)
-			: inspectEventLedgerTextInternal(
-					text,
-					collectRecords,
-					filteredCollection,
-				);
-	} catch (error) {
-		const message = error instanceof Error ? error.message : "";
-		return unreadableInspection(
-			message.includes("limit")
-				? "EVENT_LEDGER_LIMIT_EXCEEDED"
-				: "EVENT_LEDGER_UNREADABLE",
-		);
-	}
+	return readInspectionWithBytesUnlocked(
+		path,
+		limits,
+		collectRecords,
+		filteredCollection,
+	).inspection;
 }
 
 export function inspectEventLedger(
