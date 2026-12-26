@@ -51,6 +51,16 @@ export function assertSafeSessionSourceFile(path: string, label: string): void {
 	assertSafeSourceFile(path, label);
 }
 
+/** Read the currently bound active session id, or null when none is bound. */
+export function readActiveSession(root: string): string | null {
+	const activeSessionPath = resolveProjectPaths(root).abs.activeSessionFile;
+	if (!existsSync(activeSessionPath)) {
+		return null;
+	}
+	const active = readFileSync(activeSessionPath, "utf8").trim();
+	return active.length > 0 ? active : null;
+}
+
 /**
  * Return the file-system paths for a named workbench session.
  * Pure read-only — does not create or lock anything.

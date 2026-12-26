@@ -29,13 +29,15 @@ import {
 	type CatchupReport,
 	computeCatchup,
 } from "../services/workbench/catchup";
-import { sessionLifecycleState } from "../services/workbench/lifecycle";
 import {
 	defaultAllowGlobalFallback,
 	resolveSession as resolveEffectiveSession,
 } from "../services/workbench/session-context";
+import {
+	collectOpenWorkbenchSessions,
+	sessionLifecycleState,
+} from "../services/workbench/session-lifecycle-state";
 import { type CommandIo, DEFAULT_IO } from "./io";
-import { collectOpenWorkbenchSessions } from "./session";
 
 type StatusSnapshot = {
 	status: string;

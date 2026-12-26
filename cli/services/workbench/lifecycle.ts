@@ -693,14 +693,7 @@ function commitDeferredEventRecordsWithWarning(
 	}
 }
 
-export function readActiveSession(root: string): string | null {
-	const activeSessionPath = resolveProjectPaths(root).abs.activeSessionFile;
-	if (!existsSync(activeSessionPath)) {
-		return null;
-	}
-	const active = readFileSync(activeSessionPath, "utf8").trim();
-	return active.length > 0 ? active : null;
-}
+export { readActiveSession } from "./session-reader";
 
 export function assertTaskInProgress(
 	root: string,

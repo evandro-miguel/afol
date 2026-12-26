@@ -4,11 +4,8 @@ import { join, resolve } from "node:path";
 import { atomicWriteText } from "../io/atomic";
 import { withSessionLock } from "../io/session-lock";
 import { resolveProjectPaths } from "../project/paths";
-import {
-	readActiveSession,
-	sessionLifecycleState,
-	sessionPaths,
-} from "./lifecycle";
+import { sessionLifecycleState } from "./session-lifecycle-state";
+import { readActiveSession, sessionPaths } from "./session-reader";
 
 export type SessionBinding = {
 	session: string;

@@ -14,7 +14,6 @@ import {
 } from "../core/operation-context";
 import { atomicWriteText } from "../services/io/atomic";
 import { loadCoordinationRadar } from "../services/local-state/coordination-radar";
-import { collectSessionIds } from "../services/local-state/workbench-index";
 import { resolveProjectPaths } from "../services/project/paths";
 import {
 	archiveSessions as archiveWorkbenchSessions,
@@ -38,6 +37,7 @@ import {
 	resolveSession as resolveEffectiveSession,
 	withSessionContextLock,
 } from "../services/workbench/session-context";
+import { collectOpenWorkbenchSessions } from "../services/workbench/session-lifecycle-state";
 import { type CommandIo, DEFAULT_IO } from "./io";
 import {
 	ARCHIVE_CANDIDATE_PAGE_LIMIT,
@@ -477,15 +477,7 @@ const OPEN_SESSION_LIST_LIMIT = 5;
  * Open means the canonical task file still has an open lifecycle; historical
  * closed and corrupt directories must not count.
  */
-export function collectOpenWorkbenchSessions(projectRoot: string): string[] {
-	return collectSessionIds(projectRoot).filter((session) => {
-		try {
-			return sessionLifecycleState(projectRoot, session) === "open";
-		} catch {
-			return false;
-		}
-	});
-}
+export { collectOpenWorkbenchSessions } from "../services/workbench/session-lifecycle-state";
 
 function formatOpenSessionsLine(sessions: string[]): string | null {
 	if (sessions.length === 0) {
