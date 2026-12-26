@@ -1,31 +1,59 @@
 #!/usr/bin/env bun
 
-import { envelopeErr, stringifyEnvelope } from "./core/envelope";
-import {
-	defaultOperationContext,
-	isActionAllowed,
-	type OperationContext,
-	resolveCanonicalAction,
-	resolveOperationContext,
-} from "./core/operation-context";
+import type { OperationContext } from "./core/operation-context";
 import { unsupportedBunRuntime } from "./core/runtime-version";
-import {
-	dispatchProjectDirect,
-	dispatchRootFreeDirect,
-} from "./direct-dispatch";
-import { dispatchSubcommand } from "./dispatch";
 import { CLI_VERSION } from "./generated/version";
-import {
-	buildCommandHelpJson,
-	formatCatalogJson,
-	formatCommandHelp,
-	formatHelpText,
-	type HelpIntent,
-	isHelpIntent,
-} from "./help";
-import { kernelRegistry } from "./registry";
-import { resolveCommand } from "./router";
-import { loadProjectRoot } from "./services/project/root";
+import type { HelpIntent } from "./help";
+import type { kernelRegistry } from "./registry";
+import type { resolveCommand } from "./router";
+
+type KernelRegistry = typeof kernelRegistry;
+type CommandResolution = ReturnType<typeof resolveCommand>;
+
+/** Load the kernel module graph on demand so trivial invocations
+ * (notably `--version`, spawned by project validation toolchain probes)
+ * skip the cost of parsing and evaluating the full registry/router/help
+ * modules. */
+async function loadKernelModules() {
+	const [
+		envelope,
+		operationContext,
+		directDispatch,
+		dispatch,
+		help,
+		registry,
+		router,
+		projectRoot,
+	] = await Promise.all([
+		import("./core/envelope"),
+		import("./core/operation-context"),
+		import("./direct-dispatch"),
+		import("./dispatch"),
+		import("./help"),
+		import("./registry"),
+		import("./router"),
+		import("./services/project/root"),
+	]);
+	return {
+		envelopeErr: envelope.envelopeErr,
+		stringifyEnvelope: envelope.stringifyEnvelope,
+		defaultOperationContext: operationContext.defaultOperationContext,
+		isActionAllowed: operationContext.isActionAllowed,
+		resolveCanonicalAction: operationContext.resolveCanonicalAction,
+		resolveOperationContext: operationContext.resolveOperationContext,
+		dispatchProjectDirect: directDispatch.dispatchProjectDirect,
+		dispatchRootFreeDirect: directDispatch.dispatchRootFreeDirect,
+		dispatchSubcommand: dispatch.dispatchSubcommand,
+		buildCommandHelpJson: help.buildCommandHelpJson,
+		formatCatalogJson: help.formatCatalogJson,
+		formatCommandHelp: help.formatCommandHelp,
+		formatHelpText: help.formatHelpText,
+		isHelpIntent: help.isHelpIntent,
+		kernelRegistry: registry.kernelRegistry,
+		resolveCommand: router.resolveCommand,
+		loadProjectRoot: projectRoot.loadProjectRoot,
+	};
+}
 
 const exit = (code: number): never => {
 	process.exit(code);
@@ -39,7 +67,10 @@ function isVerboseHelpArg(arg: string): boolean {
 	return arg === "--verbose";
 }
 
-function hasHelpArg(args: readonly string[]): boolean {
+function hasHelpArg(
+	args: readonly string[],
+	kernelRegistry: KernelRegistry,
+): boolean {
 	for (const arg of args) {
 		if (arg === "--") {
 			return false;
@@ -51,7 +82,10 @@ function hasHelpArg(args: readonly string[]): boolean {
 	return false;
 }
 
-function registryHelpCommandForGroup(group: string): string | null {
+function registryHelpCommandForGroup(
+	group: string,
+	kernelRegistry: KernelRegistry,
+): string | null {
 	return (
 		kernelRegistry.commands.find((spec) => spec.command === group)?.command ??
 		kernelRegistry.commands.find((spec) => spec.kind === group)?.command ??
@@ -60,18 +94,25 @@ function registryHelpCommandForGroup(group: string): string | null {
 }
 
 function subcommandGroupHelpCommand(
-	resolution: ReturnType<typeof resolveCommand>,
+	resolution: CommandResolution,
+	kernelRegistry: KernelRegistry,
 ): string | null {
-	if (resolution.kind !== "subcommand" || !hasHelpArg(resolution.args)) {
+	if (
+		resolution.kind !== "subcommand" ||
+		!hasHelpArg(resolution.args, kernelRegistry)
+	) {
 		return null;
 	}
 	if (resolution.group === "memory" && resolution.action === "render") {
 		return "render";
 	}
-	return registryHelpCommandForGroup(resolution.group);
+	return registryHelpCommandForGroup(resolution.group, kernelRegistry);
 }
 
-function parseHelpArgs(args: readonly string[]): {
+function parseHelpArgs(
+	args: readonly string[],
+	isHelpIntent: (value: string) => value is HelpIntent,
+): {
 	remaining: string[];
 	intent?: HelpIntent;
 	error?: string;
@@ -107,6 +148,13 @@ function parseHelpArgs(args: readonly string[]): {
 	return intent ? { remaining, intent } : { remaining };
 }
 
+function isVersionArg(args: readonly string[]): boolean {
+	return (
+		args.length === 1 &&
+		(args[0] === "--version" || args[0] === "-V" || args[0] === "version")
+	);
+}
+
 export async function main(argv: string[]): Promise<number> {
 	const runtimeError = unsupportedBunRuntime();
 	if (runtimeError) {
@@ -114,6 +162,33 @@ export async function main(argv: string[]): Promise<number> {
 		return 2;
 	}
 	let args = argv.slice(2);
+
+	// Fast path: bare `afol --version` needs none of the kernel module graph.
+	// Toolchain probes spawn this constantly during project validation.
+	if (isVersionArg(args)) {
+		console.log(`afol ${CLI_VERSION}`);
+		return 0;
+	}
+
+	const {
+		envelopeErr,
+		stringifyEnvelope,
+		defaultOperationContext,
+		isActionAllowed,
+		resolveCanonicalAction,
+		resolveOperationContext,
+		dispatchProjectDirect,
+		dispatchRootFreeDirect,
+		dispatchSubcommand,
+		buildCommandHelpJson,
+		formatCatalogJson,
+		formatCommandHelp,
+		formatHelpText,
+		isHelpIntent,
+		kernelRegistry,
+		resolveCommand,
+		loadProjectRoot,
+	} = await loadKernelModules();
 
 	// Resolve restricted operation context from env/flags early so mutation
 	// gates in schema/pstr/library/memory/file commands work for agent/remote
@@ -128,16 +203,13 @@ export async function main(argv: string[]): Promise<number> {
 		operationCtx = resolved.ctx;
 		args = resolved.remainingArgs;
 	}
-	if (
-		args.length === 1 &&
-		(args[0] === "--version" || args[0] === "-V" || args[0] === "version")
-	) {
+	if (isVersionArg(args)) {
 		console.log(`afol ${CLI_VERSION}`);
 		return 0;
 	}
 
 	if (args[0] === "help") {
-		const parsedHelp = parseHelpArgs(args.slice(1));
+		const parsedHelp = parseHelpArgs(args.slice(1), isHelpIntent);
 		if (parsedHelp.error) {
 			console.error(parsedHelp.error);
 			return 2;
@@ -238,10 +310,11 @@ export async function main(argv: string[]): Promise<number> {
 	}
 
 	const directHelpCommand =
-		resolution.kind !== "subcommand" && hasHelpArg(resolution.args)
+		resolution.kind !== "subcommand" &&
+		hasHelpArg(resolution.args, kernelRegistry)
 			? resolution.kind === "verifyTasks"
 				? kernelRegistry.canonicalize(args[0] ?? "verify")
-				: registryHelpCommandForGroup(resolution.kind)
+				: registryHelpCommandForGroup(resolution.kind, kernelRegistry)
 			: null;
 	if (directHelpCommand) {
 		const help = formatCommandHelp(directHelpCommand, kernelRegistry);
@@ -251,7 +324,7 @@ export async function main(argv: string[]): Promise<number> {
 		}
 	}
 
-	const helpCommand = subcommandGroupHelpCommand(resolution);
+	const helpCommand = subcommandGroupHelpCommand(resolution, kernelRegistry);
 	if (helpCommand) {
 		const help = formatCommandHelp(helpCommand, kernelRegistry);
 		if (help) {
@@ -327,6 +400,7 @@ export async function runWithDiagnostics(
 		return await invoke(argv);
 	} catch (error) {
 		const { captureDiagnostic } = await import("./core/diagnostic");
+		const { stringifyEnvelope } = await import("./core/envelope");
 		const diagnostic = captureDiagnostic(error);
 		const integrity = diagnostic.kind === "integrity";
 		const code = integrity ? "INTEGRITY_ERROR" : "UNEXPECTED_ERROR";

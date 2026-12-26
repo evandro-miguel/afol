@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { collectSessionIds } from "../local-state/workbench-index";
 import { type SessionLocation, sessionPaths } from "./session-reader";
 
 export type TaskDocument =
@@ -180,4 +181,15 @@ export function isSessionClosed(
 	location: SessionLocation = "live",
 ): boolean {
 	return sessionLifecycleState(root, session, location) === "closed";
+}
+
+/** Collect workbench session ids whose lifecycle state is open. */
+export function collectOpenWorkbenchSessions(projectRoot: string): string[] {
+	return collectSessionIds(projectRoot).filter((session) => {
+		try {
+			return sessionLifecycleState(projectRoot, session) === "open";
+		} catch {
+			return false;
+		}
+	});
 }

@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { boundedSpawn } from "../../core/subprocess";
 import { listOpenPendingSpecs } from "../governance/pending-specs";
 import { collectSessionIds } from "../local-state/workbench-index";
-import { readActiveSession, sessionPaths } from "./lifecycle";
 import {
 	bindCurrentContextSession,
 	defaultAllowGlobalFallback,
@@ -12,6 +11,7 @@ import {
 	removeBinding,
 	resolveSession,
 } from "./session-context";
+import { readActiveSession, sessionPaths } from "./session-reader";
 
 export type ArtifactState = {
 	present: boolean;
