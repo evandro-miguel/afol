@@ -273,6 +273,7 @@ export function acceptExternalImportUnderLock(
 			projectId: input.projectId,
 			db: input.db,
 			...(input.eventsDir ? { eventsDir: input.eventsDir } : {}),
+			onProjectedOnly: "fail",
 		});
 		synchronized = importProjectionSynchronized(input);
 	}
@@ -494,6 +495,8 @@ export function rebuildExternalImportProjection(input: {
 	projectId: string;
 	db: Database;
 	eventsDir?: string;
+	/** Automatic accept paths fail closed on destructive drift; explicit repair defaults to removing stale rows. */
+	onProjectedOnly?: "fail" | "repair";
 }): void {
 	const snapshot = readImportJournalSnapshot(
 		input.root,
@@ -508,7 +511,7 @@ export function rebuildExternalImportProjection(input: {
 		.all(input.projectId)
 		.map((row) => String((row as Record<string, unknown>).import_id ?? ""))
 		.filter((importId) => !journalImportIds.has(importId));
-	if (projectedOnly.length > 0)
+	if (projectedOnly.length > 0 && input.onProjectedOnly === "fail")
 		throw new Error("import projection and journal disagree");
 	input.db.exec("BEGIN IMMEDIATE");
 	try {

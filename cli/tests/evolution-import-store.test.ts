@@ -116,6 +116,9 @@ describe("external import acceptance store", () => {
 				}),
 			).toThrow("import projection and journal disagree");
 			expect(readImportJournal(root, PROJECT_ID)).toHaveLength(0);
+
+			rebuildExternalImportProjection({ root, projectId: PROJECT_ID, db });
+			expect(listExternalImports(db, PROJECT_ID)).toHaveLength(0);
 		} finally {
 			db.close();
 			removeEvolutionTestRoot(root);
