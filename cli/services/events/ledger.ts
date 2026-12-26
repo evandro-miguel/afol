@@ -14,6 +14,8 @@ import {
 	assertSafeSourceFile,
 	type BoundedSourceLimits,
 	readBoundedSourceFile,
+	readBoundedSourceFileWithBytes,
+	readBoundedSourceRange,
 } from "../io/safe-source";
 import { withResourceLocks } from "../io/session-lock";
 import { resolveProjectPaths } from "../project/paths";
@@ -172,51 +174,69 @@ function sameSnapshot(
 	);
 }
 
-type EventLedgerSnapshotIdentity = {
-	dev: string;
-	ino: string;
-	size: number;
-	mtimeMs: number;
-	ctimeMs: number;
-};
-
 type ValidatedEventLedgerCacheEntry = {
-	identity: EventLedgerSnapshotIdentity;
 	recordCount: number;
 	ids: Set<string>;
+	byteLength: number;
+	segments: Buffer[];
 };
 
-// Validation metadata is reusable only while the exact file snapshot matches;
-// append re-proves that snapshot before writing, otherwise validation falls back.
-const MAX_VALIDATED_LEDGER_CACHE_ENTRIES = 8;
+// Cache hits are byte-verified because appends themselves change snapshot times.
+// Two entries bound the copies of the already size-bounded ledgers while covering
+// repeated work in one project and a narrow handoff between two projects.
+const MAX_VALIDATED_LEDGER_CACHE_ENTRIES = 2;
+const MAX_VALIDATED_LEDGER_CACHE_SEGMENTS = 128;
 const validatedEventLedgerCache = new Map<
 	string,
 	ValidatedEventLedgerCacheEntry
 >();
 
-function snapshotIdentity(
-	stat: ReturnType<typeof fstatSync>,
-): EventLedgerSnapshotIdentity {
-	return {
-		dev: String(stat.dev),
-		ino: String(stat.ino),
-		size: Number(stat.size),
-		mtimeMs: Number(stat.mtimeMs),
-		ctimeMs: Number(stat.ctimeMs),
-	};
+function cachedBytesEqual(
+	actual: Buffer,
+	metadata: ValidatedEventLedgerCacheEntry,
+): boolean {
+	let offset = 0;
+	for (const segment of metadata.segments) {
+		const end = offset + segment.byteLength;
+		if (end > actual.byteLength) return false;
+		if (!actual.subarray(offset, end).equals(segment)) return false;
+		offset = end;
+	}
+	return offset === metadata.byteLength;
 }
 
-function sameSnapshotIdentity(
-	identity: EventLedgerSnapshotIdentity,
-	stat: ReturnType<typeof fstatSync>,
-): boolean {
-	return (
-		identity.dev === String(stat.dev) &&
-		identity.ino === String(stat.ino) &&
-		identity.size === Number(stat.size) &&
-		identity.mtimeMs === Number(stat.mtimeMs) &&
-		identity.ctimeMs === Number(stat.ctimeMs)
-	);
+function validatedCacheHit(
+	path: string,
+): ValidatedEventLedgerCacheEntry | undefined {
+	const metadata = validatedEventLedgerCache.get(path);
+	if (!metadata) return undefined;
+	let range: ReturnType<typeof readBoundedSourceRange>;
+	try {
+		range = readBoundedSourceRange(path, EVENT_LEDGER_LABEL, {
+			offset: 0,
+			maxBytes: Math.max(1, metadata.byteLength),
+		});
+	} catch {
+		return undefined;
+	}
+	return range.totalBytes === metadata.byteLength &&
+		cachedBytesEqual(range.bytes, metadata)
+		? metadata
+		: undefined;
+}
+
+function appendCacheSegments(
+	metadata: ValidatedEventLedgerCacheEntry,
+	payload: Buffer,
+): { byteLength: number; segments: Buffer[] } {
+	let segments = [...metadata.segments, payload];
+	if (segments.length >= MAX_VALIDATED_LEDGER_CACHE_SEGMENTS) {
+		segments = [Buffer.concat(segments)];
+	}
+	return {
+		byteLength: metadata.byteLength + payload.byteLength,
+		segments,
+	};
 }
 
 function cacheSizeBoundedSet(
@@ -554,16 +574,15 @@ export function appendValidatedEventLedgerRecords<
 		if (validatedIdentity === null) {
 			throw new Error("event ledger target changed after validation");
 		}
-		let metadata = validatedEventLedgerCache.get(path);
-		if (
-			metadata &&
-			!sameSnapshotIdentity(metadata.identity, validatedIdentity)
-		) {
-			metadata = undefined;
-		}
+		let metadata = validatedCacheHit(path);
 
 		if (!metadata) {
-			const existing = readInspectionUnlocked(path, EVENT_LEDGER_LIMITS, true);
+			const existingRead = readInspectionWithBytesUnlocked(
+				path,
+				EVENT_LEDGER_LIMITS,
+				true,
+			);
+			const existing = existingRead.inspection;
 			if (!existing.ok) {
 				validatedEventLedgerCache.delete(path);
 				throw new EventLedgerValidationError(existing);
@@ -581,13 +600,17 @@ export function appendValidatedEventLedgerRecords<
 				throw new Error("event ledger target changed after validation");
 			}
 			metadata = {
-				identity: snapshotIdentity(currentIdentity),
 				recordCount: existing.record_count,
 				ids: new Set(
 					existing.records
 						.map((record) => record.id)
 						.filter((id): id is string => nonemptyString(id)),
 				),
+				byteLength: existingRead.bytes?.byteLength ?? 0,
+				segments:
+					existingRead.bytes && existingRead.bytes.byteLength > 0
+						? [Buffer.from(existingRead.bytes)]
+						: [],
 			};
 			cacheSizeBoundedSet(path, metadata);
 		} else {
@@ -597,6 +620,7 @@ export function appendValidatedEventLedgerRecords<
 		const prospectiveText = `${records
 			.map((record) => JSON.stringify(record))
 			.join("\n")}\n`;
+		const prospectivePayload = Buffer.from(prospectiveText, "utf8");
 		const prospective = inspectEventLedgerText(prospectiveText);
 		if (!prospective.ok) {
 			throw new EventLedgerValidationError(prospective);
@@ -623,25 +647,16 @@ export function appendValidatedEventLedgerRecords<
 			identity: validatedIdentity,
 			recordCount: metadata.recordCount,
 		});
-		try {
-			const appendedIdentity = assertSafeSourceFile(
-				path,
-				EVENT_LEDGER_LABEL,
-				false,
-			);
-			if (appendedIdentity) {
-				for (const record of records) {
-					if (nonemptyString(record.id)) metadata.ids.add(record.id);
-				}
-				cacheSizeBoundedSet(path, {
-					identity: snapshotIdentity(appendedIdentity),
-					recordCount: metadata.recordCount + records.length,
-					ids: metadata.ids,
-				});
-			}
-		} catch {
-			validatedEventLedgerCache.delete(path);
+		for (const record of records) {
+			if (nonemptyString(record.id)) metadata.ids.add(record.id);
 		}
+		const nextContent = appendCacheSegments(metadata, prospectivePayload);
+		cacheSizeBoundedSet(path, {
+			recordCount: metadata.recordCount + records.length,
+			ids: metadata.ids,
+			byteLength: nextContent.byteLength,
+			segments: nextContent.segments,
+		});
 		return appended;
 	});
 }
@@ -1072,29 +1087,52 @@ function unreadableInspection(
 	};
 }
 
+function readInspectionWithBytesUnlocked(
+	path: string,
+	limits: BoundedSourceLimits,
+	collectRecords = true,
+	filteredCollection?: FilteredRecordCollection,
+): { inspection: EventLedgerInspection; bytes: Buffer | null } {
+	try {
+		const contents = readBoundedSourceFileWithBytes(
+			path,
+			EVENT_LEDGER_LABEL,
+			limits,
+		);
+		const inspection =
+			contents === null
+				? inspectEventLedgerTextInternal("", collectRecords, filteredCollection)
+				: inspectEventLedgerTextInternal(
+						contents.text,
+						collectRecords,
+						filteredCollection,
+					);
+		return { inspection, bytes: contents?.bytes ?? null };
+	} catch (error) {
+		const message = error instanceof Error ? error.message : "";
+		return {
+			inspection: unreadableInspection(
+				message.includes("limit")
+					? "EVENT_LEDGER_LIMIT_EXCEEDED"
+					: "EVENT_LEDGER_UNREADABLE",
+			),
+			bytes: null,
+		};
+	}
+}
+
 function readInspectionUnlocked(
 	path: string,
 	limits: BoundedSourceLimits,
 	collectRecords = true,
 	filteredCollection?: FilteredRecordCollection,
 ): EventLedgerInspection {
-	try {
-		const text = readBoundedSourceFile(path, EVENT_LEDGER_LABEL, limits);
-		return text === null
-			? inspectEventLedgerTextInternal("", collectRecords, filteredCollection)
-			: inspectEventLedgerTextInternal(
-					text,
-					collectRecords,
-					filteredCollection,
-				);
-	} catch (error) {
-		const message = error instanceof Error ? error.message : "";
-		return unreadableInspection(
-			message.includes("limit")
-				? "EVENT_LEDGER_LIMIT_EXCEEDED"
-				: "EVENT_LEDGER_UNREADABLE",
-		);
-	}
+	return readInspectionWithBytesUnlocked(
+		path,
+		limits,
+		collectRecords,
+		filteredCollection,
+	).inspection;
 }
 
 export function inspectEventLedger(

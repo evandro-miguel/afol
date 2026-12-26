@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import {
 	closeSync,
 	existsSync,
+	fsyncSync,
 	linkSync,
 	mkdirSync,
 	mkdtempSync,
@@ -383,6 +384,39 @@ describe("shared event ledger durability", () => {
 					},
 				),
 			).toThrow("event ledger target changed after validation");
+			expect(readFileSync(path, "utf8")).toBe(`${original}${intruder}`);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("cached validation revalidates a same-inode write during durability sync", () => {
+		const root = configureRoot("validated-cache-sync-race");
+		try {
+			const path = eventPath(root);
+			writeFileSync(path, "", "utf8");
+			appendValidatedEventLedgerRecords(root, [
+				canonicalWorkbenchRecord("E-sync-race-base"),
+			]);
+			const original = readFileSync(path, "utf8");
+			const intruder = `${JSON.stringify(canonicalWorkbenchRecord("E-sync-race-intruder"))}\n`;
+
+			appendValidatedEventLedgerRecords(
+				root,
+				[canonicalWorkbenchRecord("E-sync-race-clean")],
+				{
+					syncFile: (fd) => {
+						writeFileSync(path, `${original}${intruder}`, "utf8");
+						fsyncSync(fd);
+					},
+				},
+			);
+
+			expect(() =>
+				appendValidatedEventLedgerRecords(root, [
+					canonicalWorkbenchRecord("E-sync-race-intruder"),
+				]),
+			).toThrow(EventLedgerValidationError);
 			expect(readFileSync(path, "utf8")).toBe(`${original}${intruder}`);
 		} finally {
 			rmSync(root, { recursive: true, force: true });
