@@ -8,7 +8,6 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import {
-	isTemplatePathMatch,
 	manifestTemplatePatterns,
 	normalizeManifestPath,
 } from "../template/manifest-paths";
@@ -39,6 +38,11 @@ type Manifest = {
 type CleanupOwnership = {
 	hashes: Record<string, unknown>;
 	ownership: unknown;
+};
+
+type CleanupLookup = {
+	hashValuesByPath: Map<string, unknown[]>;
+	blockingPatterns: ReadonlySet<string>;
 };
 
 function hashFile(path: string): string | null {
@@ -72,38 +76,57 @@ function readCleanupOwnership(root: string): CleanupOwnership {
 	}
 }
 
-function hasBlockingOwnership(path: string, ownership: unknown): boolean {
-	if (
-		ownership === null ||
-		typeof ownership !== "object" ||
-		Array.isArray(ownership)
-	) {
-		return false;
-	}
-	const normalizedPath = normalizeManifestPath(path);
-	for (const [owner, rawPaths] of Object.entries(ownership)) {
-		if (
-			owner !== "project-owned" &&
-			owner !== "ignored" &&
-			owner !== "conflict"
-		) {
-			continue;
+function buildCleanupLookup(
+	hashes: Record<string, unknown>,
+	ownership: unknown,
+): CleanupLookup {
+	const hashValuesByPath = new Map<string, unknown[]>();
+	for (const [key, value] of Object.entries(hashes)) {
+		for (const pattern of manifestTemplatePatterns(key)) {
+			const values = hashValuesByPath.get(pattern) ?? [];
+			values.push(value);
+			hashValuesByPath.set(pattern, values);
 		}
-		if (!Array.isArray(rawPaths)) continue;
-		for (const rawPath of rawPaths) {
-			if (typeof rawPath !== "string") continue;
-			const normalizedOwnerPath = normalizeManifestPath(rawPath).replace(
-				/\/+$/,
-				"",
-			);
+	}
+
+	const blockingPatterns = new Set<string>();
+	if (
+		ownership !== null &&
+		typeof ownership === "object" &&
+		!Array.isArray(ownership)
+	) {
+		for (const [owner, rawPaths] of Object.entries(ownership)) {
 			if (
-				manifestTemplatePatterns(normalizedOwnerPath).some((pattern) =>
-					isTemplatePathMatch(pattern.replace(/\/+$/, ""), normalizedPath),
-				)
+				owner !== "project-owned" &&
+				owner !== "ignored" &&
+				owner !== "conflict"
 			) {
-				return true;
+				continue;
+			}
+			if (!Array.isArray(rawPaths)) continue;
+			for (const rawPath of rawPaths) {
+				if (typeof rawPath !== "string") continue;
+				const normalizedOwnerPath = normalizeManifestPath(rawPath).replace(
+					/\/+$/,
+					"",
+				);
+				for (const pattern of manifestTemplatePatterns(normalizedOwnerPath)) {
+					blockingPatterns.add(pattern.replace(/\/+$/, ""));
+				}
 			}
 		}
+	}
+	return { hashValuesByPath, blockingPatterns };
+}
+
+function hasBlockingOwnership(path: string, lookup: CleanupLookup): boolean {
+	let candidate = normalizeManifestPath(path);
+	while (candidate) {
+		if (lookup.blockingPatterns.has(candidate)) {
+			return true;
+		}
+		const separator = candidate.lastIndexOf("/");
+		candidate = separator < 0 ? "" : candidate.slice(0, separator);
 	}
 	return false;
 }
@@ -111,18 +134,15 @@ function hasBlockingOwnership(path: string, ownership: unknown): boolean {
 function isManagedFile(
 	path: string,
 	root: string,
-	hashes: Record<string, unknown>,
-	ownership: unknown,
+	lookup: CleanupLookup,
 ): boolean {
 	const relative = path.slice(root.length + 1).replaceAll("\\", "/");
-	const applicable = Object.entries(hashes).filter(([key]) =>
-		manifestTemplatePatterns(key).includes(relative),
-	);
-	const expected = applicable[0]?.[1];
+	const applicable = lookup.hashValuesByPath.get(relative) ?? [];
+	const expected = applicable[0];
 	return (
-		!hasBlockingOwnership(relative, ownership) &&
+		!hasBlockingOwnership(relative, lookup) &&
 		typeof expected === "string" &&
-		applicable.every(([, value]) => value === expected) &&
+		applicable.every((value) => value === expected) &&
 		expected === hashFile(path)
 	);
 }
@@ -159,10 +179,9 @@ function directoryIsFullyManaged(
 	path: string,
 	relativePath: string,
 	root: string,
-	hashes: Record<string, unknown>,
-	ownership: unknown,
+	lookup: CleanupLookup,
 ): boolean {
-	if (hasBlockingOwnership(relativePath, ownership)) return false;
+	if (hasBlockingOwnership(relativePath, lookup)) return false;
 	let foundFile = false;
 	const walk = (current: string, relative: string): boolean => {
 		let entries: Dirent[];
@@ -176,14 +195,13 @@ function directoryIsFullyManaged(
 			const childRelative = `${relative}/${entry.name}`;
 			if (entry.isDirectory()) {
 				if (
-					hasBlockingOwnership(childRelative, ownership) ||
+					hasBlockingOwnership(childRelative, lookup) ||
 					!walk(child, childRelative)
 				)
 					return false;
 				continue;
 			}
-			if (!entry.isFile() || !isManagedFile(child, root, hashes, ownership))
-				return false;
+			if (!entry.isFile() || !isManagedFile(child, root, lookup)) return false;
 			foundFile = true;
 		}
 		return true;
@@ -194,8 +212,7 @@ function directoryIsFullyManaged(
 
 function collectLegacyCandidates(
 	root: string,
-	hashes: Record<string, unknown>,
-	ownership: unknown,
+	lookup: CleanupLookup,
 ): string[] {
 	const agentsRoot = join(root, ".agents");
 	if (!existsSync(agentsRoot)) return [];
@@ -215,13 +232,7 @@ function collectLegacyCandidates(
 			if (entry.isDirectory()) {
 				if (
 					isLegacyPath(nextRelative) &&
-					directoryIsFullyManaged(
-						nextAbsolute,
-						nextRelative,
-						root,
-						hashes,
-						ownership,
-					)
+					directoryIsFullyManaged(nextAbsolute, nextRelative, root, lookup)
 				) {
 					candidates.add(nextRelative);
 					continue;
@@ -231,7 +242,7 @@ function collectLegacyCandidates(
 			}
 			if (
 				isLegacyPath(nextRelative) &&
-				isManagedFile(nextAbsolute, root, hashes, ownership)
+				isManagedFile(nextAbsolute, root, lookup)
 			) {
 				candidates.add(nextRelative);
 			}
@@ -268,8 +279,7 @@ export function planBootstrapCleanup(targetRoot: string): BootstrapCleanupPlan {
 	const manifest = readCleanupOwnership(targetRoot);
 	const paths = collectLegacyCandidates(
 		targetRoot,
-		manifest.hashes,
-		manifest.ownership,
+		buildCleanupLookup(manifest.hashes, manifest.ownership),
 	);
 	if (paths.length === 0) return { candidates: [] };
 	const archiveRoot = nextArchiveRoot(targetRoot);
