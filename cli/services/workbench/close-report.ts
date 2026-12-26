@@ -1,8 +1,11 @@
 import type { TaskRow } from "./lifecycle";
 import type { EvidenceEntry } from "./types";
 import {
+	type CompletionPolicy,
 	completionPolicyFromNotes,
+	type EvidenceCompletionAuthorization,
 	evidenceCompletionAuthorization,
+	reduceEvidenceCompletionAuthorization,
 } from "./verify";
 
 export function readLogSummary(content: string): string | null {
@@ -71,16 +74,65 @@ export function renderCloseReport(
 	summary: string,
 ): string {
 	const authorizingEvidenceIds = new Set<string>();
-	for (const row of taskRows) {
-		const authorization = evidenceCompletionAuthorization(
-			evidence.filter(
-				(entry) =>
-					entry.task_id === row.taskId && (entry.attempt ?? 0) === row.attempt,
-			),
+	if (taskRows.length * evidence.length <= 4096) {
+		for (const row of taskRows) {
+			const authorization = evidenceCompletionAuthorization(
+				evidence.filter(
+					(entry) =>
+						entry.task_id === row.taskId &&
+						(entry.attempt ?? 0) === row.attempt,
+				),
+				completionPolicyFromNotes(row.notes),
+			);
+			if (authorization.status === "passed" && authorization.evidenceId) {
+				authorizingEvidenceIds.add(authorization.evidenceId);
+			}
+		}
+	} else {
+		const policies: CompletionPolicy[] = taskRows.map((row) =>
 			completionPolicyFromNotes(row.notes),
 		);
-		if (authorization.status === "passed" && authorization.evidenceId) {
-			authorizingEvidenceIds.add(authorization.evidenceId);
+		const attempts = taskRows.map((row) => row.attempt);
+		const authorizations: EvidenceCompletionAuthorization[] = taskRows.map(
+			() => ({ status: "missing" }),
+		);
+		const rowIndexesByTask = new Map<string, number | number[]>();
+		for (const [index, row] of taskRows.entries()) {
+			const existing = rowIndexesByTask.get(row.taskId);
+			if (existing === undefined) {
+				rowIndexesByTask.set(row.taskId, index);
+			} else if (typeof existing === "number") {
+				rowIndexesByTask.set(row.taskId, [existing, index]);
+			} else {
+				existing.push(index);
+			}
+		}
+		for (const entry of evidence) {
+			const rowIndexes = rowIndexesByTask.get(entry.task_id);
+			if (rowIndexes === undefined) continue;
+			const reduceRow = (index: number): void => {
+				if (attempts[index] !== (entry.attempt ?? 0)) return;
+				const authorization = authorizations[index];
+				const policy = policies[index];
+				if (!authorization || !policy) return;
+				authorizations[index] = reduceEvidenceCompletionAuthorization(
+					authorization,
+					entry,
+					policy,
+				);
+			};
+			if (typeof rowIndexes === "number") {
+				reduceRow(rowIndexes);
+			} else {
+				for (const index of rowIndexes) {
+					reduceRow(index);
+				}
+			}
+		}
+		for (const authorization of authorizations) {
+			if (authorization.status === "passed" && authorization.evidenceId) {
+				authorizingEvidenceIds.add(authorization.evidenceId);
+			}
 		}
 	}
 	const lines = [
