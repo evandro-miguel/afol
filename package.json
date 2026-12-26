@@ -93,6 +93,7 @@
 			"^bootstrap$",
 			"^evolve$",
 			"^st$",
+			"^d$",
 			"^log$",
 			"^new$",
 			"^n$",
