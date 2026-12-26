@@ -37,6 +37,7 @@ import {
 import { writeEvolutionProjectionCheckpoint } from "./projection-checkpoint";
 import {
 	clearProjectionWatermark,
+	journalTailFingerprint,
 	writeProjectionWatermark,
 } from "./projection-watermark";
 import {
@@ -711,9 +712,77 @@ function replayObservationProjection(
 		db.query("DELETE FROM issue_clusters WHERE project_id = ?").run(projectId);
 		db.query("DELETE FROM observations WHERE project_id = ?").run(projectId);
 		for (const event of events) insertEvent(db, event, thresholds);
-		if (events.length > 0) writeProjectionWatermark(db, "observation", path);
-		else clearProjectionWatermark(db, "observation");
+		if (events.length > 0) {
+			writeProjectionWatermark(db, "observation", path);
+			writeProjectionThresholds(db, thresholds);
+		} else clearProjectionWatermark(db, "observation");
 	}).immediate();
+}
+
+/**
+ * The watermark stores the journal tip fingerprint observed when the
+ * projection was last written. When it still matches the journal on disk,
+ * the projection already reflects every event and a full delete-and-reinsert
+ * replay would rewrite identical rows, so callers can skip it.
+ */
+const PROJECTION_THRESHOLDS_KEY = "observation_projection_thresholds";
+
+/**
+ * Derived cluster state depends on the configured recurrence thresholds, so
+ * the projection is only in sync when it was written under the current
+ * thresholds. Record them alongside every projection write.
+ */
+function writeProjectionThresholds(
+	db: Database,
+	thresholds: RecurrenceThresholds,
+): void {
+	db.query(
+		"INSERT INTO evolution_metadata(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+	).run(PROJECTION_THRESHOLDS_KEY, JSON.stringify(thresholds));
+}
+
+function storedProjectionThresholdsMatch(
+	db: Database,
+	thresholds: RecurrenceThresholds,
+): boolean {
+	const row = db
+		.query("SELECT value FROM evolution_metadata WHERE key = ?")
+		.get(PROJECTION_THRESHOLDS_KEY) as { value?: unknown } | null;
+	if (!row) return false;
+	try {
+		const stored = JSON.parse(String(row.value)) as Record<string, unknown>;
+		return (
+			stored.minimum_occurrences === thresholds.minimum_occurrences &&
+			stored.minimum_distinct_sessions ===
+				thresholds.minimum_distinct_sessions &&
+			stored.minimum_distinct_production_days ===
+				thresholds.minimum_distinct_production_days
+		);
+	} catch {
+		return false;
+	}
+}
+
+function observationProjectionMatchesJournal(
+	db: Database,
+	path: string,
+	thresholds: RecurrenceThresholds,
+): boolean {
+	const current = journalTailFingerprint(path);
+	if (!current) return false;
+	const row = db
+		.query("SELECT value FROM evolution_metadata WHERE key = ?")
+		.get("observation_journal_watermark") as { value?: unknown } | null;
+	if (!row) return false;
+	try {
+		return (
+			JSON.stringify(JSON.parse(String(row.value))) ===
+				JSON.stringify(current) &&
+			storedProjectionThresholdsMatch(db, thresholds)
+		);
+	} catch {
+		return false;
+	}
 }
 
 function appendUnlocked(input: AppendObservationJournalInput): {
@@ -752,7 +821,14 @@ function appendUnlocked(input: AppendObservationJournalInput): {
 		input.projectId,
 		context.evolutionEventsDir,
 	);
-	if (input.db)
+	if (
+		input.db &&
+		!observationProjectionMatchesJournal(
+			input.db,
+			path,
+			context.recurrenceThresholds,
+		)
+	)
 		replayObservationProjection(
 			input.db,
 			input.projectId,
@@ -859,6 +935,7 @@ function appendUnlocked(input: AppendObservationJournalInput): {
 			try {
 				insertEvent(input.db, event, context.recurrenceThresholds);
 				writeProjectionWatermark(input.db, "observation", path);
+				writeProjectionThresholds(input.db, context.recurrenceThresholds);
 				input.db.exec("COMMIT");
 			} catch (error) {
 				try {
@@ -934,7 +1011,14 @@ export function appendRecurrenceDecisionReceipt(
 			input.projectId,
 			context.evolutionEventsDir,
 		);
-		if (input.db)
+		if (
+			input.db &&
+			!observationProjectionMatchesJournal(
+				input.db,
+				path,
+				context.recurrenceThresholds,
+			)
+		)
 			replayObservationProjection(
 				input.db,
 				input.projectId,
@@ -1063,6 +1147,7 @@ export function appendRecurrenceDecisionReceipt(
 				try {
 					insertEvent(input.db, event, context.recurrenceThresholds);
 					writeProjectionWatermark(input.db, "observation", path);
+					writeProjectionThresholds(input.db, context.recurrenceThresholds);
 					input.db.exec("COMMIT");
 				} catch (error) {
 					try {
@@ -1200,13 +1285,14 @@ export function rebuildObservationProjection(
 				.run(context.projectId);
 			for (const event of events)
 				insertEvent(context.db, event, resolved.recurrenceThresholds);
-			if (events.length > 0)
+			if (events.length > 0) {
 				writeProjectionWatermark(
 					context.db,
 					"observation",
 					observationJournalPath(context.root, resolved.evolutionEventsDir),
 				);
-			else clearProjectionWatermark(context.db, "observation");
+				writeProjectionThresholds(context.db, resolved.recurrenceThresholds);
+			} else clearProjectionWatermark(context.db, "observation");
 			context.db.exec("COMMIT");
 			writeEvolutionProjectionCheckpoint({
 				root: context.root,
