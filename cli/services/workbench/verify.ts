@@ -701,22 +701,34 @@ export type EvidenceCompletionAuthorization = {
 	evidenceId?: string;
 };
 
+export function reduceEvidenceCompletionAuthorization(
+	authorization: EvidenceCompletionAuthorization,
+	entry: EvidenceVerificationEntry,
+	policy: CompletionPolicy = "execution",
+): EvidenceCompletionAuthorization {
+	if (evidenceIsFailure(entry)) {
+		return { status: "failed" };
+	}
+	if (
+		(policy === "execution" && hasRunnableSuccessEvidence(entry)) ||
+		typedNonExecutionSuccessEvidence(entry, policy)
+	) {
+		return { status: "passed", evidenceId: entry.id as string };
+	}
+	return authorization;
+}
+
 export function evidenceCompletionAuthorization(
 	entries: EvidenceVerificationEntry[],
 	policy: CompletionPolicy = "execution",
 ): EvidenceCompletionAuthorization {
 	let authorization: EvidenceCompletionAuthorization = { status: "missing" };
 	for (const entry of entries) {
-		if (evidenceIsFailure(entry)) {
-			authorization = { status: "failed" };
-			continue;
-		}
-		if (
-			(policy === "execution" && hasRunnableSuccessEvidence(entry)) ||
-			typedNonExecutionSuccessEvidence(entry, policy)
-		) {
-			authorization = { status: "passed", evidenceId: entry.id as string };
-		}
+		authorization = reduceEvidenceCompletionAuthorization(
+			authorization,
+			entry,
+			policy,
+		);
 	}
 	return authorization;
 }

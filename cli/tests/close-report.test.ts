@@ -22,10 +22,10 @@ const DUPLICATE_SUMMARY_LOG = [
 	"",
 ].join("\n");
 
-function evidence(id: string, attempt: number): EvidenceEntry {
+function evidence(id: string, attempt: number, taskId = "T-01"): EvidenceEntry {
 	return {
 		id,
-		task_id: "T-01",
+		task_id: taskId,
 		created_at: "2026-09-07T00:00:00.000Z",
 		command: "bun test",
 		result: "passed",
@@ -69,6 +69,30 @@ describe("close report helpers", () => {
 				"- T-01 attempt=1 evidence_id=E-old: passed (bun test; exit_code=0)\n" +
 				"- T-01 attempt=2 evidence_id=E-current authorizing: passed (bun test; exit_code=0)\n",
 		);
+	});
+
+	test("indexes large boards while preserving current-attempt authorization", () => {
+		const tasks: TaskRow[] = Array.from({ length: 65 }, (_, index) => {
+			const taskId = `T-${String(index + 1).padStart(2, "0")}`;
+			return {
+				line: `| ${taskId} | done | owner | attempt=1 |`,
+				taskId,
+				state: "done",
+				owner: "owner",
+				notes: "attempt=1",
+				attempt: 1,
+			};
+		});
+		const entries = tasks.flatMap((task) => [
+			evidence(`E-old-${task.taskId}`, 0, task.taskId),
+			evidence(`E-current-${task.taskId}`, 1, task.taskId),
+		]);
+
+		const report = renderCloseReport("large-board", tasks, entries, "summary");
+
+		expect(report.match(/ authorizing/g)).toHaveLength(65);
+		expect(report).toContain("evidence_id=E-current-T-32 authorizing");
+		expect(report).not.toContain("evidence_id=E-old-T-32 authorizing");
 	});
 
 	test("keeps close markdown normalization byte-stable", () => {
