@@ -498,7 +498,8 @@ function formatOpenSessionsLine(sessions: string[]): string | null {
 		: `  open sessions: ${visible}`;
 }
 
-function listSessions(projectRoot: string, debug: boolean): ActionResult {
+function listSessions(projectRoot: string, parsed: ParsedArgs): ActionResult {
+	const { debug } = parsed;
 	const currentBranch = currentGitBranch(projectRoot);
 	const currentWorktree = currentGitWorktree(projectRoot);
 	const globalActiveSession = readActiveSession(projectRoot);
@@ -534,6 +535,30 @@ function listSessions(projectRoot: string, debug: boolean): ActionResult {
 		rawBindings = listBindings(projectRoot);
 	} catch {
 		contextFileState = "corrupt";
+	}
+	if (parsed.strict) {
+		if (!parsed.session || !parsed.branch) {
+			throw new Error("session list --strict requires --session and --branch");
+		}
+		if (
+			contextFileState !== "ok" ||
+			currentBranch !== parsed.branch ||
+			currentWorktree === null ||
+			contextSession !== parsed.session ||
+			contextSessionState !== "open" ||
+			effective?.session !== parsed.session ||
+			effective.source !== "context" ||
+			!rawBindings.some(
+				(binding) =>
+					binding.session === parsed.session &&
+					binding.branch === currentBranch &&
+					binding.worktree === currentWorktree.replaceAll("\\", "/"),
+			)
+		) {
+			throw new Error(
+				"session list --strict: expected an open session bound to this worktree and branch with context selection",
+			);
+		}
 	}
 	const bindings = rawBindings.map((binding) => ({
 		...binding,
@@ -1025,7 +1050,7 @@ export async function runSessionCommand(
 	try {
 		if (action === "" || action === "list") {
 			return emit(
-				listSessions(projectRoot, parsed.debug),
+				listSessions(projectRoot, parsed),
 				"session.list",
 				parsed.json,
 				io,

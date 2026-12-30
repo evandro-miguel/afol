@@ -1275,6 +1275,79 @@ describe("kernel front-door", () => {
 		}
 	});
 
+	test("strict session preflight isolates linked Git worktrees", () => {
+		const root = mkProjectRoot("worktree-preflight", "");
+		const first = `${root}-first`;
+		const second = `${root}-second`;
+		const beforeEnv = process.env.AFOL_SESSION;
+		delete process.env.AFOL_SESSION;
+		try {
+			const git = (...args: string[]) =>
+				execFileSync("git", args, { cwd: root, stdio: "ignore" });
+			git("init", "-b", "main");
+			git("config", "user.email", "test@example.test");
+			git("config", "user.name", "Test");
+			git("add", ".");
+			git("commit", "-m", "worktree fixture");
+			git("worktree", "add", "-b", "feature/first", first);
+			git("worktree", "add", "-b", "feature/second", second);
+			const create = (cwd: string, theme: string): string => {
+				const result = runKernel(cwd, ["new", theme, "-t", "Test", "--json"]);
+				expect(result.status).toBe(0);
+				return JSON.parse(result.stdout as string).data.session;
+			};
+			const mainSession = create(root, "main-session");
+			const firstSession = create(first, "first-session");
+			const secondSession = create(second, "second-session");
+			const contextFile = (cwd: string) =>
+				join(cwd, ".afol", "wb", "session-context.json");
+			const mainBinding = readFileSync(contextFile(root), "utf8");
+			const firstBinding = readFileSync(contextFile(first), "utf8");
+			const strict = (cwd: string, session: string, branch: string) =>
+				runKernel(cwd, [
+					"--agent",
+					"session",
+					"list",
+					"--strict",
+					"--session",
+					session,
+					"--branch",
+					branch,
+					"--json",
+				]);
+			for (const [cwd, session, branch] of [
+				[root, mainSession, "main"],
+				[first, firstSession, "feature/first"],
+				[second, secondSession, "feature/second"],
+			] as const) {
+				const result = strict(cwd, session, branch);
+				expect(result.status).toBe(0);
+				expect(JSON.parse(result.stdout as string).data.effective_source).toBe(
+					"context",
+				);
+			}
+			expectRestrictedJsonError(strict(first, firstSession, "feature/second"));
+			expectRestrictedJsonError(strict(second, firstSession, "feature/second"));
+			process.env.AFOL_SESSION = firstSession;
+			expectRestrictedJsonError(strict(first, firstSession, "feature/first"));
+			delete process.env.AFOL_SESSION;
+			expect(readFileSync(contextFile(root), "utf8")).toBe(mainBinding);
+			expect(readFileSync(contextFile(first), "utf8")).toBe(firstBinding);
+			const stale = JSON.parse(firstBinding);
+			stale.bindings[0].worktree = second;
+			writeJson(contextFile(first), stale);
+			expectRestrictedJsonError(strict(first, firstSession, "feature/first"));
+			writeFileSync(contextFile(first), "not json");
+			expectRestrictedJsonError(strict(first, firstSession, "feature/first"));
+		} finally {
+			if (beforeEnv === undefined) delete process.env.AFOL_SESSION;
+			else process.env.AFOL_SESSION = beforeEnv;
+			for (const path of [root, first, second]) {
+				rmSync(path, { recursive: true, force: true });
+			}
+		}
+	}, 30000);
+
 	test("status alias and json shorthands are normalized", () => {
 		const script = "#!/usr/bin/env bash\necho ARGS:$*";
 		const root = mkProjectRoot("aliases", script);
