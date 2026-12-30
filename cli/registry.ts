@@ -1859,7 +1859,8 @@ const COMMAND_SPECS: readonly CommandSpecInput[] = Object.freeze([
 			{
 				usage: "list",
 				sideEffect: "read",
-				description: "Show active session, context session, and bindings",
+				description:
+					"Show active session, context session, and bindings. With --strict --session <id> --branch <name> [--json], require the open session bound to the exact current branch and worktree with context selection; reject fallback or mismatch without writing.",
 			},
 			{
 				usage: "radar [--json] [--all] [--session <id>] [--strict]",

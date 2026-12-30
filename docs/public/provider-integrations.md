@@ -66,3 +66,54 @@ Use this checklist for the only supported handoff:
 - After changing `AGENTS.md`, preview and sync the adapter again.
 - If a conflict is reported, preserve the user-owned file and resolve it
   explicitly before retrying.
+
+
+## Parallel feature worktrees
+
+Use one named branch and Git worktree per independent feature, leaving the
+primary checkout available. Codex can create the worktree, or an operator can
+use Git:
+
+```bash
+git worktree add -b feature/search ../project-search HEAD
+cd ../project-search
+afol n improve-search -t "Implement ranked results"
+afol session list --json
+```
+
+Create the AFOL session inside the assigned checkout (initialize AFOL there
+first if the project scaffold is missing). `new` binds its session to the
+current Git context. Record the returned session ID and expected feature
+branch. Before work and on each resume, run this read-only guard in that
+checkout, substituting the actual session ID:
+
+```bash
+session_id="YOUR_SESSION_ID"
+afol session bind --session "$session_id" --dry-run --json
+afol session list --strict --session "$session_id" --branch feature/search --json
+```
+
+The first command previews a proposed binding; it does not prove a binding
+already exists or grant permission to write one. The strict list command
+returns nonzero if the exact branch/worktree binding is absent, the session is
+not open, or the effective source is not the context (including an inherited
+`AFOL_SESSION` override). Stop and inspect ordinary `session list --json` when
+the guard fails. An operator may review a dry run and explicitly bind from the
+correct checkout if necessary; binding and switching retain their interactive
+approval requirements. Do not silently rebind or use global fallback.
+
+Use explicit `-S <session-id>` on lifecycle commands in parallel work. Record
+each worker's distinct task and intended files, run its verification in the
+same worktree, and open a separate reviewed PR. AFOL coordination is advisory,
+not a lock or a guarantee against conflicting changes. Workbench selectors and
+bindings are local checkout state; don't copy or symlink the entire `.afol`
+tree or commit local state. Check that `.afol/wb/.active_session`,
+`.afol/wb/session-context.json` and local locks are ignored before committing.
+
+Keep build caches and large generated assets out of Git; reuse only
+tool-supported immutable caches, never mutable project state across workers.
+Choose a worktree retention limit appropriate for disk space; remove only clean,
+completed worktrees with Git. For Unreal or another editor with shared mutable
+engine state, assign one writer and serialize editor/build jobs rather than
+launching competing writers. Leave the primary checkout and other workers'
+uncommitted state untouched.
