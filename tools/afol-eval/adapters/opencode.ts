@@ -1,4 +1,14 @@
+import {
+	accessSync,
+	constants,
+	existsSync,
+	mkdirSync,
+	realpathSync,
+	rmSync,
+} from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { runProcessTree } from "../lib/process";
+import type { ProcessObservation } from "../lib/types";
 import type { Adapter, AdapterRequest, AdapterResponse } from "./types";
 
 type JsonRecord = Record<string, unknown>;
@@ -177,6 +187,134 @@ export function transformOpenCodeEvents(lines: string[]): {
 	};
 }
 
+function executableOnPath(name: string): string | null {
+	for (const directory of (process.env.PATH ?? "").split(":")) {
+		if (!directory) continue;
+		const candidate = join(directory, name);
+		try {
+			accessSync(candidate, constants.X_OK);
+			return candidate;
+		} catch {
+			// Keep searching PATH.
+		}
+	}
+	return null;
+}
+
+function pushRoBind(args: string[], path: string, seen: Set<string>): void {
+	if (!existsSync(path) || seen.has(path)) return;
+	seen.add(path);
+	args.push("--ro-bind", path, path);
+}
+
+function sandboxedOpenCodeArgv(
+	request: AdapterRequest,
+	openCodeArgs: string[],
+): { argv: string[]; home: string; cacheRoot: string } {
+	const bwrap = executableOnPath("bwrap");
+	const opencode = executableOnPath("opencode");
+	if (!bwrap || !opencode)
+		throw new Error(
+			"live execution refused: bubblewrap and opencode executables are required for filesystem isolation",
+		);
+	const opencodeReal = realpathSync(opencode);
+	const bunReal = realpathSync(process.execPath);
+	const home = join(request.workspace, ".opencode-home");
+	mkdirSync(join(home, ".cache", "opencode"), { recursive: true });
+	mkdirSync(join(home, ".npm"), { recursive: true });
+	mkdirSync(join(home, ".config", "opencode", "node_modules"), {
+		recursive: true,
+	});
+	const runDir = resolve(request.trialDir, "..", "..");
+	const cacheRoot = resolve(runDir, "..", "opencode-shared-cache");
+	const npmCache = join(cacheRoot, "npm");
+	const modelCache = join(cacheRoot, "opencode");
+	const configNodeModules = join(cacheRoot, "config-node-modules");
+	mkdirSync(npmCache, { recursive: true });
+	mkdirSync(modelCache, { recursive: true });
+	mkdirSync(configNodeModules, { recursive: true });
+	const bindRoots = [
+		"/usr",
+		"/bin",
+		"/lib",
+		"/lib64",
+		"/etc",
+		"/run/systemd/resolve",
+		dirname(opencodeReal),
+		dirname(bunReal),
+	];
+	const binaryDirectories = [
+		...new Set([dirname(opencodeReal), dirname(bunReal)]),
+	];
+	const args = [
+		"--clearenv",
+		"--die-with-parent",
+		"--dev-bind",
+		"/dev",
+		"/dev",
+		"--proc",
+		"/proc",
+		"--tmpfs",
+		"/tmp",
+		"--bind",
+		request.workspace,
+		request.workspace,
+	];
+	args.push(
+		"--bind",
+		npmCache,
+		join(home, ".npm"),
+		"--bind",
+		modelCache,
+		join(home, ".cache", "opencode"),
+		"--bind",
+		configNodeModules,
+		join(home, ".config", "opencode", "node_modules"),
+	);
+	const seen = new Set<string>();
+	for (const root of bindRoots) pushRoBind(args, root, seen);
+	args.push(
+		"--setenv",
+		"PATH",
+		[...binaryDirectories, "/usr/local/bin", "/usr/bin", "/bin"].join(":"),
+		"--setenv",
+		"HOME",
+		home,
+		"--setenv",
+		"XDG_CONFIG_HOME",
+		join(home, ".config"),
+		"--setenv",
+		"XDG_DATA_HOME",
+		join(home, ".local", "share"),
+		"--setenv",
+		"XDG_CACHE_HOME",
+		join(home, ".cache"),
+		"--setenv",
+		"TMPDIR",
+		"/tmp",
+		"--setenv",
+		"LANG",
+		"C.UTF-8",
+		"--setenv",
+		"OPENCODE_DISABLE_AUTOUPDATE",
+		"1",
+		"--setenv",
+		"OPENCODE_DISABLE_DEFAULT_PLUGINS",
+		"1",
+		"--setenv",
+		"OPENCODE_DISABLE_LSP_DOWNLOAD",
+		"1",
+		"--setenv",
+		"OPENCODE_DISABLE_EMBEDDED_WEB_UI",
+		"1",
+		"--chdir",
+		request.workspace,
+		opencodeReal,
+		...openCodeArgs,
+	);
+	return { argv: [bwrap, ...args], home, cacheRoot };
+}
+
 function benchmarkPrompt(request: AdapterRequest): string {
 	return [
 		"You are completing a coding benchmark inside the current isolated workspace.",
@@ -203,15 +341,22 @@ async function execute(request: AdapterRequest): Promise<AdapterResponse> {
 	];
 	if (request.effort) args.push("--variant", request.effort);
 	args.push(benchmarkPrompt(request));
-	const process = await runProcessTree(["opencode", ...args], {
-		cwd: request.workspace,
-		timeoutMs: request.timeoutSeconds * 1000,
-		maxOutputBytes: request.maxOutputBytes,
-		diskLimit: {
-			path: request.workspace,
-			maxBytes: request.caseDef.max_disk_mb * 1024 * 1024,
-		},
-	});
+	const sandbox = sandboxedOpenCodeArgv(request, args);
+	let process: ProcessObservation;
+	try {
+		process = await runProcessTree(sandbox.argv, {
+			cwd: request.workspace,
+			timeoutMs: request.timeoutSeconds * 1000,
+			maxOutputBytes: request.maxOutputBytes,
+			diskLimit: {
+				path: request.workspace,
+				maxBytes: request.caseDef.max_disk_mb * 1024 * 1024,
+				additional: [{ path: sandbox.cacheRoot, maxBytes: 512 * 1024 * 1024 }],
+			},
+		});
+	} finally {
+		rmSync(sandbox.home, { recursive: true, force: true });
+	}
 	const transformed = transformOpenCodeEvents(
 		process.stdout.split("\n").filter(Boolean),
 	);
@@ -220,6 +365,7 @@ async function execute(request: AdapterRequest): Promise<AdapterResponse> {
 		events: transformed.events,
 		notes: [
 			...transformed.notes,
+			"opencode-sandbox:bubblewrap-cleanenv-workspace-rw-shared-opencode-cache-512mb",
 			`opencode-reported-cost-usd:${transformed.costUsd ?? "null"}`,
 		],
 		reported_cost_usd: transformed.costUsd,

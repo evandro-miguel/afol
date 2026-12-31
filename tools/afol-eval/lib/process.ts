@@ -107,7 +107,11 @@ export async function runProcessTree(
 		cwd: string;
 		timeoutMs: number;
 		maxOutputBytes: number;
-		diskLimit?: { path: string; maxBytes: number };
+		diskLimit?: {
+			path: string;
+			maxBytes: number;
+			additional?: { path: string; maxBytes: number }[];
+		};
 		env?: NodeJS.ProcessEnv;
 	},
 ): Promise<ProcessObservation> {
@@ -128,8 +132,8 @@ export async function runProcessTree(
 		let spawnError: string | null = null;
 		let orphanDetected = false;
 
-		// codeql[js/shell-command-injection-from-environment] Harness call sites pass fixed executables; shell is disabled and argv is never concatenated.
 		const child = spawn(command, argv.slice(1), {
+			// codeql[js/shell-command-injection-from-environment] fixed harness executables; shell disabled
 			cwd: options.cwd,
 			detached: true,
 			env: options.env ?? process.env,
@@ -250,10 +254,13 @@ export async function runProcessTree(
 			sample();
 			if (!options.diskLimit) return;
 			try {
-				if (
+				const exceeded =
 					directorySizeBytes(options.diskLimit.path) >
-					options.diskLimit.maxBytes
-				) {
+						options.diskLimit.maxBytes ||
+					(options.diskLimit.additional ?? []).some(
+						(limit) => directorySizeBytes(limit.path) > limit.maxBytes,
+					);
+				if (exceeded) {
 					diskCapped = true;
 					terminate();
 				}
