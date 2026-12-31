@@ -168,6 +168,9 @@ export type RunSummary = {
 	run_id: string;
 	created_at: string;
 	manifest_id: string;
+	harness_revision: string | null;
+	harness_dirty: boolean | null;
+	opencode_version: string | null;
 	profile: string;
 	adapter: AdapterKind;
 	control: ControlKind;

@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseEventStream } from "../../cli/services/benchmark/metrics";
@@ -338,6 +339,21 @@ type AfolRuntime = {
 	sha256: string;
 };
 
+function commandOutput(argv: string[], cwd: string): string | null {
+	try {
+		const command = argv[0];
+		if (!command) return null;
+		return execFileSync(command, argv.slice(1), {
+			cwd,
+			encoding: "utf8",
+			stdio: ["ignore", "pipe", "ignore"],
+			timeout: 5_000,
+		}).trim();
+	} catch {
+		return null;
+	}
+}
+
 async function prepareAfolRuntime(runDir: string): Promise<AfolRuntime> {
 	const runtimeDir = join(runDir, "runtime");
 	mkdirSync(runtimeDir, { recursive: true });
@@ -592,6 +608,22 @@ function summarize(
 		run_id: runId,
 		created_at: new Date().toISOString(),
 		manifest_id: "afol-agent-eval-2026-12-31-v1",
+		harness_revision: commandOutput(
+			["git", "rev-parse", "HEAD"],
+			resolve(EVAL_ROOT, "..", ".."),
+		),
+		harness_dirty:
+			commandOutput(
+				["git", "status", "--porcelain"],
+				resolve(EVAL_ROOT, "..", ".."),
+			) !== "",
+		opencode_version:
+			options.adapter === "opencode"
+				? commandOutput(
+						["opencode", "--version"],
+						resolve(EVAL_ROOT, "..", ".."),
+					)
+				: null,
 		profile: profile.id,
 		adapter: options.adapter,
 		control: options.control,
@@ -715,7 +747,12 @@ async function main(): Promise<void> {
 		),
 	);
 	if (summary.infrastructure_errors > 0) process.exitCode = 2;
-	else if (summary.failed > 0) process.exitCode = 1;
+	else if (
+		summary.failed > 0 ||
+		summary.cap_exceeded > 0 ||
+		summary.timeouts > 0
+	)
+		process.exitCode = 1;
 }
 
 await main();
