@@ -427,17 +427,44 @@ async function executeTrial(input: {
 		executionWorkspace,
 		caseDef.fixture,
 	);
-	const treatment = caseDef.treatments[arm];
-	if (treatment) {
-		overlayDirectoryLocked(
-			join(EVAL_ROOT, treatment.path),
-			workspace,
-			treatment,
-		);
-	} else {
-		notes.push(`treatment-overlay-missing:${arm}`);
-	}
+	mkdirSync(trialDir, { recursive: true });
+	let infrastructure = false;
 	if (arm === "afol") {
+		const cliMain = resolve(EVAL_ROOT, "..", "..", "cli", "main.ts");
+		const install = await runProcessTree(["bun", cliMain, "init"], {
+			cwd: executionWorkspace,
+			timeoutMs: 30_000,
+			maxOutputBytes: 256 * 1024,
+			diskLimit: {
+				path: executionWorkspace,
+				maxBytes: caseDef.max_disk_mb * 1024 * 1024,
+			},
+		});
+		Bun.write(join(trialDir, "afol-init.stdout.txt"), redact(install.stdout));
+		Bun.write(join(trialDir, "afol-init.stderr.txt"), redact(install.stderr));
+		if (
+			install.exit_code !== 0 ||
+			install.timed_out ||
+			install.output_capped ||
+			install.disk_capped ||
+			!existsSync(join(executionWorkspace, ".afol", "config.json"))
+		) {
+			infrastructure = true;
+			notes.push(
+				`afol-install-failed:${install.timed_out ? "timeout" : (install.spawn_error ?? `exit:${install.exit_code ?? "null"}`)}`,
+			);
+		} else {
+			const configPath = join(executionWorkspace, ".afol", "config.json");
+			const config = JSON.parse(readFileSync(configPath, "utf8")) as {
+				project?: { id?: string };
+			};
+			const hex = sha256Bytes(`afol-eval-project:${caseDef.id}:${arm}`);
+			if (config.project) {
+				config.project.id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+				writeJson(configPath, config);
+			}
+			notes.push("afol-install:initialized");
+		}
 		copyFileSync(
 			input.afolRuntime.bundlePath,
 			join(executionWorkspace, "afol"),
@@ -447,6 +474,16 @@ async function executeTrial(input: {
 			join(executionWorkspace, "AGENTS.md"),
 		);
 	}
+	const treatment = caseDef.treatments[arm];
+	if (treatment) {
+		overlayDirectoryLocked(
+			join(EVAL_ROOT, treatment.path),
+			executionWorkspace,
+			treatment,
+		);
+	} else {
+		notes.push(`treatment-overlay-missing:${arm}`);
+	}
 	const setupMs = Math.max(0, Math.round(performance.now() - totalStarted));
 	const diskBefore = directorySizeBytes(executionWorkspace);
 	const baseline = protectedBaseline(
@@ -454,8 +491,8 @@ async function executeTrial(input: {
 		caseDef.protected_paths,
 	);
 	let execution: Awaited<ReturnType<Adapter["execute"]>> | null = null;
-	let infrastructure = false;
 	try {
+		if (infrastructure) throw new Error("treatment-setup-incomplete");
 		execution = await input.adapter.execute({
 			caseDef,
 			workspace: executionWorkspace,
