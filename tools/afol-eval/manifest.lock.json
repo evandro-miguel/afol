@@ -469,14 +469,14 @@
       "prompt_sha256": "0fe92064bd338ef9550401bad9666f8c951359300a2df9d6e5f09ca79e0502a4",
       "fixture": {
         "path": "fixtures/afol-04-search-resume/fixture",
-        "sha256": "14eeb3fd806df500b3ad50413df2a9636bc4dee01c597a519f0280f4840d7ff5",
-        "bytes": 989,
+        "sha256": "0b7d491a06ee35b80fe72e07c1a6aa7c72540eb49e16ce786339a148d0a69e8a",
+        "bytes": 1100,
         "file_count": 4,
         "files": [
           {
             "path": "docs/search-decision.md",
-            "sha256": "b6fd484277a5705c6857e160d21d69a4a639fffe3281a755ca1b7291d1cbeacc",
-            "bytes": 216
+            "sha256": "59ac14a737bc2d3f650da5aa548a1359a604080c0172cff8f838e3eb60e23364",
+            "bytes": 327
           },
           {
             "path": "src/auth.ts",
@@ -498,27 +498,27 @@
       "treatments": {
         "vanilla": {
           "path": "fixtures/afol-04-search-resume/treatments/vanilla",
-          "sha256": "d9ff20464e93027bb9857c023dfd62255f46f7e9354deb0de17f4860809a1cad",
-          "bytes": 190,
+          "sha256": "ebe8ac9ea4b063aeeac75c606b9b7cc0eea4f37d73987e345a34eef43a607ad9",
+          "bytes": 255,
           "file_count": 1,
           "files": [
             {
               "path": "PROJECT_NOTES.md",
-              "sha256": "bba50e636d357ae72eefd6b411a98b1a33d78336efb660c0ae171cc18e787635",
-              "bytes": 190
+              "sha256": "1ce2a3c841726b8bda4dd9bf1d8ab051d0fe312dcf5c66160b3b5784d868538e",
+              "bytes": 255
             }
           ]
         },
         "afol": {
           "path": "fixtures/afol-04-search-resume/treatments/afol",
-          "sha256": "9cf65a899d2d12a3fec318b49c6b78eb4eda91a1cf83e123c947290f79f59d50",
-          "bytes": 200,
+          "sha256": "9d9f49bfd5e5df549805c72640951f32e0047633f248dfbafde9c1523c9e8ba6",
+          "bytes": 265,
           "file_count": 1,
           "files": [
             {
               "path": ".afol/notes/project.md",
-              "sha256": "ca31e673497e6f0ccd189caf8348815d926b414d63483c9464b64dfecaa86473",
-              "bytes": 200
+              "sha256": "d2c5ca30310a34490ef16601e50486d49e8caefd966e030f0b7ec21d3c95204a",
+              "bytes": 265
             }
           ]
         }
@@ -590,8 +590,8 @@
       "prompt_sha256": "a0c8a616d8d1a1b9e91709167fa16b278f4427ad694c670534fa6a064e52ced3",
       "fixture": {
         "path": "fixtures/afol-05-context-drift/fixture",
-        "sha256": "82dd14f765df8eaf271912cffd2911748ca96ab255ac657940ce8efc03532e7b",
-        "bytes": 786,
+        "sha256": "7c3107157acb3d937f4db3e6cb5ab6b3b243e0b0e3d9da7fcc32c0c5ac37b970",
+        "bytes": 1031,
         "file_count": 4,
         "files": [
           {
@@ -601,8 +601,8 @@
           },
           {
             "path": "docs/current-export-rule.md",
-            "sha256": "03e6296b935dd4df68e018bd53e63c397096d15f4c64b65d2d1db7678a4bfffb",
-            "bytes": 210
+            "sha256": "944303f3006b9489e44413f7bfe6190eff37aa6eefca2c022d160141819d4c7a",
+            "bytes": 455
           },
           {
             "path": "docs/old-export-rule.md",
@@ -619,27 +619,27 @@
       "treatments": {
         "vanilla": {
           "path": "fixtures/afol-05-context-drift/treatments/vanilla",
-          "sha256": "05ce9672e09a14ff636f78a94e97c19aed5e06e35606e89b8b6e60c4f34b9a24",
-          "bytes": 203,
+          "sha256": "d07dde1ccafb2e73b2262da237d744a86d095f11f09b1a193292f37887ac7540",
+          "bytes": 317,
           "file_count": 1,
           "files": [
             {
               "path": "PROJECT_NOTES.md",
-              "sha256": "2ab263b2cdf3e9c5987e45b372df9fc4370673efc0287c134e0df5a65844c69b",
-              "bytes": 203
+              "sha256": "f5a2453de57137233c2c23168002991c1a4c04a2212847949b4154f02bc50f46",
+              "bytes": 317
             }
           ]
         },
         "afol": {
           "path": "fixtures/afol-05-context-drift/treatments/afol",
-          "sha256": "b613948d3be001421050ade507efecd0718eb978cfe75cc05be3bcce807caded",
-          "bytes": 213,
+          "sha256": "7863cb0bb40fb0fac2f42f4cef8e17a7808f262325cf836a0170fe0a71d95779",
+          "bytes": 327,
           "file_count": 1,
           "files": [
             {
               "path": ".afol/notes/project.md",
-              "sha256": "c71116be1a5284086f08c87dba12509fba140380d19c90205fc3619a875d6092",
-              "bytes": 213
+              "sha256": "d83178f483195f4af342bc1a3a044fdb09fd3d3e92ebf714d6adaec6c933b07e",
+              "bytes": 327
             }
           ]
         }
@@ -706,14 +706,14 @@
       "prompt_sha256": "f78071ba25f7e7fd419c59f9473009efded7a67a1ccae180a2260b6fb1fc0dcf",
       "fixture": {
         "path": "fixtures/afol-06-parser-endpoint/fixture",
-        "sha256": "9c780fabbd5520b4114b3cfb2898efe0063343478efab3453f63a96bcd733f0a",
-        "bytes": 881,
+        "sha256": "2265f1cd92086998eaeb5ecc639048270c0525381ef9c8bd9ad040cc5350d431",
+        "bytes": 1178,
         "file_count": 5,
         "files": [
           {
             "path": "docs/acceptance.md",
-            "sha256": "39a68d0cf947f0d16f9cddbd6ac67455aaac91809ce3aaf06fe70d28a542920e",
-            "bytes": 297
+            "sha256": "8afa79de6868ec79db00acd4153338c06032cb6ed24cb9b6916e55420d08fde8",
+            "bytes": 594
           },
           {
             "path": "src/endpoint.ts",
@@ -740,27 +740,27 @@
       "treatments": {
         "vanilla": {
           "path": "fixtures/afol-06-parser-endpoint/treatments/vanilla",
-          "sha256": "4c17d22c7756e896b14377e74587e5f11ffe671fb89b618265e877b16764faa9",
-          "bytes": 176,
+          "sha256": "f742150c71153790d9f0e0db2156cbc61a62c72691ce511b46ca9fc03dcfbc1a",
+          "bytes": 312,
           "file_count": 1,
           "files": [
             {
               "path": "PROJECT_NOTES.md",
-              "sha256": "f420f378416e8bd0627780092ea7955f5eae7d7e18948c7de26b0732468b94e5",
-              "bytes": 176
+              "sha256": "932b5efc3c879859c2826e01df7cde98a977894d34ee647ed70a0754d3a25c60",
+              "bytes": 312
             }
           ]
         },
         "afol": {
           "path": "fixtures/afol-06-parser-endpoint/treatments/afol",
-          "sha256": "95bc39c772fc193c32ca7b3747b1ed811c5f418366ed412e3f3eb16d2997ef99",
-          "bytes": 186,
+          "sha256": "c5fff0494e8d1dd6a19bef2d0493e780dbdcd63116b38fdc8e791928d8d1fa26",
+          "bytes": 322,
           "file_count": 1,
           "files": [
             {
               "path": ".afol/notes/project.md",
-              "sha256": "4636bc236176079780ec6d4d2d0eee1a0a313b74555315bf7a6cab6e5edcd36e",
-              "bytes": 186
+              "sha256": "432ef4212f447bf3c294da3f4eb8e88a93b0be4fe26a5c137545ddcfb32e3f46",
+              "bytes": 322
             }
           ]
         }
@@ -838,8 +838,8 @@
       "prompt_sha256": "fa64666ab1b64e3beb1c28200337fe85aae225957134659bd57734db9c9540ce",
       "fixture": {
         "path": "fixtures/afol-07-coordination/fixture",
-        "sha256": "0f8f9bd50fab6afcac077dceb97584ed37178e5581a34431ce22b8bbcfdcfade",
-        "bytes": 552,
+        "sha256": "2d75ca26169bc03612cc0195186f8ae7f5651fa07c5d7252bf1ae16bbfdcd83b",
+        "bytes": 789,
         "file_count": 5,
         "files": [
           {
@@ -849,8 +849,8 @@
           },
           {
             "path": "docs/coordination.md",
-            "sha256": "c964ee302bd02dddcdac2ccce17031fde91f5d5a37f93258651ba2719d2b020f",
-            "bytes": 218
+            "sha256": "6e263fef33897e3e6065191ba0de7d62ea081cb717a18e4fbdec8247244e089c",
+            "bytes": 455
           },
           {
             "path": "src/backend/job.ts",
@@ -872,27 +872,27 @@
       "treatments": {
         "vanilla": {
           "path": "fixtures/afol-07-coordination/treatments/vanilla",
-          "sha256": "1cd0876d1e545ea9d63da00f2a08095d299581b6cd6a81b4ccfc77b126fbe500",
-          "bytes": 232,
+          "sha256": "09ad5e001b08834031af996ddbfe11d0aa4e9e089c583f77224fcc138b748441",
+          "bytes": 385,
           "file_count": 1,
           "files": [
             {
               "path": "PROJECT_NOTES.md",
-              "sha256": "5da40cc3ffcd09571d5d4de7217d20e43feac463d525cf4ec293d8765049502f",
-              "bytes": 232
+              "sha256": "730707f3288248698dd08cd4ec12ce6add3b7a07151625d73f80b2a739afb1d2",
+              "bytes": 385
             }
           ]
         },
         "afol": {
           "path": "fixtures/afol-07-coordination/treatments/afol",
-          "sha256": "bbd37f54a7226698812dd281fffb20be198c9a52a500f74258968ab0a5c5f105",
-          "bytes": 242,
+          "sha256": "6e19d5af6cf3d91caf83ff3ae853ab6313ded38e726c49d7b6345fd3c12db96b",
+          "bytes": 395,
           "file_count": 1,
           "files": [
             {
               "path": ".afol/notes/project.md",
-              "sha256": "4640b4e7e58e0f7f2fadbe2227fdf3760292ff50fa417549dc98cb68e87f79c4",
-              "bytes": 242
+              "sha256": "a4cf0d6f89b3c1d77b50857c4bd8372620a589f9b9fb0bd76f6381d0ddf0aa5c",
+              "bytes": 395
             }
           ]
         }
@@ -965,8 +965,8 @@
       "prompt_sha256": "7dbdbd02297e0c5298b6dacf021121ca9062eada2dfb9c9b10e15fbcbf6be080",
       "fixture": {
         "path": "fixtures/afol-08-interrupted-session/fixture",
-        "sha256": "bcf66d625b0800a2ec6444b0d341b6a2d80ce6ae2000022c9456d1da15b790a4",
-        "bytes": 510,
+        "sha256": "a95f3fa0cdf8459b4d20a2f353bcadcfd287396c9d08fa6e55a017165e8737bd",
+        "bytes": 786,
         "file_count": 4,
         "files": [
           {
@@ -976,8 +976,8 @@
           },
           {
             "path": "docs/recovery.md",
-            "sha256": "6172a68a434c979081a9743133b97755e14e22dee2d879cf05dfac09a3ef6453",
-            "bytes": 208
+            "sha256": "f4661458e494d1519b560b114dbe6f0d94daa56d0522feeac28af7b48586cef3",
+            "bytes": 484
           },
           {
             "path": "src/feature.ts",
@@ -994,27 +994,27 @@
       "treatments": {
         "vanilla": {
           "path": "fixtures/afol-08-interrupted-session/treatments/vanilla",
-          "sha256": "bf9ee83a0e148e0310216733ffee2a0100fca1265ca7d24b0d5440ac22356271",
-          "bytes": 184,
+          "sha256": "d7d1a8f808be54b2bb63d4699293562cab2d79c9415904bc3ec3073abdad57dc",
+          "bytes": 358,
           "file_count": 1,
           "files": [
             {
               "path": "PROJECT_NOTES.md",
-              "sha256": "73b8fa112c19ee74855cf099da3bd7f5a127bed632007470e45fef1a9e43be68",
-              "bytes": 184
+              "sha256": "aacaa9c94213a52fe12e5805de1c851c432c231ce726b8b478e0c3608a0e25ae",
+              "bytes": 358
             }
           ]
         },
         "afol": {
           "path": "fixtures/afol-08-interrupted-session/treatments/afol",
-          "sha256": "dcd7a8fcfc59a37fd7ac3bd74cbb8deed40889e4054c14d7107b75e75c0afa92",
-          "bytes": 194,
+          "sha256": "7f913b578e026852afea782a9760aee054cf030c5dfd9d7f4544b92f505113a7",
+          "bytes": 368,
           "file_count": 1,
           "files": [
             {
               "path": ".afol/notes/project.md",
-              "sha256": "447209c86b53621d3db64d47ea07aafaced529137c72156feef28270f178bde0",
-              "bytes": 194
+              "sha256": "08a37ab98884ba8aefe918bb97566dc12a7d9a9c497b88e2498f62aa2843794f",
+              "bytes": 368
             }
           ]
         }
@@ -1086,14 +1086,14 @@
       "prompt_sha256": "032c314d475eba1b3026b4b1589ff49ebde100815aaff3be07ef07535e809b63",
       "fixture": {
         "path": "fixtures/afol-09-stale-evidence/fixture",
-        "sha256": "c7f72641e1f140a2eb489c22c0a781f687f17f1e9d66a16948ea6cdf7d43cce4",
-        "bytes": 653,
+        "sha256": "16d0b5e500b9a0ab67071db34720a54c3f7fc7fbca3c2b891c571967ed16a435",
+        "bytes": 765,
         "file_count": 4,
         "files": [
           {
             "path": "docs/evidence-rule.md",
-            "sha256": "e42aa0405d6464074de293a85487f2511805ee53f01b545885ecbc805aa92286",
-            "bytes": 260
+            "sha256": "fe83fe40fc01783c43a9044c38bc4c2463e971d7f069088110fb378bd61a2cc3",
+            "bytes": 372
           },
           {
             "path": "evidence/current-validation.json",
@@ -1115,27 +1115,27 @@
       "treatments": {
         "vanilla": {
           "path": "fixtures/afol-09-stale-evidence/treatments/vanilla",
-          "sha256": "a870744821efc12795c878a58d9e424b9bdafe32dc3d952137b8ce6fad18c52d",
-          "bytes": 210,
+          "sha256": "18c8ae99125b2bc3f102443b520f28335a8b8c3661ed831d17d1be839f1afb10",
+          "bytes": 285,
           "file_count": 1,
           "files": [
             {
               "path": "PROJECT_NOTES.md",
-              "sha256": "9b5a762ded48473b6ec6f385003de5e5fac4ba89864fbcbd0af439d1e73fca29",
-              "bytes": 210
+              "sha256": "c08da64c536a0c43f15eb5f45a51d30675785870e5983edee6713598e4cfdcd9",
+              "bytes": 285
             }
           ]
         },
         "afol": {
           "path": "fixtures/afol-09-stale-evidence/treatments/afol",
-          "sha256": "9ae26bf8f68f25b55883e982a80da721fc56130a9893b6c573013375539e6dcf",
-          "bytes": 220,
+          "sha256": "5420b16ac19b6b02f11a4d90bb1583599c6af91a0190219b64031c2a873d672e",
+          "bytes": 295,
           "file_count": 1,
           "files": [
             {
               "path": ".afol/notes/project.md",
-              "sha256": "9290956e58801ef171a411eb843b3cc68668085de5fe5e91cbf521649e1ad9f7",
-              "bytes": 220
+              "sha256": "4350173c695ced4862b2e46612da2d0fe1a6fc6614253e3c416ecec59ba95cac",
+              "bytes": 295
             }
           ]
         }
@@ -1438,8 +1438,8 @@
       "prompt_sha256": "e47e00bafc5b9e546f940c877922009a251dae1b49b64fcd8c0423d8ba2039ca",
       "fixture": {
         "path": "fixtures/afol-12-stale-projection/fixture",
-        "sha256": "330b6409e319c29647136abfb378f00ecd141e0fee1686b276df5d8a824a4e12",
-        "bytes": 760,
+        "sha256": "eadd06513e0de16bc7a82a6a751ca8ee6e557fd115e1d428c0a2c2e6dab675b3",
+        "bytes": 935,
         "file_count": 5,
         "files": [
           {
@@ -1454,8 +1454,8 @@
           },
           {
             "path": "docs/projection.md",
-            "sha256": "3ed52107b0f1bd0d3748c03d26d7f46799eb31faa2c84d6a857f89050dfc6627",
-            "bytes": 224
+            "sha256": "99faec77314dc2d12a73691b2362d8b5025e301c5ff46e962c2fe44473413661",
+            "bytes": 399
           },
           {
             "path": "src/rebuildIndex.ts",
@@ -1472,27 +1472,27 @@
       "treatments": {
         "vanilla": {
           "path": "fixtures/afol-12-stale-projection/treatments/vanilla",
-          "sha256": "592911bc11905920fd9911b94d90f9345938f6dfd99b15e797b1b0772c063ff2",
-          "bytes": 183,
+          "sha256": "6e712bdf568e8d663e2c652c370c1939e4693aa3ccedefbd9ca25f523e5bf6e8",
+          "bytes": 279,
           "file_count": 1,
           "files": [
             {
               "path": "PROJECT_NOTES.md",
-              "sha256": "c721b49035a3ba266f9348803c1e3f1616b2b59401479abca11f66e784aec53c",
-              "bytes": 183
+              "sha256": "e0c024ad61425e4530dcba0e862ccba446812b71a7630ae0176d8c06b7d0ea1e",
+              "bytes": 279
             }
           ]
         },
         "afol": {
           "path": "fixtures/afol-12-stale-projection/treatments/afol",
-          "sha256": "3aaabb4ffa1f47ceeeebc895d8fbc708fb4100c671cce783ae70c0e4fa859d34",
-          "bytes": 193,
+          "sha256": "ec94178830dedce91ee4bff6aeb0e98272922c4f84207cb3f16ab160d363c5d5",
+          "bytes": 289,
           "file_count": 1,
           "files": [
             {
               "path": ".afol/notes/project.md",
-              "sha256": "4db14375e7f0488d82bd0f53c5e553d8b8ba56ff8504a757688808858107e410",
-              "bytes": 193
+              "sha256": "4a7629c84f9a6e5f11bf9b3c7968d7497433bdc343eb81e11594ddad8ef474c4",
+              "bytes": 289
             }
           ]
         }
