@@ -1,0 +1,59 @@
+{
+  "schema_version": "afol_eval_plan_v1",
+  "dry_run": true,
+  "zero_model_cost": true,
+  "live_model_comparison": false,
+  "live_model_reason": "deterministic stub control execution; no provider or model was invoked",
+  "profile": {
+    "id": "catalog-check",
+    "description": "all twelve custom cases, two arms, one repetition",
+    "repetitions": 1,
+    "arms": [
+      "vanilla",
+      "afol"
+    ]
+  },
+  "task_count": 12,
+  "trial_count": 24,
+  "case_ids": [
+    "AFOL-01",
+    "AFOL-02",
+    "AFOL-03",
+    "AFOL-04",
+    "AFOL-05",
+    "AFOL-06",
+    "AFOL-07",
+    "AFOL-08",
+    "AFOL-09",
+    "AFOL-10",
+    "AFOL-11",
+    "AFOL-12"
+  ],
+  "budgets": {
+    "trial_timeout_seconds": 240,
+    "max_parallel": 1,
+    "max_disk_mb_per_trial": 16,
+    "max_output_kb_per_trial": 1024,
+    "max_events_per_trial": 4096,
+    "max_total_tokens_per_trial": 150000,
+    "max_tool_calls_per_trial": 512,
+    "max_tokens_requested": null,
+    "budget_usd_requested": null
+  },
+  "enforcement": {
+    "fixture_hash_preflight": true,
+    "independent_grader_process": true,
+    "protected_file_hashes": true,
+    "whole_process_wall_timeout": true,
+    "process_group_termination": "enforced for descendants remaining in the harness process group",
+    "output_cap": true,
+    "disk_cap": true,
+    "provider_token_cap": "not-applicable-zero-provider-calls",
+    "provider_request_cap": "not-applicable-zero-provider-calls"
+  },
+  "reproducible_commands": {
+    "plan": "bun run tools/afol-eval/runner.ts --plan --profile smoke",
+    "stub_positive": "bun run tools/afol-eval/runner.ts --profile smoke --execute --adapter stub --control positive --run-id <run-id>",
+    "stub_negative": "bun run tools/afol-eval/runner.ts --profile smoke --execute --adapter stub --control negative --run-id <run-id>"
+  }
+}

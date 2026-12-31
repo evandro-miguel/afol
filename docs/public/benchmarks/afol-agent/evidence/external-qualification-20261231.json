@@ -1,0 +1,153 @@
+{
+  "schema_version": "afol_external_benchmark_qualification_v1",
+  "created_at": "2026-12-31T22:30:00Z",
+  "host": {
+    "os": "Ubuntu Linux x86_64",
+    "cpus": 2,
+    "memory_bytes": 8317530112,
+    "docker_server_version": "29.10.0",
+    "gpu": false,
+    "disk_free_bytes_approx": 100000000000
+  },
+  "selections": {
+    "repoqa": {
+      "status": "qualified-small-selection-oracle-negative-verified; live model execution deferred",
+      "source": "https://github.com/evalplus/repoqa",
+      "harness_commit": "ae876deb1365dbf5a15b0533723c8ed123eee586",
+      "license": "Apache-2.0",
+      "dataset_release": "2024-06-23",
+      "dataset_asset_url": "https://github.com/evalplus/repoqa_release/releases/download/2024-06-23/repoqa-2024-06-23.json.gz",
+      "asset_compressed_bytes": 12525636,
+      "full_dataset_download": "not performed; HTTP range bytes=0-1048575 only",
+      "range_sha256": "2bc7043cd080b6f7ef52d594fbd9504f3427e93986c19e9453c7ea93f34046d0",
+      "range_decompressed_prefix_sha256": "8493822311a80da2bb49d00403312a07f7e345c4fa127f542d68edbe51482380",
+      "selected": [
+        {
+          "task_id": "python::psf/black::_merge_string_group",
+          "repo": "psf/black",
+          "repo_commit_sha": "f03ee113c9f3dfeb477f2d4247bfb7de2e5f465c",
+          "needle_name": "_merge_string_group",
+          "path": "src/black/trans.py",
+          "start_line": 585,
+          "end_line": 639,
+          "position_ratio_for_10_needles": 0.05,
+          "needle_metadata_sha256": "fe31e1e980c54d27e7026904b4027eea863b79367e9c67e8d62790031ecb6ccc",
+          "reference_function_sha256": "3386b7141af050cf63d5d154bad05e7f04167343e5836a48c630c5a651511938",
+          "reference_function_bytes": 1970,
+          "oracle_positive": {
+            "best_target": "_merge_string_group",
+            "best_similarity": 1.0,
+            "is_best_similar": true,
+            "pass_at_0_8": true
+          },
+          "negative_control": {
+            "best_target": "convert_unchanged_lines",
+            "best_similarity": 1.0,
+            "is_best_similar": false,
+            "pass_at_0_8": false
+          }
+        },
+        {
+          "task_id": "python::psf/black::convert_unchanged_lines",
+          "repo": "psf/black",
+          "repo_commit_sha": "f03ee113c9f3dfeb477f2d4247bfb7de2e5f465c",
+          "needle_name": "convert_unchanged_lines",
+          "path": "src/black/ranges.py",
+          "start_line": 127,
+          "end_line": 157,
+          "position_ratio_for_10_needles": 0.15,
+          "needle_metadata_sha256": "aeb44c2577262d365abf551041a67d87a151e6d769bd73316242013eeb27651d",
+          "reference_function_sha256": "f1e8426fa6ce058feeabd91f55c31f89a324f94429dcf2b5e92e9a6fa248fe7b",
+          "reference_function_bytes": 1646,
+          "oracle_positive": {
+            "best_target": "convert_unchanged_lines",
+            "best_similarity": 1.0,
+            "is_best_similar": true,
+            "pass_at_0_8": true
+          },
+          "negative_control": {
+            "best_target": "_merge_string_group",
+            "best_similarity": 1.0,
+            "is_best_similar": false,
+            "pass_at_0_8": false
+          }
+        }
+      ],
+      "oracle_negative": "verified using the repository BLEU similarity rule (nltk method4): exact needle positive passed at threshold 0.8 and swapped needle negative failed",
+      "size_time_caveat": "Official prompt construction defaults to 16k CodeLlama tokenizer tokens per task and requires transformers/tree-sitter dependencies; no model or full dataset was downloaded."
+    },
+    "swe_bench_lite": {
+      "status": "metadata-qualified-small-selection; execution disqualified under no-large-download constraint",
+      "source": "https://huggingface.co/datasets/princeton-nlp/SWE-bench_Lite",
+      "dataset_revision": "6ec7bb89b9342f664a54a6e0a6ea6501d3437cc2",
+      "api_last_modified": "2025-03-03T05:29:31.000Z",
+      "license": "not declared in dataset card inspected; treat as unspecified/verify before redistribution",
+      "format": "parquet; test split 300 examples, download_size documented 1239091 bytes, test parquet content-length 1119540 bytes at pinned revision",
+      "full_dataset_download": "not performed; datasets-server rows API offset=0 length=2 only",
+      "selected": [
+        {
+          "instance_id": "astropy__astropy-12907",
+          "repo": "astropy/astropy",
+          "base_commit": "d16bfe05a744909de4b27f5875fe0d4ed41ce607",
+          "version": "4.3",
+          "row_sha256": "4976f6de9539757d3e04625bad9dafb09c7dc058673fbb88901fddb30aa462da",
+          "fail_to_pass_count": 2,
+          "pass_to_pass_count": 13,
+          "problem_statement_bytes": 1246,
+          "gold_patch_bytes": 470
+        },
+        {
+          "instance_id": "astropy__astropy-14182",
+          "repo": "astropy/astropy",
+          "base_commit": "a5917978be39d13cd90b517e1de4e7a539ffaa48",
+          "version": "5.1",
+          "row_sha256": "270872e883dc54d072b5db31f3e152e7fa8346239fddf0f71d3206df0ea88621",
+          "fail_to_pass_count": 1,
+          "pass_to_pass_count": 9,
+          "problem_statement_bytes": 1871,
+          "gold_patch_bytes": 2186
+        }
+      ],
+      "execution_caveat": "Official evaluation requires repository checkouts, environment setup and harness/container artifacts beyond the small metadata selection; reference patches and tests must not be exposed to the agent."
+    },
+    "terminal_bench_4_1": {
+      "status": "cpu-only-candidate-qualified-metadata-only; execution deferred because Harbor/container image size is unverified",
+      "source": "https://github.com/harbor-framework/terminal-bench",
+      "tag": "v4.1.0",
+      "commit": "4070d6cef56a7d20cb5dc98d5e10ada88a6b9440",
+      "license": "Apache-2.0",
+      "selected": [
+        {
+          "task_id": "terminal-bench/interleaved-vigenere",
+          "task_version": "2.2.1",
+          "dataset_digest": "sha256:83a4f0074137ab36629d33f3f4045d62b63b0feb83295ff7cb6636cbedd31bc0",
+          "task_tree_sha": "e5c0e92a3cee48364c402a3f90393ab40285d603",
+          "task_toml_sha256": "88e5b8bfc43b01560b6476bdff6b04ecc63ddaa9fa849571531a21c09bffa139",
+          "instruction_sha256": "d9a28686a9f18d5f76ef876f7b035d90bdede6d0625056e581fc65fba0e2f3cd",
+          "category": "Security/Cryptography",
+          "resources": {
+            "cpus": 4,
+            "memory_mb": 4096,
+            "storage_mb": 10240,
+            "gpus": 0
+          },
+          "agent_timeout_sec": 28800,
+          "verifier_timeout_sec": 900,
+          "expert_time_estimate_hours": 2
+        }
+      ],
+      "rejected_examples": [
+        {
+          "task_id": "terminal-bench/math-eval-grader",
+          "reason": "requires gpu_types=[\"H100\"] and 16GiB/30GiB storage"
+        },
+        {
+          "task_id": "terminal-bench/html-js-filter",
+          "reason": "8GiB memory and browser verifier; not a small first CPU-only selection on this 2-core/8GiB host"
+        }
+      ],
+      "execution_caveat": "Harbor CLI and container image pull sizes were not verified; oracle/reference solution files exist upstream and must remain outside the agent-visible environment."
+    }
+  },
+  "qualification_sha256": "49c1eb6f8bddc3a6c538fb2269dfa74a4acb4c3b256c69a953b461b3aeed51c2"
+}
