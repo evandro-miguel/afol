@@ -3,6 +3,7 @@ import {
 	constants,
 	existsSync,
 	mkdirSync,
+	readFileSync,
 	realpathSync,
 	rmSync,
 } from "node:fs";
@@ -210,7 +211,12 @@ function pushRoBind(args: string[], path: string, seen: Set<string>): void {
 function sandboxedOpenCodeArgv(
 	request: AdapterRequest,
 	openCodeArgs: string[],
-): { argv: string[]; home: string; cacheRoot: string } {
+): {
+	argv: string[];
+	home: string;
+	cacheRoot: string;
+	diagnosticNotes?: string[];
+} {
 	const bwrap = executableOnPath("bwrap");
 	const opencode = executableOnPath("opencode");
 	if (!bwrap || !opencode)
@@ -315,6 +321,25 @@ function sandboxedOpenCodeArgv(
 	return { argv: [bwrap, ...args], home, cacheRoot };
 }
 
+function openCodeDiagnosticNotes(home: string): string[] {
+	const logPath = join(
+		home,
+		".local",
+		"share",
+		"opencode",
+		"log",
+		"opencode.log",
+	);
+	try {
+		const log = readFileSync(logPath, "utf8");
+		return log.includes("Free usage limit reached")
+			? ["opencode-free-usage-limit-reached:true"]
+			: [];
+	} catch {
+		return [];
+	}
+}
+
 function benchmarkPrompt(request: AdapterRequest): string {
 	return [
 		"You are completing a coding benchmark inside the current isolated workspace.",
@@ -355,6 +380,7 @@ async function execute(request: AdapterRequest): Promise<AdapterResponse> {
 			},
 		});
 	} finally {
+		sandbox.diagnosticNotes = openCodeDiagnosticNotes(sandbox.home);
 		rmSync(sandbox.home, { recursive: true, force: true });
 	}
 	const transformed = transformOpenCodeEvents(
@@ -365,6 +391,7 @@ async function execute(request: AdapterRequest): Promise<AdapterResponse> {
 		events: transformed.events,
 		notes: [
 			...transformed.notes,
+			...(sandbox.diagnosticNotes ?? []),
 			"opencode-sandbox:bubblewrap-cleanenv-workspace-rw-shared-opencode-cache-512mb",
 			`opencode-reported-cost-usd:${transformed.costUsd ?? "null"}`,
 		],

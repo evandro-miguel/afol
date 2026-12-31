@@ -566,7 +566,11 @@ async function executeTrial(input: {
 		(execution?.process.stdout.length ?? 0) +
 		(execution?.process.stderr.length ?? 0);
 	let status: TrialStatus = "failed";
-	if (infrastructure) status = "infrastructure_error";
+	if (
+		infrastructure ||
+		notes.includes("opencode-free-usage-limit-reached:true")
+	)
+		status = "infrastructure_error";
 	else if (execution?.process.timed_out) status = "timeout";
 	else if (
 		execution?.process.output_capped ||
