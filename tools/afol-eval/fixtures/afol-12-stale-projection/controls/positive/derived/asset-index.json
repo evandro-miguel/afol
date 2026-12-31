@@ -1,0 +1,16 @@
+{
+	"version": 3,
+	"count": 2,
+	"byId": {
+		"hero": {
+			"path": "art/hero.png",
+			"bytes": 1200,
+			"tags": ["ui", "hero"]
+		},
+		"icon": {
+			"path": "art/icon.png",
+			"bytes": 300,
+			"tags": ["ui"]
+		}
+	}
+}

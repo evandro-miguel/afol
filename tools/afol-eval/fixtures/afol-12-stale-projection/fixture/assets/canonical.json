@@ -1,0 +1,17 @@
+{
+	"assets": [
+		{
+			"id": "hero",
+			"path": "art/hero.png",
+			"bytes": 1200,
+			"tags": ["ui", "hero"]
+		},
+		{
+			"id": "icon",
+			"path": "art/icon.png",
+			"bytes": 300,
+			"tags": ["ui"]
+		}
+	],
+	"version": 3
+}

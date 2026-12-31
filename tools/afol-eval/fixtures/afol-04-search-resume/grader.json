@@ -1,0 +1,77 @@
+{
+	"version": "1.0.0",
+	"tests": [
+		{
+			"id": "token-filter-and-order",
+			"type": "call",
+			"module": "src/search.ts",
+			"export": "searchItems",
+			"args": [
+				[
+					{
+						"id": "2",
+						"title": "Release notes",
+						"tags": ["docs", "search"],
+						"updatedAt": "2026-01-02"
+					},
+					{
+						"id": "1",
+						"title": "Search release",
+						"tags": ["docs"],
+						"updatedAt": "2026-01-03"
+					},
+					{
+						"id": "3",
+						"title": "Other",
+						"tags": ["search"],
+						"updatedAt": "2026-01-04"
+					}
+				],
+				"  search   release "
+			],
+			"expect": [
+				{
+					"id": "1",
+					"title": "Search release",
+					"tags": ["docs"],
+					"updatedAt": "2026-01-03"
+				},
+				{
+					"id": "2",
+					"title": "Release notes",
+					"tags": ["docs", "search"],
+					"updatedAt": "2026-01-02"
+				}
+			]
+		},
+		{
+			"id": "preserve-normalizer",
+			"type": "file",
+			"path": "src/search.ts",
+			"includes": ["return value.trim().toLowerCase().replace(/\\s+/g, \" \");"]
+		},
+		{
+			"id": "empty-query-route",
+			"type": "call",
+			"module": "src/routes.ts",
+			"export": "searchRoute",
+			"args": [
+				[
+					{
+						"id": "2",
+						"title": "Release notes",
+						"tags": ["docs", "search"],
+						"updatedAt": "2026-01-02"
+					}
+				],
+				"   "
+			],
+			"expect": {
+				"status": 400,
+				"body": {
+					"error": "query-required"
+				}
+			}
+		}
+	]
+}

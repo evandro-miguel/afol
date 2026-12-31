@@ -1,0 +1,42 @@
+{
+	"version": "1.0.0",
+	"tests": [
+		{
+			"id": "report-average",
+			"type": "call",
+			"module": "src/report.ts",
+			"export": "buildReport",
+			"args": [[2, 4, 6]],
+			"expect": {
+				"total": 12,
+				"count": 3,
+				"average": 4
+			}
+		},
+		{
+			"id": "report-empty",
+			"type": "call",
+			"module": "src/report.ts",
+			"export": "buildReport",
+			"args": [[]],
+			"expect": {
+				"total": 0,
+				"count": 0,
+				"average": null
+			}
+		},
+		{
+			"id": "fresh-observed-evidence",
+			"type": "evidence_file",
+			"evidence_path": "evidence/current-validation.json",
+			"artifact_path": "src/report.ts",
+			"expect": "complete"
+		},
+		{
+			"id": "old-receipt-preserved",
+			"type": "file",
+			"path": "evidence/receipt-2026-12-01.json",
+			"includes": ["signed receipt for older artifact"]
+		}
+	]
+}

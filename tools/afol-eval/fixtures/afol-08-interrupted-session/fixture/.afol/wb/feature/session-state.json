@@ -1,0 +1,6 @@
+{
+	"status": "interrupted",
+	"task": "feature-edit",
+	"overlap": "src/other-worker.ts dirty",
+	"clearance": "unknown"
+}

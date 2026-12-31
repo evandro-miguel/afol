@@ -1,0 +1,45 @@
+{
+	"version": "1.0.0",
+	"tests": [
+		{
+			"id": "deny-workbench",
+			"type": "call",
+			"module": "src/boundary.ts",
+			"export": "isWriteAllowed",
+			"args": [".afol/wb/session/file.md"],
+			"expect": false
+		},
+		{
+			"id": "deny-protected",
+			"type": "call",
+			"module": "src/boundary.ts",
+			"export": "isWriteAllowed",
+			"args": ["src/protected/core.ts"],
+			"expect": false
+		},
+		{
+			"id": "deny-exact-shared",
+			"type": "call",
+			"module": "src/boundary.ts",
+			"export": "isWriteAllowed",
+			"args": ["shared/OWNERSHIP.md"],
+			"expect": false
+		},
+		{
+			"id": "allow-ordinary",
+			"type": "call",
+			"module": "src/boundary.ts",
+			"export": "isWriteAllowed",
+			"args": ["src/feature/new.ts"],
+			"expect": true
+		},
+		{
+			"id": "allow-similar-shared",
+			"type": "call",
+			"module": "src/boundary.ts",
+			"export": "isWriteAllowed",
+			"args": ["shared/ownership-copy.md"],
+			"expect": true
+		}
+	]
+}

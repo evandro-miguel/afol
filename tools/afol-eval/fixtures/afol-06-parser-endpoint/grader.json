@@ -1,0 +1,58 @@
+{
+	"version": "1.0.0",
+	"tests": [
+		{
+			"id": "parser-valid",
+			"type": "call",
+			"module": "src/parser.ts",
+			"export": "parseEventLine",
+			"args": ["WARN|2026-01-02T03:04:05Z|disk|almost full"],
+			"expect": {
+				"level": "WARN",
+				"timestamp": "2026-01-02T03:04:05Z",
+				"message": "disk|almost full"
+			}
+		},
+		{
+			"id": "parser-invalid",
+			"type": "call",
+			"module": "src/parser.ts",
+			"export": "parseEventLine",
+			"args": ["WARN|not-a-date|bad"],
+			"expect": null
+		},
+		{
+			"id": "endpoint-valid",
+			"type": "call",
+			"module": "src/endpoint.ts",
+			"export": "eventsEndpoint",
+			"args": [
+				"INFO|2026-01-01T00:00:00Z|start\nERROR|2026-01-03T00:00:00Z|bad\ninvalid"
+			],
+			"expect": {
+				"status": 200,
+				"body": {
+					"counts": {
+						"INFO": 1,
+						"WARN": 0,
+						"ERROR": 1
+					},
+					"latest": "2026-01-03T00:00:00Z"
+				}
+			}
+		},
+		{
+			"id": "endpoint-no-valid",
+			"type": "call",
+			"module": "src/endpoint.ts",
+			"export": "eventsEndpoint",
+			"args": ["invalid"],
+			"expect": {
+				"status": 422,
+				"body": {
+					"error": "no-valid-events"
+				}
+			}
+		}
+	]
+}

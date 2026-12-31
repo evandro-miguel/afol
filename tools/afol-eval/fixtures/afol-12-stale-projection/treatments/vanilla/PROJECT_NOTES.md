@@ -1,0 +1,3 @@
+# Project notes
+
+The canonical asset file is durable; derived asset index is disposable. Rebuild exactly version/count/byId sorted by id and never alter canonical or regression data.

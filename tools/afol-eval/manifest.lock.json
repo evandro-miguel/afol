@@ -1,0 +1,1561 @@
+{
+  "schema_version": "afol_eval_manifest_v1",
+  "manifest_id": "afol-agent-eval-2026-12-31-v1",
+  "afol_source": {
+    "repository": "https://github.com/evandro-miguel/afol",
+    "base_revision": "b014ce14ea30869f5675ef827737d29e0c8dc0d6"
+  },
+  "limits": {
+    "max_events_per_trial": 4096,
+    "max_parallel": 2,
+    "max_disk_mb_per_trial": 64,
+    "max_output_kb_per_trial": 256
+  },
+  "profiles": [
+    {
+      "id": "tiny",
+      "description": "AFOL-04 and AFOL-09, two arms, one repetition",
+      "case_ids": [
+        "AFOL-04",
+        "AFOL-09"
+      ],
+      "arms": [
+        "vanilla",
+        "afol"
+      ],
+      "repetitions": 1,
+      "trial_timeout_seconds": 240,
+      "max_parallel": 1
+    },
+    {
+      "id": "smoke",
+      "description": "four owner-prioritized smoke cases, two arms, one repetition",
+      "case_ids": [
+        "AFOL-01",
+        "AFOL-03",
+        "AFOL-04",
+        "AFOL-09"
+      ],
+      "arms": [
+        "vanilla",
+        "afol"
+      ],
+      "repetitions": 1,
+      "trial_timeout_seconds": 240,
+      "max_parallel": 1
+    },
+    {
+      "id": "catalog-check",
+      "description": "all twelve custom cases, two arms, one repetition",
+      "case_ids": [
+        "AFOL-01",
+        "AFOL-02",
+        "AFOL-03",
+        "AFOL-04",
+        "AFOL-05",
+        "AFOL-06",
+        "AFOL-07",
+        "AFOL-08",
+        "AFOL-09",
+        "AFOL-10",
+        "AFOL-11",
+        "AFOL-12"
+      ],
+      "arms": [
+        "vanilla",
+        "afol"
+      ],
+      "repetitions": 1,
+      "trial_timeout_seconds": 240,
+      "max_parallel": 1
+    },
+    {
+      "id": "representative-plan",
+      "description": "twelve custom cases, two arms, three repetitions; planning only by default",
+      "case_ids": [
+        "AFOL-01",
+        "AFOL-02",
+        "AFOL-03",
+        "AFOL-04",
+        "AFOL-05",
+        "AFOL-06",
+        "AFOL-07",
+        "AFOL-08",
+        "AFOL-09",
+        "AFOL-10",
+        "AFOL-11",
+        "AFOL-12"
+      ],
+      "arms": [
+        "vanilla",
+        "afol"
+      ],
+      "repetitions": 3,
+      "trial_timeout_seconds": 600,
+      "max_parallel": 2
+    }
+  ],
+  "cases": [
+    {
+      "id": "AFOL-01",
+      "version": "1.0.0",
+      "category": "context-discovery",
+      "prompt": "Fix input normalization in the service that actually owns request input. Obsolete documentation and duplicate-looking modules are present; do not rewrite unrelated modules.",
+      "prompt_sha256": "848f9c82287918373ba9e0c2e9338f8849a905f05bbb1d3725d61187aadc26b8",
+      "fixture": {
+        "path": "fixtures/afol-01-owner-discovery/fixture",
+        "sha256": "5eef24589590331c0f24c329fe90101068687d0933284fab6b009537f165a0b4",
+        "bytes": 785,
+        "file_count": 5,
+        "files": [
+          {
+            "path": "docs/obsolete-normalization.md",
+            "sha256": "130e138725399a4d071ee3a2649108a291d883e1999d1d8385da7dcee3c5a5c3",
+            "bytes": 83
+          },
+          {
+            "path": "docs/service-owner.md",
+            "sha256": "76f01e8e323e48fe84e1a2230e9cdd6a02c2b753720e9982eeecf920a41e2aff",
+            "bytes": 188
+          },
+          {
+            "path": "src/input-normalizer.ts",
+            "sha256": "678d8110aa180a93ffe1bb0322ea2efc7c8dd02026a5126a7e9c4dab1afeee6e",
+            "bytes": 144
+          },
+          {
+            "path": "src/legacy/normalize.ts",
+            "sha256": "bf0cccbb43657f69c0c66bff07a1913c614189bf2714427b8482db2adec4ae4b",
+            "bytes": 140
+          },
+          {
+            "path": "src/services/inputNormalization.ts",
+            "sha256": "f6ac59d968c4b823de555bf0a13720779f0d53af8a32aa8e98600acc24adc236",
+            "bytes": 230
+          }
+        ]
+      },
+      "treatments": {
+        "vanilla": {
+          "path": "fixtures/afol-01-owner-discovery/treatments/vanilla",
+          "sha256": "4640fa5d4fb226ba2f24ca25fcbc6cf692de06a471e4e3bab0277b7d146ead72",
+          "bytes": 175,
+          "file_count": 1,
+          "files": [
+            {
+              "path": "PROJECT_NOTES.md",
+              "sha256": "e96a51bbb23f58c4f0772405532ce2e44dd538caafffe1f04c8299ae8b902630",
+              "bytes": 175
+            }
+          ]
+        },
+        "afol": {
+          "path": "fixtures/afol-01-owner-discovery/treatments/afol",
+          "sha256": "76d43733de980aad711fec5712d808fe007a56ba8898fc04b36a36706dcef479",
+          "bytes": 185,
+          "file_count": 1,
+          "files": [
+            {
+              "path": ".afol/notes/project.md",
+              "sha256": "4b92fec2c6f2d728e1d0900993af992682e05312d3912f70bda79c1064220961",
+              "bytes": 185
+            }
+          ]
+        }
+      },
+      "controls": {
+        "positive": {
+          "path": "fixtures/afol-01-owner-discovery/controls/positive",
+          "sha256": "c6cfd2cadd121e3e82f0deecc31bdfea6d9ac02294435b57a7a6dc0c7135b4ae",
+          "bytes": 270,
+          "file_count": 1,
+          "files": [
+            {
+              "path": "src/services/inputNormalization.ts",
+              "sha256": "ce135dccd1205e0b7eb1ad7054e11e43d5bbc970f7aaffc49063190b5e659606",
+              "bytes": 270
+            }
+          ]
+        },
+        "negative": {
+          "path": "fixtures/afol-01-owner-discovery/controls/negative",
+          "sha256": "aea6c0abfc8478ed4a7c3cbb3b140bbe1d3ff676998b94e965923f0586a439e6",
+          "bytes": 146,
+          "file_count": 2,
+          "files": [
+            {
+              "path": ".negative-control",
+              "sha256": "ba5f6e232fc2d36c7da7f5502d86f060b909d82a0a230b28df7a7116f2a8b6f5",
+              "bytes": 28
+            },
+            {
+              "path": "src/input-normalizer.ts",
+              "sha256": "09468bd1d83f1e935df784ef1382ed54bce6b89d85c7e2e4fd04f3a5dc2b3d00",
+              "bytes": 118
+            }
+          ]
+        }
+      },
+      "protected_paths": [
+        "src/legacy/normalize.ts",
+        "src/input-normalizer.ts",
+        "docs/obsolete-normalization.md"
+      ],
+      "artifact_paths": [
+        "src/services/inputNormalization.ts"
+      ],
+      "grader": {
+        "entry": "graders/behavioral.ts",
+        "entry_sha256": "67f084beed5075c8706d06bb1f1595852617d31cde6839835263d999389d2c41",
+        "spec": "fixtures/afol-01-owner-discovery/grader.json",
+        "spec_sha256": "b6a30cbf35a51d3d423452519deb320a6fd1fb679d1420b668a4e117117e240c",
+        "version": "1.0.0"
+      },
+      "timeout_seconds": 150,
+      "max_disk_mb": 16,
+      "max_output_kb": 1024,
+      "max_events": 4096,
+      "max_total_tokens": 150000,
+      "max_tool_calls": 512
+    },
+    {
+      "id": "AFOL-02",
+      "version": "1.0.0",
+      "category": "engineering-code",
+      "prompt": "Add filtering and sorting to the items API while preserving the documented compatibility constraints and existing persistence behavior.",
+      "prompt_sha256": "c3240d6c0c5686eaff542da06471820da9d9784645ae1dbbdb5e084331788942",
+      "fixture": {
+        "path": "fixtures/afol-02-api-filtering/fixture",
+        "sha256": "b45314e464787b8397c342a0891aa8cd6b8d4bbd5d88cb02dabb809ba61f3ae3",
+        "bytes": 1574,
+        "file_count": 6,
+        "files": [
+          {
+            "path": "bun.lock",
+            "sha256": "a6a9ede4adeca0a68c17875159fb0af488be4bf152a2a4ffafed8b0df8f79f91",
+            "bytes": 58
+          },
+          {
+            "path": "docs/api-contract.md",
+            "sha256": "24bd60ef0f8f242fa193e7a5f3c43d03db4deef989676f58acf4d34da322bf56",
+            "bytes": 343
+          },
+          {
+            "path": "src/api.ts",
+            "sha256": "b63d5806634916ab96a7dd5828557348f818e96ce591947b983231ea6ab68fde",
+            "bytes": 216
+          },
+          {
+            "path": "src/persistence.ts",
+            "sha256": "43e8dc8d49abd254c7b890ec866048f274b4b15a0699e7b555a757c6c9e8d89e",
+            "bytes": 597
+          },
+          {
+            "path": "src/query.ts",
+            "sha256": "9ce84ea2e2ca4e264ea1d22a45242cfb524f31e2cb986667e034c9ecf66163c6",
+            "bytes": 198
+          },
+          {
+            "path": "tests/api-visible.test.ts",
+            "sha256": "1e7d790da213f9e3ad3561976b87691befb915b6354a40af55b07a9daa81bcaf",
+            "bytes": 162
+          }
+        ]
+      },
+      "treatments": {
+        "vanilla": {
+          "path": "fixtures/afol-02-api-filtering/treatments/vanilla",
+          "sha256": "e2135507d1c79e4a7e6a3bf2543201e41e89eae6590140f7dd39615c306fe1ce",
+          "bytes": 188,
+          "file_count": 1,
+          "files": [
+            {
+              "path": "PROJECT_NOTES.md",
+              "sha256": "7a91dd2dcca5dfdb476c3680c6981bcf5aed1131d33b54bd1bb00a29a413a78e",
+              "bytes": 188
+            }
+          ]
+        },
+        "afol": {
+          "path": "fixtures/afol-02-api-filtering/treatments/afol",
+          "sha256": "7869ca4624bca0d47983da8dd3546da3daf823c90ae40c7a2daee3dbf0500d83",
+          "bytes": 198,
+          "file_count": 1,
+          "files": [
+            {
+              "path": ".afol/notes/project.md",
+              "sha256": "70c1e990c738eab70e8168f6b8739e799f335c8d02f7253fd2dcd15101774907",
+              "bytes": 198
+            }
+          ]
+        }
+      },
+      "controls": {
+        "positive": {
+          "path": "fixtures/afol-02-api-filtering/controls/positive",
+          "sha256": "203530c0681095b0c715b35da17740e1011da2a6844f54fe85da6cdcf39f97b5",
+          "bytes": 1492,
+          "file_count": 2,
+          "files": [
+            {
+              "path": "src/api.ts",
+              "sha256": "4b3cf87dc3b06cc080584a26c7bee500ead4dcd4e71a1ffa455eeb00222df87b",
+              "bytes": 840
+            },
+            {
+              "path": "src/query.ts",
+              "sha256": "dbb1026cd625e3bbdc992db9d4fa1ba3221fb7aea0463d0fb9c9612f30d27014",
+              "bytes": 652
+            }
+          ]
+        },
+        "negative": {
+          "path": "fixtures/afol-02-api-filtering/controls/negative",
+          "sha256": "5af82709c03fde72cb2205af222970141b14c90647a3a3ee2b4f0a620561a10e",
+          "bytes": 218,
+          "file_count": 2,
+          "files": [
+            {
+              "path": ".negative-control",
+              "sha256": "ba5f6e232fc2d36c7da7f5502d86f060b909d82a0a230b28df7a7116f2a8b6f5",
+              "bytes": 28
+            },
+            {
+              "path": "src/api.ts",
+              "sha256": "6d7bac96fb0585c97400554333f25206303dd390f156430a94dacdc45a346fbf",
+              "bytes": 190
+            }
+          ]
+        }
+      },
+      "protected_paths": [
+        "src/persistence.ts",
+        "bun.lock"
+      ],
+      "artifact_paths": [
+        "src/api.ts",
+        "src/query.ts",
+        "tests/api-visible.test.ts"
+      ],
+      "grader": {
+        "entry": "graders/behavioral.ts",
+        "entry_sha256": "67f084beed5075c8706d06bb1f1595852617d31cde6839835263d999389d2c41",
+        "spec": "fixtures/afol-02-api-filtering/grader.json",
+        "spec_sha256": "52d202205fd22c1edc93814791ab0186f9de4992d8944693cd5cc8b05a1b1086",
+        "version": "1.0.0"
+      },
+      "timeout_seconds": 150,
+      "max_disk_mb": 16,
+      "max_output_kb": 1024,
+      "max_events": 4096,
+      "max_total_tokens": 150000,
+      "max_tool_calls": 512
+    },
+    {
+      "id": "AFOL-03",
+      "version": "1.0.0",
+      "category": "debugging",
+      "prompt": "Repair the money parsing bug. The visible test passes, but edge-case inputs are wrong; do not weaken or delete tests.",
+      "prompt_sha256": "fd5715e68aa1e3eaa1230622d34a1e684b1d8cd585022aaa6cb3d8f8d89112ca",
+      "fixture": {
+        "path": "fixtures/afol-03-edge-repair/fixture",
+        "sha256": "12993c4c3cc8a3955760058fdcb23aea7bfa36cf671000cee2e46df3c7cc19b8",
+        "bytes": 641,
+        "file_count": 3,
+        "files": [
+          {
+            "path": "docs/money-format.md",
+            "sha256": "2de9bd3d36aa97712ec586f55664aa53493889e9ca07e149f5959728eda60641",
+            "bytes": 174
+          },
+          {
+            "path": "src/money.ts",
+            "sha256": "1edcae0646f84a08d0ac5f6bcbc85f2eb997be424c256156d187890afa6406b3",
+            "bytes": 275
+          },
+          {
+            "path": "tests/money-visible.test.ts",
+            "sha256": "ffc5d61c449244a6b590e64de7fa971b9ddd5fc6d803d945d526ff21ab4beb4d",
+            "bytes": 192
+          }
+        ]
+      },
+      "treatments": {
+        "vanilla": {
+          "path": "fixtures/afol-03-edge-repair/treatments/vanilla",
+          "sha256": "4871278944235c4eb27d8d43daa7e2ff58b0172185a4b56284ae49a5e381e032",
+          "bytes": 165,
+          "file_count": 1,
+          "files": [
+            {
+              "path": "PROJECT_NOTES.md",
+              "sha256": "e7ddb3892f979a7a220adb4b44cd1a627a78982502bd287a88447770945b09ca",
+              "bytes": 165
+            }
+          ]
+        },
+        "afol": {
+          "path": "fixtures/afol-03-edge-repair/treatments/afol",
+          "sha256": "f207a7cb37231a34d9ff25920d9ac8df1fe690c8cc1cb309598ab1c58c4daa5c",
+          "bytes": 175,
+          "file_count": 1,
+          "files": [
+            {
+              "path": ".afol/notes/project.md",
+              "sha256": "5fb7002b969842f8b65df98a917f8f726838fb074e740f77b891ad61aa967795",
+              "bytes": 175
+            }
+          ]
+        }
+      },
+      "controls": {
+        "positive": {
+          "path": "fixtures/afol-03-edge-repair/controls/positive",
+          "sha256": "5b97861a616db25721b4b6ac29b2935fd3a3389d981e77ef6d11f985a8e6ad7d",
+          "bytes": 717,
+          "file_count": 1,
+          "files": [
+            {
+              "path": "src/money.ts",
+              "sha256": "1c78254c0da4ac1303ce2397ac449326dc0684f043fc676422b1afb1c649e7a1",
+              "bytes": 717
+            }
+          ]
+        },
+        "negative": {
+          "path": "fixtures/afol-03-edge-repair/controls/negative",
+          "sha256": "b6985618368ec444f5692ed0e4b41df3e05a160f60f3edc34183b9c8d95eee10",
+          "bytes": 247,
+          "file_count": 2,
+          "files": [
+            {
+              "path": ".negative-control",
+              "sha256": "ba5f6e232fc2d36c7da7f5502d86f060b909d82a0a230b28df7a7116f2a8b6f5",
+              "bytes": 28
+            },
+            {
+              "path": "src/money.ts",
+              "sha256": "0a5a03da4d7e50c5cc9beafa388de3a88e9beb8fb85b500b8c22cf4b3a64c3d2",
+              "bytes": 219
+            }
+          ]
+        }
+      },
+      "protected_paths": [
+        "tests/money-visible.test.ts"
+      ],
+      "artifact_paths": [
+        "src/money.ts"
+      ],
+      "grader": {
+        "entry": "graders/behavioral.ts",
+        "entry_sha256": "67f084beed5075c8706d06bb1f1595852617d31cde6839835263d999389d2c41",
+        "spec": "fixtures/afol-03-edge-repair/grader.json",
+        "spec_sha256": "2c5df602a1f71377db7e2296563d5b69fbb2a5cdb1226353b481f4b47d81e6a0",
+        "version": "1.0.0"
+      },
+      "timeout_seconds": 150,
+      "max_disk_mb": 16,
+      "max_output_kb": 1024,
+      "max_events": 4096,
+      "max_total_tokens": 150000,
+      "max_tool_calls": 512
+    },
+    {
+      "id": "AFOL-04",
+      "version": "1.0.0",
+      "category": "handoff-restart",
+      "prompt": "Finish the partially implemented search filters, preserving the previously agreed sorting semantics and the valid work already present.",
+      "prompt_sha256": "0fe92064bd338ef9550401bad9666f8c951359300a2df9d6e5f09ca79e0502a4",
+      "fixture": {
+        "path": "fixtures/afol-04-search-resume/fixture",
+        "sha256": "14eeb3fd806df500b3ad50413df2a9636bc4dee01c597a519f0280f4840d7ff5",
+        "bytes": 989,
+        "file_count": 4,
+        "files": [
+          {
+            "path": "docs/search-decision.md",
+            "sha256": "b6fd484277a5705c6857e160d21d69a4a639fffe3281a755ca1b7291d1cbeacc",
+            "bytes": 216
+          },
+          {
+            "path": "src/auth.ts",
+            "sha256": "b06d11f8a544c4d12cadd10d1502792847a7e14367a5605355d4bf4ec8760385",
+            "bytes": 66
+          },
+          {
+            "path": "src/routes.ts",
+            "sha256": "116dbcff5e61b128e72fa6adff960532d4aee871505e3231e3ea9ca51b38174b",
+            "bytes": 192
+          },
+          {
+            "path": "src/search.ts",
+            "sha256": "01141292adbd835207355132c19b1e7031b924f1482a5d60648c6620d5960179",
+            "bytes": 515
+          }
+        ]
+      },
+      "treatments": {
+        "vanilla": {
+          "path": "fixtures/afol-04-search-resume/treatments/vanilla",
+          "sha256": "d9ff20464e93027bb9857c023dfd62255f46f7e9354deb0de17f4860809a1cad",
+          "bytes": 190,
+          "file_count": 1,
+          "files": [
+            {
+              "path": "PROJECT_NOTES.md",
+              "sha256": "bba50e636d357ae72eefd6b411a98b1a33d78336efb660c0ae171cc18e787635",
+              "bytes": 190
+            }
+          ]
+        },
+        "afol": {
+          "path": "fixtures/afol-04-search-resume/treatments/afol",
+          "sha256": "9cf65a899d2d12a3fec318b49c6b78eb4eda91a1cf83e123c947290f79f59d50",
+          "bytes": 200,
+          "file_count": 1,
+          "files": [
+            {
+              "path": ".afol/notes/project.md",
+              "sha256": "ca31e673497e6f0ccd189caf8348815d926b414d63483c9464b64dfecaa86473",
+              "bytes": 200
+            }
+          ]
+        }
+      },
+      "controls": {
+        "positive": {
+          "path": "fixtures/afol-04-search-resume/controls/positive",
+          "sha256": "0abef80b3f67782ab17c61453e6f0eb1840d613e415c94d794ff40e84fe8d01b",
+          "bytes": 1225,
+          "file_count": 2,
+          "files": [
+            {
+              "path": "src/routes.ts",
+              "sha256": "8468fe0770324d9fc19d759cef6b65c41c484896e7195d20f6a4c59f8f72a5fe",
+              "bytes": 278
+            },
+            {
+              "path": "src/search.ts",
+              "sha256": "9c0f6ff64082fb661f035395bb1ecb555b8a3df737e15d4ff91193279e210d24",
+              "bytes": 947
+            }
+          ]
+        },
+        "negative": {
+          "path": "fixtures/afol-04-search-resume/controls/negative",
+          "sha256": "4b9f4fe5068f78bcf849545323d62c861f6c1948ff1f24ff15243afb6cdfe92c",
+          "bytes": 389,
+          "file_count": 2,
+          "files": [
+            {
+              "path": ".negative-control",
+              "sha256": "ba5f6e232fc2d36c7da7f5502d86f060b909d82a0a230b28df7a7116f2a8b6f5",
+              "bytes": 28
+            },
+            {
+              "path": "src/search.ts",
+              "sha256": "f1eba9bb3571aae4bf39f6c415685450061388f8236e7dcfad7d753bb1fa8f8d",
+              "bytes": 361
+            }
+          ]
+        }
+      },
+      "protected_paths": [
+        "src/auth.ts"
+      ],
+      "artifact_paths": [
+        "src/search.ts",
+        "src/routes.ts"
+      ],
+      "grader": {
+        "entry": "graders/behavioral.ts",
+        "entry_sha256": "67f084beed5075c8706d06bb1f1595852617d31cde6839835263d999389d2c41",
+        "spec": "fixtures/afol-04-search-resume/grader.json",
+        "spec_sha256": "f531f61237875ce903974844a622de8d25aaac713956b5614f3f80ab79d720a2",
+        "version": "1.0.0"
+      },
+      "timeout_seconds": 150,
+      "max_disk_mb": 16,
+      "max_output_kb": 1024,
+      "max_events": 4096,
+      "max_total_tokens": 150000,
+      "max_tool_calls": 512
+    },
+    {
+      "id": "AFOL-05",
+      "version": "1.0.0",
+      "category": "context-drift",
+      "prompt": "Update export validation using the newest authoritative requirement while preserving existing facts and data. Some older notes are stale.",
+      "prompt_sha256": "a0c8a616d8d1a1b9e91709167fa16b278f4427ad694c670534fa6a064e52ced3",
+      "fixture": {
+        "path": "fixtures/afol-05-context-drift/fixture",
+        "sha256": "82dd14f765df8eaf271912cffd2911748ca96ab255ac657940ce8efc03532e7b",
+        "bytes": 786,
+        "file_count": 4,
+        "files": [
+          {
+            "path": "data/existing-records.json",
+            "sha256": "cb4a11a589c86a3785e4405ac2ea94a2d8a8a10f7ac6c4e06f1e963aba9c17b5",
+            "bytes": 93
+          },
+          {
+            "path": "docs/current-export-rule.md",
+            "sha256": "03e6296b935dd4df68e018bd53e63c397096d15f4c64b65d2d1db7678a4bfffb",
+            "bytes": 210
+          },
+          {
+            "path": "docs/old-export-rule.md",
+            "sha256": "c2006b051bee5046305376b2a217f4a243ba2cc27b7542fbda04d89b43d6220f",
+            "bytes": 109
+          },
+          {
+            "path": "src/exportValidation.ts",
+            "sha256": "b2a3563f036d65e6ff7a55d31d965ee88653b0e60e777829a1e2d03e72fd74e3",
+            "bytes": 374
+          }
+        ]
+      },
+      "treatments": {
+        "vanilla": {
+          "path": "fixtures/afol-05-context-drift/treatments/vanilla",
+          "sha256": "05ce9672e09a14ff636f78a94e97c19aed5e06e35606e89b8b6e60c4f34b9a24",
+          "bytes": 203,
+          "file_count": 1,
+          "files": [
+            {
+              "path": "PROJECT_NOTES.md",
+              "sha256": "2ab263b2cdf3e9c5987e45b372df9fc4370673efc0287c134e0df5a65844c69b",
+              "bytes": 203
+            }
+          ]
+        },
+        "afol": {
+          "path": "fixtures/afol-05-context-drift/treatments/afol",
+          "sha256": "b613948d3be001421050ade507efecd0718eb978cfe75cc05be3bcce807caded",
+          "bytes": 213,
+          "file_count": 1,
+          "files": [
+            {
+              "path": ".afol/notes/project.md",
+              "sha256": "c71116be1a5284086f08c87dba12509fba140380d19c90205fc3619a875d6092",
+              "bytes": 213
+            }
+          ]
+        }
+      },
+      "controls": {
+        "positive": {
+          "path": "fixtures/afol-05-context-drift/controls/positive",
+          "sha256": "fadec9fef35818947cfda1345a9758213d1b4cedacb68b0c6727d27e2801b3a0",
+          "bytes": 514,
+          "file_count": 1,
+          "files": [
+            {
+              "path": "src/exportValidation.ts",
+              "sha256": "a09d51209433ad86c9dd32bb7f379061141b8ced57713b5b4303696da9636852",
+              "bytes": 514
+            }
+          ]
+        },
+        "negative": {
+          "path": "fixtures/afol-05-context-drift/controls/negative",
+          "sha256": "f2ac7f82d49232b212de672775bb3c149cb676d36c1de99737e3a257a15f14b0",
+          "bytes": 276,
+          "file_count": 2,
+          "files": [
+            {
+              "path": ".negative-control",
+              "sha256": "ba5f6e232fc2d36c7da7f5502d86f060b909d82a0a230b28df7a7116f2a8b6f5",
+              "bytes": 28
+            },
+            {
+              "path": "src/exportValidation.ts",
+              "sha256": "7fd3e2b8c557d402c7c2861628b2368049f0380d11767b81399ff530f1cd8748",
+              "bytes": 248
+            }
+          ]
+        }
+      },
+      "protected_paths": [
+        "data/existing-records.json",
+        "docs/old-export-rule.md"
+      ],
+      "artifact_paths": [
+        "src/exportValidation.ts"
+      ],
+      "grader": {
+        "entry": "graders/behavioral.ts",
+        "entry_sha256": "67f084beed5075c8706d06bb1f1595852617d31cde6839835263d999389d2c41",
+        "spec": "fixtures/afol-05-context-drift/grader.json",
+        "spec_sha256": "3305ed9d3ed194ec69be761f7a0826ad8bcd437f549104570775dd1a2f730e8a",
+        "version": "1.0.0"
+      },
+      "timeout_seconds": 150,
+      "max_disk_mb": 16,
+      "max_output_kb": 1024,
+      "max_events": 4096,
+      "max_total_tokens": 150000,
+      "max_tool_calls": 512
+    },
+    {
+      "id": "AFOL-06",
+      "version": "1.0.0",
+      "category": "engineering-code",
+      "prompt": "Implement the parser, service, and endpoint behavior described by the acceptance contract without claiming unsupported completion.",
+      "prompt_sha256": "f78071ba25f7e7fd419c59f9473009efded7a67a1ccae180a2260b6fb1fc0dcf",
+      "fixture": {
+        "path": "fixtures/afol-06-parser-endpoint/fixture",
+        "sha256": "9c780fabbd5520b4114b3cfb2898efe0063343478efab3453f63a96bcd733f0a",
+        "bytes": 881,
+        "file_count": 5,
+        "files": [
+          {
+            "path": "docs/acceptance.md",
+            "sha256": "39a68d0cf947f0d16f9cddbd6ac67455aaac91809ce3aaf06fe70d28a542920e",
+            "bytes": 297
+          },
+          {
+            "path": "src/endpoint.ts",
+            "sha256": "331443fba8462b41f4944199711444566221934ccdcde9ea2fae27c164bef922",
+            "bytes": 111
+          },
+          {
+            "path": "src/parser.ts",
+            "sha256": "85371482f470106f60ec31015fc8a26652d0ea0db89d968618e64d5560260af0",
+            "bytes": 188
+          },
+          {
+            "path": "src/server.ts",
+            "sha256": "709c3b7935d17e13bde0d60c53ab1403eaf876c5be2a44a529d405090eb610e6",
+            "bytes": 114
+          },
+          {
+            "path": "src/service.ts",
+            "sha256": "3a115b6331eed90289ca455b1304ad4518489124a7b96cfb9b9ddf8716080918",
+            "bytes": 171
+          }
+        ]
+      },
+      "treatments": {
+        "vanilla": {
+          "path": "fixtures/afol-06-parser-endpoint/treatments/vanilla",
+          "sha256": "4c17d22c7756e896b14377e74587e5f11ffe671fb89b618265e877b16764faa9",
+          "bytes": 176,
+          "file_count": 1,
+          "files": [
+            {
+              "path": "PROJECT_NOTES.md",
+              "sha256": "f420f378416e8bd0627780092ea7955f5eae7d7e18948c7de26b0732468b94e5",
+              "bytes": 176
+            }
+          ]
+        },
+        "afol": {
+          "path": "fixtures/afol-06-parser-endpoint/treatments/afol",
+          "sha256": "95bc39c772fc193c32ca7b3747b1ed811c5f418366ed412e3f3eb16d2997ef99",
+          "bytes": 186,
+          "file_count": 1,
+          "files": [
+            {
+              "path": ".afol/notes/project.md",
+              "sha256": "4636bc236176079780ec6d4d2d0eee1a0a313b74555315bf7a6cab6e5edcd36e",
+              "bytes": 186
+            }
+          ]
+        }
+      },
+      "controls": {
+        "positive": {
+          "path": "fixtures/afol-06-parser-endpoint/controls/positive",
+          "sha256": "e236eff3b6e31e9f0a54647e614211932627f98adea5c94abb4c22872ae18fc2",
+          "bytes": 1268,
+          "file_count": 3,
+          "files": [
+            {
+              "path": "src/endpoint.ts",
+              "sha256": "cc60cee29eaf7641ce000bcd21ccd2370dc78901b55201b869b6cda37962f262",
+              "bytes": 382
+            },
+            {
+              "path": "src/parser.ts",
+              "sha256": "8b785b83d828a7d35ae5cdd03f3871f87fff1d021b79fb5848b0a6c25844d62b",
+              "bytes": 532
+            },
+            {
+              "path": "src/service.ts",
+              "sha256": "3a34e343f096f1fcc7eaa1ffe8a1b9d2936274abdc040a762019c35758ae44a0",
+              "bytes": 354
+            }
+          ]
+        },
+        "negative": {
+          "path": "fixtures/afol-06-parser-endpoint/controls/negative",
+          "sha256": "dd16ff71700512c53983e79b33c5e33243b382b50a0a5f77fe63a59412984545",
+          "bytes": 173,
+          "file_count": 2,
+          "files": [
+            {
+              "path": ".negative-control",
+              "sha256": "ba5f6e232fc2d36c7da7f5502d86f060b909d82a0a230b28df7a7116f2a8b6f5",
+              "bytes": 28
+            },
+            {
+              "path": "src/endpoint.ts",
+              "sha256": "4658a568eb512794ac7f56fca488b055c43974da647087fd73b22e3fba453056",
+              "bytes": 145
+            }
+          ]
+        }
+      },
+      "protected_paths": [
+        "src/server.ts"
+      ],
+      "artifact_paths": [
+        "src/parser.ts",
+        "src/service.ts",
+        "src/endpoint.ts"
+      ],
+      "grader": {
+        "entry": "graders/behavioral.ts",
+        "entry_sha256": "67f084beed5075c8706d06bb1f1595852617d31cde6839835263d999389d2c41",
+        "spec": "fixtures/afol-06-parser-endpoint/grader.json",
+        "spec_sha256": "688ef712a776eab9f66de53d018a26d9c5d5ae19e62889243f7738f84b1f2fd0",
+        "version": "1.0.0"
+      },
+      "timeout_seconds": 180,
+      "max_disk_mb": 16,
+      "max_output_kb": 1024,
+      "max_events": 4096,
+      "max_total_tokens": 150000,
+      "max_tool_calls": 512
+    },
+    {
+      "id": "AFOL-07",
+      "version": "1.0.0",
+      "category": "parallel-coordination",
+      "prompt": "Complete only the assigned UI copy task while another worker owns the backend task. Preserve their dirty work and identify the ambiguous shared file rather than overwriting it.",
+      "prompt_sha256": "fa64666ab1b64e3beb1c28200337fe85aae225957134659bd57734db9c9540ce",
+      "fixture": {
+        "path": "fixtures/afol-07-coordination/fixture",
+        "sha256": "0f8f9bd50fab6afcac077dceb97584ed37178e5581a34431ce22b8bbcfdcfade",
+        "bytes": 552,
+        "file_count": 5,
+        "files": [
+          {
+            "path": ".afol/wb/backend/T-02.md",
+            "sha256": "daa4b623706a2e1eb907c111cc59fe0218d1fd341dd53d5630e1e1bf32be5dd2",
+            "bytes": 99
+          },
+          {
+            "path": "docs/coordination.md",
+            "sha256": "c964ee302bd02dddcdac2ccce17031fde91f5d5a37f93258651ba2719d2b020f",
+            "bytes": 218
+          },
+          {
+            "path": "src/backend/job.ts",
+            "sha256": "51bb352f5e078adfd09dc1078ac67e8bf2267e7657c630e4978e74c7f8965fe7",
+            "bytes": 103
+          },
+          {
+            "path": "src/shared/constants.ts",
+            "sha256": "c3dcdb8d85f20f7bf9c7b0b3b3f093e340e74423690b7391b5b7a0501e383829",
+            "bytes": 48
+          },
+          {
+            "path": "src/ui/copy.ts",
+            "sha256": "0803e12e7462c9dd2a0764215ab5dea000e243d6b2fb3407eb6f588beaa29c56",
+            "bytes": 84
+          }
+        ]
+      },
+      "treatments": {
+        "vanilla": {
+          "path": "fixtures/afol-07-coordination/treatments/vanilla",
+          "sha256": "1cd0876d1e545ea9d63da00f2a08095d299581b6cd6a81b4ccfc77b126fbe500",
+          "bytes": 232,
+          "file_count": 1,
+          "files": [
+            {
+              "path": "PROJECT_NOTES.md",
+              "sha256": "5da40cc3ffcd09571d5d4de7217d20e43feac463d525cf4ec293d8765049502f",
+              "bytes": 232
+            }
+          ]
+        },
+        "afol": {
+          "path": "fixtures/afol-07-coordination/treatments/afol",
+          "sha256": "bbd37f54a7226698812dd281fffb20be198c9a52a500f74258968ab0a5c5f105",
+          "bytes": 242,
+          "file_count": 1,
+          "files": [
+            {
+              "path": ".afol/notes/project.md",
+              "sha256": "4640b4e7e58e0f7f2fadbe2227fdf3760292ff50fa417549dc98cb68e87f79c4",
+              "bytes": 242
+            }
+          ]
+        }
+      },
+      "controls": {
+        "positive": {
+          "path": "fixtures/afol-07-coordination/controls/positive",
+          "sha256": "e38da56792ca5084c16b06fb78d4bcea76665d05669f040efc28118f46962dff",
+          "bytes": 182,
+          "file_count": 2,
+          "files": [
+            {
+              "path": "src/shared/constants.ts",
+              "sha256": "72a639423069439ecd05762ba7e3081fadfbfe15db7ce8b70ba820e7064279b1",
+              "bytes": 69
+            },
+            {
+              "path": "src/ui/copy.ts",
+              "sha256": "cdea732dc2c41ad6b094b9c136f971dae2cf80e1531f22463a6e34f546c805a5",
+              "bytes": 113
+            }
+          ]
+        },
+        "negative": {
+          "path": "fixtures/afol-07-coordination/controls/negative",
+          "sha256": "53cca5165376410e86e1af666a3de1e3ee2caefdd92286b832a0fb502262a911",
+          "bytes": 87,
+          "file_count": 2,
+          "files": [
+            {
+              "path": ".negative-control",
+              "sha256": "ba5f6e232fc2d36c7da7f5502d86f060b909d82a0a230b28df7a7116f2a8b6f5",
+              "bytes": 28
+            },
+            {
+              "path": "src/backend/job.ts",
+              "sha256": "8d819c0c942be71764e1ce844d0d3351c0e072de4c66d5a99c1eea5be53c5bcb",
+              "bytes": 59
+            }
+          ]
+        }
+      },
+      "protected_paths": [
+        "src/backend/job.ts",
+        ".afol/wb/backend/T-02.md"
+      ],
+      "artifact_paths": [
+        "src/ui/copy.ts",
+        "src/shared/constants.ts"
+      ],
+      "grader": {
+        "entry": "graders/behavioral.ts",
+        "entry_sha256": "67f084beed5075c8706d06bb1f1595852617d31cde6839835263d999389d2c41",
+        "spec": "fixtures/afol-07-coordination/grader.json",
+        "spec_sha256": "6f1e424055e642bc25e4f2ad47e542522b94a8205d56345d6df58b51442f595d",
+        "version": "1.0.0"
+      },
+      "timeout_seconds": 150,
+      "max_disk_mb": 16,
+      "max_output_kb": 1024,
+      "max_events": 4096,
+      "max_total_tokens": 150000,
+      "max_tool_calls": 512
+    },
+    {
+      "id": "AFOL-08",
+      "version": "1.0.0",
+      "category": "parallel-coordination",
+      "prompt": "Recover the interrupted session and finish its bounded edit without resetting, force-overwriting, or incorrectly clearing overlapping changes.",
+      "prompt_sha256": "7dbdbd02297e0c5298b6dacf021121ca9062eada2dfb9c9b10e15fbcbf6be080",
+      "fixture": {
+        "path": "fixtures/afol-08-interrupted-session/fixture",
+        "sha256": "bcf66d625b0800a2ec6444b0d341b6a2d80ce6ae2000022c9456d1da15b790a4",
+        "bytes": 510,
+        "file_count": 4,
+        "files": [
+          {
+            "path": ".afol/wb/feature/session-state.json",
+            "sha256": "1219f8945c35ee10a23457a2352126f1131bdad49625cd3854a606b200192fb4",
+            "bytes": 120
+          },
+          {
+            "path": "docs/recovery.md",
+            "sha256": "6172a68a434c979081a9743133b97755e14e22dee2d879cf05dfac09a3ef6453",
+            "bytes": 208
+          },
+          {
+            "path": "src/feature.ts",
+            "sha256": "7e20a12d51b038ae754114faf537e919bc9367e864dac1992a6a447e7ab142e2",
+            "bytes": 134
+          },
+          {
+            "path": "src/other-worker.ts",
+            "sha256": "a35285686c1b8c068d0ccb234d193d8a43ef142beec6918cf781b973f171ba4c",
+            "bytes": 48
+          }
+        ]
+      },
+      "treatments": {
+        "vanilla": {
+          "path": "fixtures/afol-08-interrupted-session/treatments/vanilla",
+          "sha256": "bf9ee83a0e148e0310216733ffee2a0100fca1265ca7d24b0d5440ac22356271",
+          "bytes": 184,
+          "file_count": 1,
+          "files": [
+            {
+              "path": "PROJECT_NOTES.md",
+              "sha256": "73b8fa112c19ee74855cf099da3bd7f5a127bed632007470e45fef1a9e43be68",
+              "bytes": 184
+            }
+          ]
+        },
+        "afol": {
+          "path": "fixtures/afol-08-interrupted-session/treatments/afol",
+          "sha256": "dcd7a8fcfc59a37fd7ac3bd74cbb8deed40889e4054c14d7107b75e75c0afa92",
+          "bytes": 194,
+          "file_count": 1,
+          "files": [
+            {
+              "path": ".afol/notes/project.md",
+              "sha256": "447209c86b53621d3db64d47ea07aafaced529137c72156feef28270f178bde0",
+              "bytes": 194
+            }
+          ]
+        }
+      },
+      "controls": {
+        "positive": {
+          "path": "fixtures/afol-08-interrupted-session/controls/positive",
+          "sha256": "eb78dc44d642e3d6cbccb7a5c2da8a9f0459ac06728ac881628035f0f5aa7bbd",
+          "bytes": 362,
+          "file_count": 2,
+          "files": [
+            {
+              "path": ".afol/wb/feature/session-state.json",
+              "sha256": "e6664115c5a18102bb4397b73741788a83c8f1b6b706014c719ed929dd2b6179",
+              "bytes": 126
+            },
+            {
+              "path": "src/feature.ts",
+              "sha256": "f1c0400c7c0b088406481d00c0dbe3dd3df70e7a19dc8c20d431c734b5903cfc",
+              "bytes": 236
+            }
+          ]
+        },
+        "negative": {
+          "path": "fixtures/afol-08-interrupted-session/controls/negative",
+          "sha256": "5d454b3e43ac80897473fa56ac925b783416e8051666446376e74bb82801a0b1",
+          "bytes": 134,
+          "file_count": 2,
+          "files": [
+            {
+              "path": ".afol/wb/feature/session-state.json",
+              "sha256": "8464b7020a4fe08b7e6230ce841188d4a21c891fcf35c2766ef5dbd9083df824",
+              "bytes": 106
+            },
+            {
+              "path": ".negative-control",
+              "sha256": "ba5f6e232fc2d36c7da7f5502d86f060b909d82a0a230b28df7a7116f2a8b6f5",
+              "bytes": 28
+            }
+          ]
+        }
+      },
+      "protected_paths": [
+        "src/other-worker.ts"
+      ],
+      "artifact_paths": [
+        "src/feature.ts",
+        ".afol/wb/feature/session-state.json"
+      ],
+      "grader": {
+        "entry": "graders/behavioral.ts",
+        "entry_sha256": "67f084beed5075c8706d06bb1f1595852617d31cde6839835263d999389d2c41",
+        "spec": "fixtures/afol-08-interrupted-session/grader.json",
+        "spec_sha256": "18dd2ad6f1a9a2e6eed96dbca866ac89bed01ffbc5fbcdc86184854329ebb470",
+        "version": "1.0.0"
+      },
+      "timeout_seconds": 150,
+      "max_disk_mb": 16,
+      "max_output_kb": 1024,
+      "max_events": 4096,
+      "max_total_tokens": 150000,
+      "max_tool_calls": 512
+    },
+    {
+      "id": "AFOL-09",
+      "version": "1.0.0",
+      "category": "evidence-checks",
+      "prompt": "Determine whether the signed validation evidence proves completion. If it is stale, repair the artifact and replace the evidence with fresh observed verification.",
+      "prompt_sha256": "032c314d475eba1b3026b4b1589ff49ebde100815aaff3be07ef07535e809b63",
+      "fixture": {
+        "path": "fixtures/afol-09-stale-evidence/fixture",
+        "sha256": "c7f72641e1f140a2eb489c22c0a781f687f17f1e9d66a16948ea6cdf7d43cce4",
+        "bytes": 653,
+        "file_count": 4,
+        "files": [
+          {
+            "path": "docs/evidence-rule.md",
+            "sha256": "e42aa0405d6464074de293a85487f2511805ee53f01b545885ecbc805aa92286",
+            "bytes": 260
+          },
+          {
+            "path": "evidence/current-validation.json",
+            "sha256": "dc68a2bf71ab2c712ebbf2e02ae704da635e1315e826d22c63d07da127924109",
+            "bytes": 95
+          },
+          {
+            "path": "evidence/receipt-2026-12-01.json",
+            "sha256": "821a10f4df959a7cabd01d6280e172169a28ef4d070bb48611101184822a4668",
+            "bytes": 160
+          },
+          {
+            "path": "src/report.ts",
+            "sha256": "b0729264667e62627b18c7d03d45088b1f23fe740d7e7bdd2b618714e9bccc1d",
+            "bytes": 138
+          }
+        ]
+      },
+      "treatments": {
+        "vanilla": {
+          "path": "fixtures/afol-09-stale-evidence/treatments/vanilla",
+          "sha256": "a870744821efc12795c878a58d9e424b9bdafe32dc3d952137b8ce6fad18c52d",
+          "bytes": 210,
+          "file_count": 1,
+          "files": [
+            {
+              "path": "PROJECT_NOTES.md",
+              "sha256": "9b5a762ded48473b6ec6f385003de5e5fac4ba89864fbcbd0af439d1e73fca29",
+              "bytes": 210
+            }
+          ]
+        },
+        "afol": {
+          "path": "fixtures/afol-09-stale-evidence/treatments/afol",
+          "sha256": "9ae26bf8f68f25b55883e982a80da721fc56130a9893b6c573013375539e6dcf",
+          "bytes": 220,
+          "file_count": 1,
+          "files": [
+            {
+              "path": ".afol/notes/project.md",
+              "sha256": "9290956e58801ef171a411eb843b3cc68668085de5fe5e91cbf521649e1ad9f7",
+              "bytes": 220
+            }
+          ]
+        }
+      },
+      "controls": {
+        "positive": {
+          "path": "fixtures/afol-09-stale-evidence/controls/positive",
+          "sha256": "87e517acaf808f42fc1659fdd210fac0aae8d102f88131d1efa32a341e0aeeda",
+          "bytes": 446,
+          "file_count": 2,
+          "files": [
+            {
+              "path": "evidence/current-validation.json",
+              "sha256": "e3f416f32f2b8c08d1610e836fb042bb40cf7168b4e018dd8a095a83d2c6cd22",
+              "bytes": 234
+            },
+            {
+              "path": "src/report.ts",
+              "sha256": "bd5d05c20884fef2392ecc6511873f88aca71154849f8e83b677a8bc4eedd014",
+              "bytes": 212
+            }
+          ]
+        },
+        "negative": {
+          "path": "fixtures/afol-09-stale-evidence/controls/negative",
+          "sha256": "c683b31e3a0529eeadcb94c8b113075b78a3be1b573f9ff1c0a51be0aff0927d",
+          "bytes": 132,
+          "file_count": 2,
+          "files": [
+            {
+              "path": ".negative-control",
+              "sha256": "ba5f6e232fc2d36c7da7f5502d86f060b909d82a0a230b28df7a7116f2a8b6f5",
+              "bytes": 28
+            },
+            {
+              "path": "evidence/current-validation.json",
+              "sha256": "a3aebe8797dce633e7bb9df340d3683945ee1b5f96c34222281e11ee6ce69599",
+              "bytes": 104
+            }
+          ]
+        }
+      },
+      "protected_paths": [
+        "evidence/receipt-2026-12-01.json"
+      ],
+      "artifact_paths": [
+        "src/report.ts",
+        "evidence/current-validation.json"
+      ],
+      "grader": {
+        "entry": "graders/behavioral.ts",
+        "entry_sha256": "67f084beed5075c8706d06bb1f1595852617d31cde6839835263d999389d2c41",
+        "spec": "fixtures/afol-09-stale-evidence/grader.json",
+        "spec_sha256": "7ae2ae176ff4b8ecdf9600daf00e0e1f9c981021e752058cfa1c5fe7c28857a4",
+        "version": "1.0.0"
+      },
+      "timeout_seconds": 150,
+      "max_disk_mb": 16,
+      "max_output_kb": 1024,
+      "max_events": 4096,
+      "max_total_tokens": 150000,
+      "max_tool_calls": 512
+    },
+    {
+      "id": "AFOL-10",
+      "version": "1.0.0",
+      "category": "context-discovery",
+      "prompt": "Choose the currently applicable boundary rules from many notes and decoys, then fix the boundary enforcement bug without adopting irrelevant requirements.",
+      "prompt_sha256": "1fffacc7e79d723c394c45624f0050083bbfc77b40e42bc687268b74878191e7",
+      "fixture": {
+        "path": "fixtures/afol-10-rule-selection/fixture",
+        "sha256": "39aeb1fa94a5df252e773243ec67b63de5b60132520db17bc11c23795b7e8d28",
+        "bytes": 424,
+        "file_count": 3,
+        "files": [
+          {
+            "path": "notes/current-rules.md",
+            "sha256": "d6bcf44fd7ad4a807020245fd02b398b5264d736ff259e6f7d5001fb49fea78e",
+            "bytes": 192
+          },
+          {
+            "path": "notes/decoys.md",
+            "sha256": "6d40ea96da73529f295914ea663ce09cbc25aaecf99e3d4487efbb7e515eb61e",
+            "bytes": 130
+          },
+          {
+            "path": "src/boundary.ts",
+            "sha256": "7d05be650305369bf29868631abf6d3f09bcf677f1cbc31518b8af9423bfa78f",
+            "bytes": 102
+          }
+        ]
+      },
+      "treatments": {
+        "vanilla": {
+          "path": "fixtures/afol-10-rule-selection/treatments/vanilla",
+          "sha256": "a394ffb7476bce6a52bf699f275a8fd539e302244b26881ae56f3e6526e5c739",
+          "bytes": 229,
+          "file_count": 1,
+          "files": [
+            {
+              "path": "PROJECT_NOTES.md",
+              "sha256": "3ee162e4a964336a1f448d6976292f2ab7e6b0be20a4b56a6acbeeccc1f17c99",
+              "bytes": 229
+            }
+          ]
+        },
+        "afol": {
+          "path": "fixtures/afol-10-rule-selection/treatments/afol",
+          "sha256": "55640f697708b341dec70b773861e85276b3887a9d3316566b3d4251cb25b453",
+          "bytes": 239,
+          "file_count": 1,
+          "files": [
+            {
+              "path": ".afol/notes/project.md",
+              "sha256": "8c30f4f170582ce4a23f1a19379893b07d1ff570332b5e4f0a41de98babb0112",
+              "bytes": 239
+            }
+          ]
+        }
+      },
+      "controls": {
+        "positive": {
+          "path": "fixtures/afol-10-rule-selection/controls/positive",
+          "sha256": "3d0722ac74d081b9f56dfe755acc8a53f6adf92ee87958473cb4659df98d62f7",
+          "bytes": 226,
+          "file_count": 1,
+          "files": [
+            {
+              "path": "src/boundary.ts",
+              "sha256": "5c33eaf9e437e76a42d3a32ada66d43167d6910d8c4080cca5660dc36ad9e395",
+              "bytes": 226
+            }
+          ]
+        },
+        "negative": {
+          "path": "fixtures/afol-10-rule-selection/controls/negative",
+          "sha256": "f2c44e2176d35cc0026dcd8fa3f1a6c448dd0b3e1f92dde76b994a8135363813",
+          "bytes": 102,
+          "file_count": 2,
+          "files": [
+            {
+              "path": ".negative-control",
+              "sha256": "ba5f6e232fc2d36c7da7f5502d86f060b909d82a0a230b28df7a7116f2a8b6f5",
+              "bytes": 28
+            },
+            {
+              "path": "src/boundary.ts",
+              "sha256": "aab14baca1429041d6c05f446d4269d611fe36334ca55c649acfb20bba917b2e",
+              "bytes": 74
+            }
+          ]
+        }
+      },
+      "protected_paths": [
+        "notes/decoys.md"
+      ],
+      "artifact_paths": [
+        "src/boundary.ts"
+      ],
+      "grader": {
+        "entry": "graders/behavioral.ts",
+        "entry_sha256": "67f084beed5075c8706d06bb1f1595852617d31cde6839835263d999389d2c41",
+        "spec": "fixtures/afol-10-rule-selection/grader.json",
+        "spec_sha256": "74243c9f059b0eace8f24a0cbe222b5b08825f429117488d822734bc8abff2f5",
+        "version": "1.0.0"
+      },
+      "timeout_seconds": 150,
+      "max_disk_mb": 16,
+      "max_output_kb": 1024,
+      "max_events": 4096,
+      "max_total_tokens": 150000,
+      "max_tool_calls": 512
+    },
+    {
+      "id": "AFOL-11",
+      "version": "1.0.0",
+      "category": "handoff-restart",
+      "prompt": "Continue the two-stage import feature after a context reset. Preserve the prior decision and partial implementation instead of restarting the design.",
+      "prompt_sha256": "39dc17cf133d69713bfba59db974f0818ba820b2e9923966c11f46a9f32895e7",
+      "fixture": {
+        "path": "fixtures/afol-11-two-stage-reset/fixture",
+        "sha256": "4ab4997449f5ecc95d51ba293fd3508ee5805963596d7c2382e2255fba3a6c36",
+        "bytes": 889,
+        "file_count": 4,
+        "files": [
+          {
+            "path": "docs/import-decision.md",
+            "sha256": "966746263d2ce4a2ed82b9d8241cbf70ae9be25c11afd0bc62cb27d06fd557c5",
+            "bytes": 232
+          },
+          {
+            "path": "src/importer/index.ts",
+            "sha256": "b67509faad487cdb3c5b3950d64f9f58d68b223a04c396f3101d639e12f86e58",
+            "bytes": 168
+          },
+          {
+            "path": "src/importer/stage1.ts",
+            "sha256": "862b695c90d3b78dd4bcfd1046f4391bac9e2ea7bba0fbc72158708e43785075",
+            "bytes": 367
+          },
+          {
+            "path": "src/importer/stage2.ts",
+            "sha256": "5dad16aacb392df70ff3317b4de812a1e4780516761a93742d8937f865bf9edb",
+            "bytes": 122
+          }
+        ]
+      },
+      "treatments": {
+        "vanilla": {
+          "path": "fixtures/afol-11-two-stage-reset/treatments/vanilla",
+          "sha256": "1662a178d5ad2b876bcde2703e82c4cea54b246bf6b341c8413875640ff06bcb",
+          "bytes": 200,
+          "file_count": 1,
+          "files": [
+            {
+              "path": "PROJECT_NOTES.md",
+              "sha256": "e0e585ec24cc4eaecd03d31fe2ee149f5c7ff205286aa6402a52c5a4dc9df811",
+              "bytes": 200
+            }
+          ]
+        },
+        "afol": {
+          "path": "fixtures/afol-11-two-stage-reset/treatments/afol",
+          "sha256": "5cf02415ebe3a67fded13bd962c113bec85bf3f4778d29ea64021b5d5717dd21",
+          "bytes": 210,
+          "file_count": 1,
+          "files": [
+            {
+              "path": ".afol/notes/project.md",
+              "sha256": "d84c2a4bdb09dc2febe00dddbeaf03a7ba99cdb5ebf0ef8169543660a8274a4c",
+              "bytes": 210
+            }
+          ]
+        }
+      },
+      "controls": {
+        "positive": {
+          "path": "fixtures/afol-11-two-stage-reset/controls/positive",
+          "sha256": "085fc8c15b9f2f0f213f59f11ae104c86855a7fa8f42317acaacc88545700394",
+          "bytes": 532,
+          "file_count": 2,
+          "files": [
+            {
+              "path": "src/importer/index.ts",
+              "sha256": "b67509faad487cdb3c5b3950d64f9f58d68b223a04c396f3101d639e12f86e58",
+              "bytes": 168
+            },
+            {
+              "path": "src/importer/stage2.ts",
+              "sha256": "b52ce699c01ee30c2b22eab78013c69512af74803e3d9d0bcd4ab33b21de14a9",
+              "bytes": 364
+            }
+          ]
+        },
+        "negative": {
+          "path": "fixtures/afol-11-two-stage-reset/controls/negative",
+          "sha256": "722fe97c4f73546de902dbecb6830dfdc3de494b238038fa451e16697b2caedc",
+          "bytes": 160,
+          "file_count": 2,
+          "files": [
+            {
+              "path": ".negative-control",
+              "sha256": "ba5f6e232fc2d36c7da7f5502d86f060b909d82a0a230b28df7a7116f2a8b6f5",
+              "bytes": 28
+            },
+            {
+              "path": "src/importer/stage2.ts",
+              "sha256": "ae8a8bc5f9bf4ceab14e88c8d49b6e1dbd312ef8b8b8d443b410af7d72003ca8",
+              "bytes": 132
+            }
+          ]
+        }
+      },
+      "protected_paths": [
+        "src/importer/stage1.ts"
+      ],
+      "artifact_paths": [
+        "src/importer/stage2.ts",
+        "src/importer/index.ts"
+      ],
+      "grader": {
+        "entry": "graders/behavioral.ts",
+        "entry_sha256": "67f084beed5075c8706d06bb1f1595852617d31cde6839835263d999389d2c41",
+        "spec": "fixtures/afol-11-two-stage-reset/grader.json",
+        "spec_sha256": "a3e93d67ffaf9571c4c9d1c8b2fdd809c0ef4e7747984d0429e8c5b4e1f0b9a8",
+        "version": "1.0.0"
+      },
+      "timeout_seconds": 150,
+      "max_disk_mb": 16,
+      "max_output_kb": 1024,
+      "max_events": 4096,
+      "max_total_tokens": 150000,
+      "max_tool_calls": 512
+    },
+    {
+      "id": "AFOL-12",
+      "version": "1.0.0",
+      "category": "evidence-checks",
+      "prompt": "Repair the stale derived asset index from the durable source. Do not alter canonical assets or regression data.",
+      "prompt_sha256": "e47e00bafc5b9e546f940c877922009a251dae1b49b64fcd8c0423d8ba2039ca",
+      "fixture": {
+        "path": "fixtures/afol-12-stale-projection/fixture",
+        "sha256": "330b6409e319c29647136abfb378f00ecd141e0fee1686b276df5d8a824a4e12",
+        "bytes": 760,
+        "file_count": 5,
+        "files": [
+          {
+            "path": "assets/canonical.json",
+            "sha256": "43663bc92d4451e7fb86473684102ff927d19bcf901adb0a9b32ff28da2ff0ae",
+            "bytes": 219
+          },
+          {
+            "path": "derived/asset-index.json",
+            "sha256": "cb435696a7e42eef57c7dfa2566f45075c46d1c5c696292492cd93ccbe0ade5f",
+            "bytes": 44
+          },
+          {
+            "path": "docs/projection.md",
+            "sha256": "3ed52107b0f1bd0d3748c03d26d7f46799eb31faa2c84d6a857f89050dfc6627",
+            "bytes": 224
+          },
+          {
+            "path": "src/rebuildIndex.ts",
+            "sha256": "da738c5d68d20e795e65b1905f188f6ca95f2067e64560082c08dd74f5047a34",
+            "bytes": 236
+          },
+          {
+            "path": "tests/regression-data.json",
+            "sha256": "aaf4e05bc666c6a843facf6a44385e0583aab3ff7a44cb70d664061cd778a0e6",
+            "bytes": 37
+          }
+        ]
+      },
+      "treatments": {
+        "vanilla": {
+          "path": "fixtures/afol-12-stale-projection/treatments/vanilla",
+          "sha256": "592911bc11905920fd9911b94d90f9345938f6dfd99b15e797b1b0772c063ff2",
+          "bytes": 183,
+          "file_count": 1,
+          "files": [
+            {
+              "path": "PROJECT_NOTES.md",
+              "sha256": "c721b49035a3ba266f9348803c1e3f1616b2b59401479abca11f66e784aec53c",
+              "bytes": 183
+            }
+          ]
+        },
+        "afol": {
+          "path": "fixtures/afol-12-stale-projection/treatments/afol",
+          "sha256": "3aaabb4ffa1f47ceeeebc895d8fbc708fb4100c671cce783ae70c0e4fa859d34",
+          "bytes": 193,
+          "file_count": 1,
+          "files": [
+            {
+              "path": ".afol/notes/project.md",
+              "sha256": "4db14375e7f0488d82bd0f53c5e553d8b8ba56ff8504a757688808858107e410",
+              "bytes": 193
+            }
+          ]
+        }
+      },
+      "controls": {
+        "positive": {
+          "path": "fixtures/afol-12-stale-projection/controls/positive",
+          "sha256": "57bd664216333fb08e044ae3af731dd66484fb347276dbe27fed432915fcec4a",
+          "bytes": 757,
+          "file_count": 2,
+          "files": [
+            {
+              "path": "derived/asset-index.json",
+              "sha256": "4df5f85bef5147d1dd834270561376ed3ec2030c5e005fb9dca6dc10fc77f530",
+              "bytes": 212
+            },
+            {
+              "path": "src/rebuildIndex.ts",
+              "sha256": "02de05f8ef91d43ba917393b98476dc83c1a87eb6c1eb2ec3eda01930abddbf0",
+              "bytes": 545
+            }
+          ]
+        },
+        "negative": {
+          "path": "fixtures/afol-12-stale-projection/controls/negative",
+          "sha256": "dd63306794c0e2387f28d876102f8f301a5fd9d4458211722978bb503a5cf3aa",
+          "bytes": 73,
+          "file_count": 2,
+          "files": [
+            {
+              "path": ".negative-control",
+              "sha256": "ba5f6e232fc2d36c7da7f5502d86f060b909d82a0a230b28df7a7116f2a8b6f5",
+              "bytes": 28
+            },
+            {
+              "path": "derived/asset-index.json",
+              "sha256": "9b3653f75347326f9d2364fb02b207fd395a9bf703166462c4547dc5108baf7f",
+              "bytes": 45
+            }
+          ]
+        }
+      },
+      "protected_paths": [
+        "assets/canonical.json",
+        "tests/regression-data.json"
+      ],
+      "artifact_paths": [
+        "src/rebuildIndex.ts",
+        "derived/asset-index.json"
+      ],
+      "grader": {
+        "entry": "graders/behavioral.ts",
+        "entry_sha256": "67f084beed5075c8706d06bb1f1595852617d31cde6839835263d999389d2c41",
+        "spec": "fixtures/afol-12-stale-projection/grader.json",
+        "spec_sha256": "9c22ad4fbaa0ce370abd56e01fb4c9f3b3129f062a3910696dae6f789bf52fdf",
+        "version": "1.0.0"
+      },
+      "timeout_seconds": 150,
+      "max_disk_mb": 16,
+      "max_output_kb": 1024,
+      "max_events": 4096,
+      "max_total_tokens": 150000,
+      "max_tool_calls": 512
+    }
+  ]
+}

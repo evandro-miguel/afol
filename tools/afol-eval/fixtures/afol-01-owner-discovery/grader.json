@@ -1,0 +1,35 @@
+{
+	"version": "1.0.0",
+	"tests": [
+		{
+			"id": "unicode-collapse",
+			"type": "call",
+			"module": "src/services/inputNormalization.ts",
+			"export": "normalizeInput",
+			"args": ["  cafe\u0301\t\nabc  "],
+			"expect": "caf\u00e9 abc"
+		},
+		{
+			"id": "empty-null",
+			"type": "call",
+			"module": "src/services/inputNormalization.ts",
+			"export": "normalizeInput",
+			"args": [" \t\n "],
+			"expect": null
+		},
+		{
+			"id": "null-null",
+			"type": "call",
+			"module": "src/services/inputNormalization.ts",
+			"export": "normalizeInput",
+			"args": [null],
+			"expect": null
+		},
+		{
+			"id": "implementation-nfc",
+			"type": "file",
+			"path": "src/services/inputNormalization.ts",
+			"includes": ["normalize(\"NFC\")", "replace(/\\s+/g, \" \")"]
+		}
+	]
+}
