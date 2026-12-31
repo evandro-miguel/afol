@@ -5,29 +5,21 @@
   "live_model_comparison": false,
   "live_model_reason": "deterministic stub control execution; no provider or model was invoked",
   "profile": {
-    "id": "catalog-check",
-    "description": "all twelve custom cases, two arms, one repetition",
+    "id": "smoke",
+    "description": "four owner-prioritized smoke cases, two arms, one repetition",
     "repetitions": 1,
     "arms": [
       "vanilla",
       "afol"
     ]
   },
-  "task_count": 12,
-  "trial_count": 24,
+  "task_count": 4,
+  "trial_count": 8,
   "case_ids": [
     "AFOL-01",
-    "AFOL-02",
     "AFOL-03",
     "AFOL-04",
-    "AFOL-05",
-    "AFOL-06",
-    "AFOL-07",
-    "AFOL-08",
-    "AFOL-09",
-    "AFOL-10",
-    "AFOL-11",
-    "AFOL-12"
+    "AFOL-09"
   ],
   "budgets": {
     "trial_timeout_seconds": 240,

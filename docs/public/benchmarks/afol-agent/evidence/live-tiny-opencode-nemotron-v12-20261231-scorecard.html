@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>AFOL agent eval live-tiny-opencode-nemotron-v12-20261231</title><style>body{font-family:system-ui,sans-serif;margin:2rem;color:#1f2937}table{border-collapse:collapse;margin:1rem 0;width:100%}td,th{border:1px solid #d1d5db;padding:.35rem;text-align:left}th{background:#f3f4f6}.warn{background:#fff7ed;padding:.75rem;border:1px solid #fdba74}code{background:#f3f4f6;padding:.1rem .25rem}</style></head>
+<body>
+<h1>AFOL agent evaluation scorecard</h1>
+<p><strong>Run:</strong> <code>live-tiny-opencode-nemotron-v12-20261231</code> · <strong>Profile:</strong> tiny · <strong>Adapter:</strong> opencode · <strong>Control:</strong> none</p>
+<p class="warn"><strong>Live model comparison.</strong> live opencode run with opencode/nemotron-3.5-lightning-free; provider-reported usage, free-model prerequisite asserted by command flags</p>
+<h2>Totals</h2>
+<ul><li>Trials: 4</li><li>Passed: 1</li><li>Failed: 0</li><li>Infrastructure errors: 0</li><li>Timeouts: 3</li><li>Cap exceeded: 0</li></ul>
+<h2>Paired case comparison</h2>
+<table><thead><tr><th>Case</th><th>Category</th><th>Vanilla</th><th>AFOL</th><th>Δ pass pp</th><th>Δ tokens</th><th>Δ cost USD</th><th>Δ wall ms</th><th>Δ tool calls</th></tr></thead><tbody>
+<tr><td>AFOL-04</td><td>handoff-restart</td><td>passed</td><td>timeout</td><td>-100</td><td>null</td><td>null</td><td>null</td><td>-11</td></tr>
+<tr><td>AFOL-09</td><td>evidence-checks</td><td>timeout</td><td>timeout</td><td>0</td><td>null</td><td>null</td><td>null</td><td>0</td></tr>
+</tbody></table>
+<h2>Trials</h2>
+<table><thead><tr><th>Case</th><th>Arm</th><th>Status</th><th>Pass</th><th>Tokens</th><th>Cost USD</th><th>Tool calls</th><th>Wall ms</th><th>Disk bytes</th><th>Protected violations</th></tr></thead><tbody>
+<tr><td>AFOL-04</td><td>afol</td><td>timeout</td><td>false</td><td>null</td><td>null</td><td>0</td><td>150210</td><td>0</td><td></td></tr>
+<tr><td>AFOL-04</td><td>vanilla</td><td>passed</td><td>true</td><td>135438</td><td>0</td><td>11</td><td>89929</td><td>582</td><td></td></tr>
+<tr><td>AFOL-09</td><td>vanilla</td><td>timeout</td><td>false</td><td>null</td><td>null</td><td>0</td><td>150055</td><td>0</td><td></td></tr>
+<tr><td>AFOL-09</td><td>afol</td><td>timeout</td><td>false</td><td>null</td><td>null</td><td>0</td><td>150241</td><td>0</td><td></td></tr>
+</tbody></table>
+<p>Null means unobserved. Deterministic stub token values are harness-control zeros and are never provider usage.</p>
+</body></html>

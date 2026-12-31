@@ -76,7 +76,8 @@
 		"smoke:clean": "bun run cli/dev/clean-smoke.ts",
 		"smoke:example": "bun run cli/dev/public-example-smoke.ts",
 		"smoke:release-install": "bun run cli/dev/release-install-smoke.ts",
-		"public:audit": "bun run scripts/audit-public-content.ts"
+		"public:audit": "bun run scripts/audit-public-content.ts",
+		"eval:export": "bun run tools/afol-eval/export-evidence.ts"
 	},
 	"dependencies": {
 		"diff": "^9.0.0",

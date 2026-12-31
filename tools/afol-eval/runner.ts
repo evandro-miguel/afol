@@ -518,10 +518,8 @@ async function executeTrial(input: {
 	}
 	if (execution) notes.push(...execution.notes);
 	const events = execution?.events ?? [];
-	if (events.length > caseDef.max_events) {
-		infrastructure = true;
+	if (events.length > caseDef.max_events)
 		notes.push(`event-cap-exceeded:${events.length}>${caseDef.max_events}`);
-	}
 	const eventsPath = join(trialDir, "events.jsonl");
 	Bun.write(eventsPath, `${events.map(redact).join("\n")}\n`);
 	const stdoutPath = join(trialDir, "adapter.stdout.redacted.txt");
@@ -576,6 +574,7 @@ async function executeTrial(input: {
 		execution?.process.output_capped ||
 		execution?.process.disk_capped ||
 		metricCaps.length > 0 ||
+		events.length > caseDef.max_events ||
 		diskAfter > caseDef.max_disk_mb * 1024 * 1024
 	)
 		status = "cap_exceeded";
@@ -595,7 +594,7 @@ async function executeTrial(input: {
 	const failureClass: TrialRecord["failure_class"] =
 		status === "passed"
 			? "none"
-			: infrastructure
+			: status === "infrastructure_error"
 				? "infrastructure"
 				: control === "negative"
 					? "control"

@@ -1,36 +1,36 @@
 {
   "schema_version": "afol_eval_run_v1",
-  "run_id": "catalog-positive-v5",
-  "created_at": "2026-12-31T23:09:58.925Z",
+  "run_id": "catalog-negative-v8",
+  "created_at": "2026-12-31T23:50:15.392Z",
   "manifest_id": "afol-agent-eval-2026-12-31-v1",
-  "harness_revision": "0216176bab2450a810d70336c0edaed65ec7278f",
+  "harness_revision": "564111787b865cde14062a0a165b0e16517b623f",
   "harness_dirty": false,
   "opencode_version": null,
   "profile": "catalog-check",
   "adapter": "stub",
-  "control": "positive",
+  "control": "negative",
   "live_model_comparison": false,
   "live_model_reason": "deterministic stub control execution; no provider or model was invoked",
   "total_trials": 24,
-  "passed": 24,
-  "failed": 0,
+  "passed": 0,
+  "failed": 24,
   "infrastructure_errors": 0,
   "cap_exceeded": 0,
   "timeouts": 0,
   "per_arm": {
     "vanilla": {
       "trials": 12,
-      "passed": 12,
-      "pass_rate": 1,
+      "passed": 0,
+      "pass_rate": 0,
       "tokens_total": 0,
-      "wall_ms_total": 342
+      "wall_ms_total": 256
     },
     "afol": {
       "trials": 12,
-      "passed": 12,
-      "pass_rate": 1,
+      "passed": 0,
+      "pass_rate": 0,
       "tokens_total": 0,
-      "wall_ms_total": 2822
+      "wall_ms_total": 2044
     }
   },
   "notes": []

@@ -3,15 +3,14 @@
 Date: 2026-12-31
 Branch: `feat/afol-agent-bench-20261231`
 Base revision: `b014ce14ea30869f5675ef827737d29e0c8dc0d6` (`origin/main` unchanged at final check)
-Final harness revision: `0216176bab2450a810d70336c0edaed65ec7278f` (scanner annotations only after the live pilot; no runner behavior change)
-Manifest: `tools/afol-eval/manifest.lock.json` SHA-256 `fb222f7b181c785f299a534e2980d1023bbbf01db8e7d391e1e3288b0edd43ae`
-Live pilot harness revision at start: `68d074769724c67bd2e49a032374c42113874742`; final deterministic controls ran at `0216176bab2450a810d70336c0edaed65ec7278f`
+Final benchmark harness revision: `564111787b865cde14062a0a165b0e16517b623f`
+Manifest: `tools/afol-eval/manifest.lock.json` SHA-256 `2cfa05c21838c205d2eb807ee9584aa3298fb1b2689784cb4562327a6899f7ff`
 OpenCode: `1.19.6`
-AFOL runtime bundle used in the final live pilot: SHA-256 `c2d5895624bc6165c44f205713dbc8c922de651e7e0ecca3dc9f8d93676452a3`
+AFOL runtime bundle used in the final live diagnostic: SHA-256 `c2d5895624bc6165c44f205713dbc8c922de651e7e0ecca3dc9f8d93676452a3`
 
 ## Implemented scope
 
-The branch implements the standalone `tools/afol-eval` Bun runner, twelve custom fixtures, paired vanilla/AFOL treatments, deterministic positive/negative controls, a reproducible manifest, isolated execution outside parent Git checkouts, AFOL scaffold installation in AFOL arms, independent behavioral grading, protected-file checks, process-group caps, normalized telemetry, JSON/CSV/HTML reports, live free-model refusal guards, and compact public evidence bundles.
+The branch implements the standalone `tools/afol-eval` Bun runner, twelve custom fixtures, paired vanilla/AFOL treatments, deterministic positive/negative controls, a reproducible manifest, isolated execution outside parent Git checkouts, AFOL scaffold installation in AFOL arms, independent behavioral grading, protected-file checks, process-group caps, normalized telemetry, JSON/CSV/HTML reports, live free-model refusal guards, Bubblewrap filesystem/environment isolation for OpenCode, and compact public evidence bundles.
 
 No provider dispatch was added to AFOL core. The existing CLI microbenchmark, schema 2.0.0 runtime-live validator, and telemetry normalization were reused rather than duplicated.
 
@@ -27,6 +26,7 @@ No provider dispatch was added to AFOL core. The existing CLI microbenchmark, sc
 | `bun run lint:biome` | pass |
 | `bun run lint:oxlint` | pass |
 | Public-content audit on a copy excluding local `.afol` state | pass |
+| Hosted CI at scanner-fix revision `5079dae51f22411e2e6ed7bb3db1fddf3364ab38` | quality, tests, core-smoke, deep-validation, CodeQL, CodeRabbit all passed |
 
 The four skipped full-suite tests are pre-existing platform-specific Windows/DACL or external-path lock tests; none is related to this branch.
 
@@ -46,25 +46,35 @@ Result: 7 passed, 0 failed; total wall clock 757 ms; output 10,333 bytes; estima
 Positive control command:
 
 ```bash
-bun run tools/afol-eval/runner.ts --profile catalog-check --execute --adapter stub --control positive --run-id catalog-positive-v5 --out-dir .afol/tmp/afol-eval-evidence
+bun run tools/afol-eval/runner.ts --profile catalog-check --execute --adapter stub --control positive --run-id catalog-positive-v8 --out-dir .afol/tmp/afol-eval-evidence
 ```
 
 Negative control command:
 
 ```bash
-bun run tools/afol-eval/runner.ts --profile catalog-check --execute --adapter stub --control negative --run-id catalog-negative-v5 --out-dir .afol/tmp/afol-eval-evidence
+bun run tools/afol-eval/runner.ts --profile catalog-check --execute --adapter stub --control negative --run-id catalog-negative-v8 --out-dir .afol/tmp/afol-eval-evidence
 ```
 
-| Control run | Exit | Passed | Failed | Infrastructure | Cap exceeded | Timeouts |
-|---|---:|---:|---:|---:|---:|---:|
-| `catalog-positive-v5` | 0 | 24/24 | 0 | 0 | 0 | 0 |
-| `catalog-negative-v5` | 1 | 0/24 | 24 | 0 | 0 | 0 |
+| Control run | Harness dirty | Exit | Passed | Failed | Infrastructure | Cap exceeded | Timeouts |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `catalog-positive-v8` | false | 0 | 24/24 | 0 | 0 | 0 | 0 |
+| `catalog-negative-v8` | false | 1 | 0/24 | 24 | 0 | 0 | 0 |
 
-These are deterministic harness validations only. They are not provider usage and must not be interpreted as model comparisons.
+Both ran at harness revision `564111787b865cde14062a0a165b0e16517b623f`. These are deterministic harness validations only. They are not provider usage and must not be interpreted as model comparisons.
 
-## Final live free-model pilot
+## Live free-model execution status
 
-Final executed command:
+**No completed live paired A/B result satisfies all final clean-room constraints in this session.** The controlling reasons are external and explicitly documented:
+
+1. OpenCode free usage was exhausted during validation. The provider error was captured in `evidence/opencode-free-limit-20261231.json`: `AI_APICallError: Free usage limit reached`.
+2. A cold sandboxed OpenCode runtime required large package/model cache downloads. The final shared cache is 216 MiB (146 MiB npm cache, 64 MiB config dependencies, 8 MiB model metadata), hard-capped at 512 MiB. Multiple clean-cache probes repeated parts of those downloads; exact network bytes were not instrumented. This conflicts with the small-download constraint for a cold run and is disclosed rather than hidden.
+3. No paid quota, paid model, child session, GPU, user workstation, or unrelated repository was used.
+
+The exact command for a later explicitly authorized execution is in `README.md`. The runner now detects the OpenCode free-usage-limit log signature after execution and classifies it as infrastructure failure rather than agent behavior when it is observed.
+
+## Sandboxed live diagnostic: Nemotron v12
+
+Executed command:
 
 ```bash
 bun run tools/afol-eval/runner.ts \
@@ -77,11 +87,26 @@ bun run tools/afol-eval/runner.ts \
   --budget-usd 0 \
   --max-tokens 250000 \
   --allow-live-free-model \
-  --run-id live-tiny-opencode-nemotron-v9-20261231 \
+  --run-id live-tiny-opencode-nemotron-v12-20261231 \
   --out-dir .afol/tmp/afol-eval-live
 ```
 
-Run summary: 4 trials, 0 strict passes, 0 ordinary failures, 0 infrastructure errors, 2 cap-exceeded trials, 2 timeout trials, provider-reported cost $0 in every trial, no protected-path violations. Strict pass means behavior passed and all caps/process requirements passed. The model often produced correct artifacts but did not stop within the wall/token budgets.
+Run provenance: harness revision `015e9563c9fe043896ccc6d81a6ffac428147244`, `harness_dirty=false`, OpenCode 1.19.6. The subsequent commits before the final harness revision changed only scanner annotations/the AFOL-03 fixture and provider-exhaustion classification; they did not change the tiny live sandbox execution path used by this diagnostic.
+
+Summary: 4 trials, 1 strict pass, 0 ordinary failures, 0 infrastructure errors as then classified, 0 cap-exceeded trials, 3 timeouts, no protected-path violations. Three timed-out trials produced no normalized events and therefore have null token/tool telemetry. Null means unknown, not zero.
+
+| Case | Arm | Trial status | Behavioral grade | Tokens | Tool calls | Wall ms | Cost |
+|---|---|---|---:|---:|---:|---:|---:|
+| AFOL-04 | afol | timeout | fail | null | 0 | null | null |
+| AFOL-04 | vanilla | passed | pass | 135,438 | 11 | 86,942 | $0 |
+| AFOL-09 | vanilla | timeout | fail | null | 0 | null | null |
+| AFOL-09 | afol | timeout | fail | null | 0 | null | null |
+
+Interpretation: this validates that the sandboxed harness can execute a real free-model trial end-to-end. It is not a valid paired A/B conclusion because three of four trials timed out without complete telemetry. A later DeepSeek retry confirmed the provider free-limit error; the exact cause of each v12 timeout is not independently proven and is not fabricated here.
+
+## Superseded pre-sandbox diagnostic: Nemotron v9
+
+`live-tiny-opencode-nemotron-v9-20261231-*` is preserved because it contains a complete paired live run, but it used the then-current non-isolated OpenCode environment/global session cache. It must not be represented as the final clean-room benchmark.
 
 | Case | Arm | Trial status | Behavioral grade | Tokens | Tool calls | Wall ms | Cost |
 |---|---|---|---:|---:|---:|---:|---:|
@@ -90,13 +115,11 @@ Run summary: 4 trials, 0 strict passes, 0 ordinary failures, 0 infrastructure er
 | AFOL-09 | vanilla | cap_exceeded | pass | 284,819 | 26 | 141,730 | $0 |
 | AFOL-09 | afol | cap_exceeded | pass | 471,409 | 40 | 82,701 | $0 |
 
-Paired deltas (`afol - vanilla`): AFOL-04 +214,068 tokens, +11 tool calls, -3,761 ms, behavioral pass delta -100 pp. AFOL-09 +186,590 tokens, +14 tool calls, -58,914 ms, behavioral pass delta 0 pp. Cost delta was $0 in both pairs because the provider reported zero cost.
+Paired deltas (`afol - vanilla`): AFOL-04 +214,068 tokens, +11 tool calls, -3,761 ms, behavioral pass delta -100 pp. AFOL-09 +186,590 tokens, +14 tool calls, -58,914 ms, behavioral pass delta 0 pp. Cost delta was $0 in both pairs because the provider reported zero cost. These numbers remain useful diagnostics only.
 
-Interpretation: this is a valid tiny paired live pilot, not a statistically reliable conclusion. Under this one repetition with Nemotron, AFOL arms used more reported tokens and tool calls; AFOL-04 also failed one hidden behavioral check. No conclusion about long-lived real projects or other models is justified.
+## Superseded early diagnostic: DeepSeek v7
 
-## Superseded diagnostic evidence
-
-`live-tiny-opencode-deepseek-v7-diagnostic-*` is preserved because its AFOL-04 pair completed before later harness fixes were committed. It is not the final pilot: AFOL-09 timeout trials were conservatively misclassified as infrastructure errors by the then-current harness, and run provenance was captured too late. The completed AFOL-04 measurements remain useful diagnostics:
+`live-tiny-opencode-deepseek-v7-20261231-*` is preserved because its AFOL-04 pair completed before later harness fixes were committed. It is not the final pilot: AFOL-09 timeout trials were conservatively misclassified as infrastructure errors by the then-current harness, and run provenance was captured too late. The completed AFOL-04 measurements remain useful diagnostics:
 
 | Arm | Trial status | Behavioral grade | Tokens | Tool calls | Wall ms | Cost |
 |---|---|---:|---:|---:|---:|---:|
@@ -119,24 +142,12 @@ No full external dataset archive, model weight, or container image was downloade
 
 ## Evidence and checksums
 
-`evidence/checksums.sha256` lists SHA-256 checksums for all preserved evidence artifacts. Evidence bundles are transparent JSON, embed text artifacts with per-file hashes, omit copied workspaces and duplicate AFOL runtime binaries, and contain no compressed binary payload. Local absolute home paths are redacted as `[home]/`.
+Evidence files are compact transparent text/JSON/HTML artifacts under `evidence/`; `checksums.sha256` covers every preserved evidence file except itself. The bundles omit copied workspaces and duplicate runtime binaries but include redacted adapter output, normalized events, grading requests/results, trial records, summaries, comparisons, CSV, and scorecards.
 
-Key files:
+## Remaining limitations and next action
 
-- `evidence/catalog-positive-v5-evidence-bundle.json`
-- `evidence/catalog-negative-v5-evidence-bundle.json`
-- `evidence/live-tiny-opencode-nemotron-v9-20261231-evidence-bundle.json`
-- `evidence/live-tiny-opencode-nemotron-v9-20261231-scorecard.html`
-- `evidence/live-tiny-opencode-deepseek-v7-diagnostic-evidence-bundle.json`
-- `evidence/external-qualification-20261231.json`
-
-## Limitations and next action
-
-- One repetition per arm is insufficient for statistical inference.
-- The final live model was unusually token-intensive; all four trials exceeded either wall or token caps even when artifacts passed grading.
-- OpenCode cannot enforce a provider-side token ceiling before generation. Token/tool caps are exact post-hoc classifications; wall, output, disk, and process-group termination are harness enforced.
-- Cached input is included in normalized total tokens when reported by the provider; uncached input, cached input, output, and reasoning remain separately visible.
-- The AFOL arm's normal scaffold adds local files and instructions by design. This measures the real treatment cost in a small fixture, not only note content.
-- Agents were not required to invoke `./afol`; reading AFOL notes is a valid use of continuity. Tool telemetry in the final Nemotron run showed no `afol` command invocations.
-- `harness_dirty: true` in the preserved live pilot honestly records that documentation/evidence files were untracked when that run started. Final v5 control summaries record `harness_dirty: false`.
-- External official benchmark execution remains the next user-authorized step. Start with the two qualified RepoQA tasks, then decide whether the host and download budget permit SWE-bench Lite or Terminal-Bench execution.
+- Run the exact conditional live command only after the operator explicitly authorizes the cold-cache download size and verifies that a `-free` OpenCode model is available at zero cost.
+- Use more repetitions before making any statistically meaningful claim.
+- Treat external benchmark tasks as qualified only; no official external live benchmark task was executed.
+- Network egress is not namespace-disabled because the external provider requires network access. The prompt forbids agent internet use, and filesystem isolation prevents host-home access, but stronger network mediation remains future work.
+- Timed-out OpenCode trials can lose buffered JSON events; their missing token/tool values are correctly null/unknown rather than zero.

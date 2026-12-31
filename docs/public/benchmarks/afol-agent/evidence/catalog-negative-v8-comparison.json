@@ -113,7 +113,7 @@
     "pass_delta_pp": 0,
     "cost_delta_usd": null,
     "token_delta": 0,
-    "wall_time_delta_ms": 9,
+    "wall_time_delta_ms": 0,
     "tool_call_delta": 0
   },
   {

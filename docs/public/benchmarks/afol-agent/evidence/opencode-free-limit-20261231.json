@@ -1,0 +1,8 @@
+{
+  "schema_version": "afol_eval_external_blocker_v1",
+  "recorded_at": "2026-12-31T23:47:06.580Z",
+  "blocker": "opencode free usage limit reached",
+  "model": "opencode/deepseek-v4.1-flash-free",
+  "effect": "clean live A/B retry was stopped without consuming paid quota; incomplete run discarded",
+  "evidence_line": "timestamp=2026-12-31T23:47:06.580Z level=ERROR run=0f9c10b1 message=\"stream error\" providerID=opencode modelID=deepseek-v4.1-flash-free session.id=ses_d31800077ffeA9NtJ7XbCY2kf2 small=false agent=build mode=primary error.error=\"AI_APICallError: Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to keep going: https://opencode.ai/go?utm_source=gateway&utm_medium=refusal&utm_campaign=free-limit\""
+}

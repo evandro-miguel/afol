@@ -7,7 +7,7 @@ import {
 	realpathSync,
 	rmSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { runProcessTree } from "../lib/process";
 import type { ProcessObservation } from "../lib/types";
 import type { Adapter, AdapterRequest, AdapterResponse } from "./types";
@@ -231,6 +231,7 @@ function sandboxedOpenCodeArgv(
 	mkdirSync(join(home, ".config", "opencode", "node_modules"), {
 		recursive: true,
 	});
+	mkdirSync(join(home, ".bin"), { recursive: true });
 	const runDir = resolve(request.trialDir, "..", "..");
 	const cacheRoot = resolve(runDir, "..", "opencode-shared-cache");
 	const npmCache = join(cacheRoot, "npm");
@@ -244,14 +245,15 @@ function sandboxedOpenCodeArgv(
 		"/bin",
 		"/lib",
 		"/lib64",
-		"/etc",
 		"/run/systemd/resolve",
-		dirname(opencodeReal),
-		dirname(bunReal),
+		"/etc/ssl/certs",
+		"/etc/nsswitch.conf",
+		"/etc/hosts",
+		"/etc/passwd",
+		"/etc/group",
+		"/etc/ssl/openssl.cnf",
 	];
-	const binaryDirectories = [
-		...new Set([dirname(opencodeReal), dirname(bunReal)]),
-	];
+	const sandboxBin = join(home, ".bin");
 	const args = [
 		"--clearenv",
 		"--die-with-parent",
@@ -266,6 +268,20 @@ function sandboxedOpenCodeArgv(
 		request.workspace,
 		request.workspace,
 	];
+	args.push(
+		"--dir",
+		"/etc",
+		"--ro-bind",
+		opencodeReal,
+		join(sandboxBin, "opencode"),
+		"--ro-bind",
+		bunReal,
+		join(sandboxBin, "bun"),
+	);
+	const resolvSource = existsSync("/run/systemd/resolve/stub-resolv.conf")
+		? "/run/systemd/resolve/stub-resolv.conf"
+		: "/etc/resolv.conf";
+	args.push("--ro-bind", resolvSource, "/etc/resolv.conf");
 	args.push(
 		"--bind",
 		npmCache,
@@ -282,7 +298,7 @@ function sandboxedOpenCodeArgv(
 	args.push(
 		"--setenv",
 		"PATH",
-		[...binaryDirectories, "/usr/local/bin", "/usr/bin", "/bin"].join(":"),
+		[sandboxBin, "/usr/local/bin", "/usr/bin", "/bin"].join(":"),
 		"--setenv",
 		"HOME",
 		home,
@@ -315,7 +331,7 @@ function sandboxedOpenCodeArgv(
 		"1",
 		"--chdir",
 		request.workspace,
-		opencodeReal,
+		join(sandboxBin, "opencode"),
 		...openCodeArgs,
 	);
 	return { argv: [bwrap, ...args], home, cacheRoot };
