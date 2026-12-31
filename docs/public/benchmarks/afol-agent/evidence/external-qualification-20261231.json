@@ -146,7 +146,17 @@
           "reason": "8GiB memory and browser verifier; not a small first CPU-only selection on this 2-core/8GiB host"
         }
       ],
-      "execution_caveat": "Harbor CLI and container image pull sizes were not verified; oracle/reference solution files exist upstream and must remain outside the agent-visible environment."
+      "execution_caveat": "Harbor CLI and container image pull sizes were not verified; oracle/reference solution files exist upstream and must remain outside the agent-visible environment. A shallow source checkout of about 444 MiB was created during qualification, not used for execution, and deleted; future qualification should use sparse metadata-only retrieval.",
+      "source_checkout_disclosure": {
+        "shallow_clone_created_during_qualification": true,
+        "approximate_checkout_size_mib": 444,
+        "git_pack_size_mib": 405.53,
+        "contained_upstream_reference_solution_files": true,
+        "used_for_agent_execution": false,
+        "mounted_or_exposed_to_agent": false,
+        "deleted_after_qualification": true,
+        "constraint_note": "This exceeded the intended small-download budget even though no task container image or external dataset archive was downloaded."
+      }
     }
   },
   "qualification_sha256": "49c1eb6f8bddc3a6c538fb2269dfa74a4acb4c3b256c69a953b461b3aeed51c2"

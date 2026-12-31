@@ -69,4 +69,4 @@ Status: **one CPU-only candidate qualified metadata-only; execution deferred bec
 
 Rejected examples: `terminal-bench/math-eval-grader` declares an H100 GPU and 16 GiB memory; `terminal-bench/html-js-filter` declares 8 GiB memory and a browser verifier, so it is not a small first CPU-only selection on this 2-core/8 GiB host.
 
-Execution caveat: the host has Docker, but the task requests more CPUs than the VM has and the Harbor/container image pull size was not established. Reference solution files exist upstream and must not be mounted or exposed to the agent.
+Execution caveat: the host has Docker, but the task requests more CPUs than the VM has and the Harbor/container image pull size was not established. Reference solution files exist upstream and must not be mounted or exposed to the agent. Process disclosure: a shallow source checkout of about 444 MiB (405.53 MiB git pack) was created during qualification, included upstream reference files, was never used for agent execution or mounted/exposed to an agent, and was deleted. This exceeded the intended small-download budget; future qualification should use sparse metadata-only retrieval.

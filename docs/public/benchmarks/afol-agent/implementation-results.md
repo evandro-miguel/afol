@@ -114,7 +114,7 @@ Detailed records are in `external-qualification.md` and `evidence/external-quali
 | SWE-bench Lite | Two Astropy rows metadata-qualified at pinned dataset revision; execution disqualified under the no-large-download constraint | Not run |
 | Terminal-Bench 4.1 | One CPU-only candidate identified at pinned commit/tag; execution deferred because Harbor/container resource size was unverified | Not run |
 
-No full external dataset, reference solution set, model weight, or container image was downloaded. RepoQA access used a bounded HTTP range and metadata; SWE-bench used the rows API for two rows; Terminal-Bench used metadata only.
+No full external dataset archive, model weight, or container image was downloaded. RepoQA access used a bounded HTTP range and metadata; SWE-bench used the rows API for two rows. Process disclosure: Terminal-Bench qualification accidentally created a shallow source checkout of about 444 MiB that contained upstream reference files. It was never used for execution or mounted/exposed to an agent and was deleted, but it exceeded the intended small-download budget; treat Terminal-Bench as metadata-qualified only and use sparse retrieval in any repeat.
 
 ## Evidence and checksums
 
