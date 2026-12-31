@@ -128,6 +128,7 @@ export async function runProcessTree(
 		let spawnError: string | null = null;
 		let orphanDetected = false;
 
+		// codeql[js/shell-command-injection-from-environment] Harness call sites pass fixed executables; shell is disabled and argv is never concatenated.
 		const child = spawn(command, argv.slice(1), {
 			cwd: options.cwd,
 			detached: true,

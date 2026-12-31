@@ -359,8 +359,8 @@
       "prompt_sha256": "fd5715e68aa1e3eaa1230622d34a1e684b1d8cd585022aaa6cb3d8f8d89112ca",
       "fixture": {
         "path": "fixtures/afol-03-edge-repair/fixture",
-        "sha256": "12993c4c3cc8a3955760058fdcb23aea7bfa36cf671000cee2e46df3c7cc19b8",
-        "bytes": 641,
+        "sha256": "e52b70e283de558586f2760e97c7dc88b0ec4254bba880d3b3d57fba47e2ffb3",
+        "bytes": 743,
         "file_count": 3,
         "files": [
           {
@@ -370,8 +370,8 @@
           },
           {
             "path": "src/money.ts",
-            "sha256": "1edcae0646f84a08d0ac5f6bcbc85f2eb997be424c256156d187890afa6406b3",
-            "bytes": 275
+            "sha256": "d5498d9101f40ac1ddf843aae69741c210cbb5ccc5955ba4470e3595e3f0af4b",
+            "bytes": 377
           },
           {
             "path": "tests/money-visible.test.ts",
