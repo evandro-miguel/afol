@@ -171,6 +171,17 @@ describe("afol agent eval runner", () => {
 			transformed.events.some((line) => line.includes('"command_execution"')),
 		).toBe(true);
 	});
+
+	test("opencode adapter preserves unknown telemetry when event boundaries are absent", () => {
+		const transformed = transformOpenCodeEvents([]);
+		expect(transformed.events).toEqual([]);
+		expect(transformed.costUsd).toBeNull();
+		expect(
+			transformed.notes.includes(
+				"opencode-normalized-events-incomplete:boundaries-missing",
+			),
+		).toBe(true);
+	});
 });
 
 describe("afol agent eval process guard", () => {

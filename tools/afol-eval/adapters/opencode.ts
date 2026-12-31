@@ -142,8 +142,18 @@ export function transformOpenCodeEvents(lines: string[]): {
 			output.push({ type: "item.completed", timestamp: at, item });
 		}
 	}
-	if (!firstStart || !lastFinish || stepCount === 0)
-		throw new Error("opencode-event-boundaries-missing");
+	if (!firstStart || !lastFinish || stepCount === 0) {
+		notes.push("opencode-normalized-events-incomplete:boundaries-missing");
+		return {
+			events: output.map((event) => JSON.stringify(event)),
+			costUsd: costObserved ? cost : null,
+			notes: [
+				`opencode-json-events:steps:${stepCount}`,
+				...notes,
+				"opencode-token-semantics:delta/exclusive-adapter-observed",
+			],
+		};
+	}
 	return {
 		events: [
 			JSON.stringify({
@@ -161,6 +171,7 @@ export function transformOpenCodeEvents(lines: string[]): {
 		costUsd: costObserved ? cost : null,
 		notes: [
 			`opencode-json-events:steps:${stepCount}`,
+			...notes,
 			"opencode-token-semantics:delta/exclusive-adapter-observed",
 		],
 	};

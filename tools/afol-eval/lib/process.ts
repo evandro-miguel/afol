@@ -13,6 +13,7 @@ type ProcSample = {
 function parseProcStat(content: string): {
 	pid: number;
 	pgrp: number;
+	state: string;
 	sample: ProcSample;
 } | null {
 	const open = content.indexOf("(");
@@ -32,6 +33,7 @@ function parseProcStat(content: string): {
 	return {
 		pid,
 		pgrp,
+		state: rest[0] ?? "",
 		sample: {
 			cpu_jiffies: utime + stime,
 			rss_bytes: Math.max(0, rssPages) * 4096,
@@ -62,13 +64,29 @@ function sampleProcessGroup(groupId: number): ProcSample {
 	return { cpu_jiffies: cpu, rss_bytes: rss };
 }
 
-function groupExists(groupId: number): boolean {
+function liveGroupPids(groupId: number): number[] {
+	const pids: number[] = [];
 	try {
-		process.kill(-groupId, 0);
-		return true;
-	} catch (error) {
-		return (error as NodeJS.ErrnoException).code !== "ESRCH";
+		for (const entry of readdirSync("/proc")) {
+			if (!/^\d+$/.test(entry)) continue;
+			try {
+				const parsed = parseProcStat(
+					readFileSync(`/proc/${entry}/stat`, "utf8"),
+				);
+				if (parsed?.pgrp === groupId && parsed.state !== "Z")
+					pids.push(parsed.pid);
+			} catch {
+				// Process exited while scanning.
+			}
+		}
+	} catch {
+		// Unknown membership is not proof of a live process.
 	}
+	return pids;
+}
+
+function groupExists(groupId: number): boolean {
+	return liveGroupPids(groupId).length > 0;
 }
 
 function killGroup(groupId: number, signal: NodeJS.Signals): void {
@@ -80,23 +98,7 @@ function killGroup(groupId: number, signal: NodeJS.Signals): void {
 }
 
 function groupHasNonLeaderProcesses(groupId: number): boolean {
-	try {
-		for (const entry of readdirSync("/proc")) {
-			if (!/^\d+$/.test(entry) || Number.parseInt(entry, 10) === groupId)
-				continue;
-			try {
-				const parsed = parseProcStat(
-					readFileSync(`/proc/${entry}/stat`, "utf8"),
-				);
-				if (parsed?.pgrp === groupId) return true;
-			} catch {
-				// Process exited while scanning.
-			}
-		}
-	} catch {
-		// Unknown membership is not proof of an orphan.
-	}
-	return false;
+	return liveGroupPids(groupId).some((pid) => pid !== groupId);
 }
 
 export async function runProcessTree(
