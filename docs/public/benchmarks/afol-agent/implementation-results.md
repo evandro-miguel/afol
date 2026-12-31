@@ -1,11 +1,11 @@
 # AFOL agent benchmark implementation results
 
-Date: 2026-12-31  
-Branch: `feat/afol-agent-bench-20261231`  
-Base revision: `b014ce14ea30869f5675ef827737d29e0c8dc0d6` (`origin/main` unchanged at final check)  
-Final harness code revision used by preserved runs: `68d074769724c67bd2e49a032374c42113874742`  
-Manifest: `tools/afol-eval/manifest.lock.json` SHA-256 `a4dd2523fe408da1e4c4a7656850df5d0347125f8377b81179a6ccfbd45a94d3`  
-OpenCode: `1.19.6`  
+Date: 2026-12-31
+Branch: `feat/afol-agent-bench-20261231`
+Base revision: `b014ce14ea30869f5675ef827737d29e0c8dc0d6` (`origin/main` unchanged at final check)
+Final harness code revision used by preserved runs: `68d074769724c67bd2e49a032374c42113874742`
+Manifest: `tools/afol-eval/manifest.lock.json` SHA-256 `a4dd2523fe408da1e4c4a7656850df5d0347125f8377b81179a6ccfbd45a94d3`
+OpenCode: `1.19.6`
 AFOL runtime bundle used in the final live pilot: SHA-256 `c2d5895624bc6165c44f205713dbc8c922de651e7e0ecca3dc9f8d93676452a3`
 
 ## Implemented scope
@@ -37,7 +37,7 @@ Real zero-model-cost command executed in an initialized temporary project:
 afol bench cli --json
 ```
 
-Preserved output: `evidence/cli-microbench-20261231.json`  
+Preserved output: `evidence/cli-microbench-20261231.json`
 Result: 7 passed, 0 failed; total wall clock 757 ms; output 10,333 bytes; estimated output tokens 2,586. SHA-256 `7dd70362f1623dfaabc8125876831b4405232186c8f9c7688f1ca08a122674fd`.
 
 ### Deterministic controls
