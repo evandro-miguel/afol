@@ -261,10 +261,10 @@ function redact(text: string): string {
 			output = output.split(value).join("[redacted]");
 		}
 	}
-	return output.replace(
-		/(sk-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9_]{8,})/g,
-		"[redacted]",
-	);
+	return output
+		.replace(/(sk-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9_]{8,})/g, "[redacted]")
+		.replace(/\/home\/[A-Za-z0-9._-]+\//g, "[home]/")
+		.replace(/\/Users\/[A-Za-z0-9._-]+\//g, "[home]/");
 }
 
 function hashOrNull(path: string): string | null {
@@ -286,14 +286,15 @@ async function gradeWorkspace(
 }> {
 	const requestPath = join(trialDir, "grade-request.json");
 	const resultPath = join(trialDir, "grade-result.json");
-	writeJson(requestPath, {
+	const gradeRequest = {
 		workspace,
 		artifact_paths: caseDef.artifact_paths,
 		protected_baseline: baseline,
 		control,
 		arm,
 		grader_spec_path: join(EVAL_ROOT, caseDef.grader.spec),
-	});
+	};
+	writeJson(requestPath, gradeRequest);
 	const startedAt = performance.now();
 	const result = await runProcessTree(
 		[
@@ -311,6 +312,10 @@ async function gradeWorkspace(
 		},
 	);
 	const wallMs = Math.max(0, Math.round(performance.now() - startedAt));
+	writeJson(
+		requestPath,
+		JSON.parse(redact(JSON.stringify(gradeRequest))) as unknown,
+	);
 	const notes: string[] = [];
 	if (!existsSync(resultPath)) {
 		return {
@@ -637,7 +642,7 @@ async function executeTrial(input: {
 		protected_violations: violations,
 		notes,
 		raw_evidence: {
-			events_path: eventsPath,
+			events_path: "events.jsonl",
 			events_sha256: hashOrNull(eventsPath),
 			adapter_stdout_sha256: hashOrNull(stdoutPath),
 			adapter_stderr_sha256: hashOrNull(stderrPath),
@@ -651,6 +656,11 @@ function summarize(
 	options: Options,
 	trials: TrialRecord[],
 	notes: string[],
+	provenance: {
+		harness_revision: string | null;
+		harness_dirty: boolean | null;
+		opencode_version: string | null;
+	},
 ): RunSummary {
 	const perArm = Object.fromEntries(
 		profile.arms.map((arm) => {
@@ -687,22 +697,9 @@ function summarize(
 		run_id: runId,
 		created_at: new Date().toISOString(),
 		manifest_id: "afol-agent-eval-2026-12-31-v1",
-		harness_revision: commandOutput(
-			["git", "rev-parse", "HEAD"],
-			resolve(EVAL_ROOT, "..", ".."),
-		),
-		harness_dirty:
-			commandOutput(
-				["git", "status", "--porcelain"],
-				resolve(EVAL_ROOT, "..", ".."),
-			) !== "",
-		opencode_version:
-			options.adapter === "opencode"
-				? commandOutput(
-						["opencode", "--version"],
-						resolve(EVAL_ROOT, "..", ".."),
-					)
-				: null,
+		harness_revision: provenance.harness_revision,
+		harness_dirty: provenance.harness_dirty,
+		opencode_version: provenance.opencode_version,
 		profile: profile.id,
 		adapter: options.adapter,
 		control: options.control,
@@ -778,6 +775,16 @@ async function main(): Promise<void> {
 	const notes: string[] = [];
 	if (options.control !== "none" && options.adapter !== "stub")
 		notes.push("control-ignored-for-live-adapter");
+	const repoRoot = resolve(EVAL_ROOT, "..", "..");
+	const provenance = {
+		harness_revision: commandOutput(["git", "rev-parse", "HEAD"], repoRoot),
+		harness_dirty:
+			commandOutput(["git", "status", "--porcelain"], repoRoot) !== "",
+		opencode_version:
+			options.adapter === "opencode"
+				? commandOutput(["opencode", "--version"], repoRoot)
+				: null,
+	};
 	const afolRuntime = await prepareAfolRuntime(runDir);
 	const trials: TrialRecord[] = [];
 	for (const caseId of profile.case_ids) {
@@ -809,7 +816,7 @@ async function main(): Promise<void> {
 			}
 		}
 	}
-	const summary = summarize(runId, profile, options, trials, notes);
+	const summary = summarize(runId, profile, options, trials, notes, provenance);
 	writeRunArtifacts(runDir, summary, trials);
 	console.log(
 		JSON.stringify(
