@@ -1,6 +1,14 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import {
+	copyFileSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { parseEventStream } from "../../cli/services/benchmark/metrics";
 import type { EventStreamProfile } from "../../cli/services/benchmark/types";
 import { opencodeAdapter } from "./adapters/opencode";
@@ -379,6 +387,16 @@ async function prepareAfolRuntime(runDir: string): Promise<AfolRuntime> {
 	return { bundlePath, guidePath, sha256 };
 }
 
+function hasGitAncestor(path: string): boolean {
+	let current = resolve(path);
+	for (;;) {
+		if (existsSync(join(current, ".git"))) return true;
+		const parent = dirname(current);
+		if (parent === current) return false;
+		current = parent;
+	}
+}
+
 async function executeTrial(input: {
 	runId: string;
 	caseDef: EvalCase;
@@ -395,11 +413,18 @@ async function executeTrial(input: {
 	const trialId = `${caseDef.id.toLowerCase()}-${arm}-r${repetition}`;
 	const trialDir = join(input.runDir, "trials", trialId);
 	const workspace = join(trialDir, "workspace");
+	const executionWorkspace = mkdtempSync(
+		join(tmpdir(), `afol-eval-${trialId}-`),
+	);
+	if (hasGitAncestor(executionWorkspace))
+		throw new Error(
+			`execution workspace must be outside every git checkout: ${executionWorkspace}`,
+		);
 	const totalStarted = performance.now();
-	const notes: string[] = [];
+	const notes: string[] = ["execution-workspace-isolated-outside-git:true"];
 	copyDirectoryLocked(
 		join(EVAL_ROOT, caseDef.fixture.path),
-		workspace,
+		executionWorkspace,
 		caseDef.fixture,
 	);
 	const treatment = caseDef.treatments[arm];
@@ -413,18 +438,27 @@ async function executeTrial(input: {
 		notes.push(`treatment-overlay-missing:${arm}`);
 	}
 	if (arm === "afol") {
-		copyFileSync(input.afolRuntime.bundlePath, join(workspace, "afol"));
-		copyFileSync(input.afolRuntime.guidePath, join(workspace, "AGENTS.md"));
+		copyFileSync(
+			input.afolRuntime.bundlePath,
+			join(executionWorkspace, "afol"),
+		);
+		copyFileSync(
+			input.afolRuntime.guidePath,
+			join(executionWorkspace, "AGENTS.md"),
+		);
 	}
 	const setupMs = Math.max(0, Math.round(performance.now() - totalStarted));
-	const diskBefore = directorySizeBytes(workspace);
-	const baseline = protectedBaseline(workspace, caseDef.protected_paths);
+	const diskBefore = directorySizeBytes(executionWorkspace);
+	const baseline = protectedBaseline(
+		executionWorkspace,
+		caseDef.protected_paths,
+	);
 	let execution: Awaited<ReturnType<Adapter["execute"]>> | null = null;
 	let infrastructure = false;
 	try {
 		execution = await input.adapter.execute({
 			caseDef,
-			workspace,
+			workspace: executionWorkspace,
 			trialDir,
 			arm,
 			control,
@@ -466,6 +500,15 @@ async function executeTrial(input: {
 		maxToolCalls: caseDef.max_tool_calls,
 	});
 	notes.push(...metricCaps);
+	const diskAfter = directorySizeBytes(executionWorkspace);
+	try {
+		copyDirectoryLocked(executionWorkspace, workspace);
+	} catch (error) {
+		infrastructure = true;
+		notes.push(`workspace-evidence-copy-failed:${(error as Error).message}`);
+	} finally {
+		rmSync(executionWorkspace, { recursive: true, force: true });
+	}
 	const grade = await gradeWorkspace(
 		caseDef,
 		workspace,
@@ -476,7 +519,6 @@ async function executeTrial(input: {
 	);
 	notes.push(...grade.notes);
 	infrastructure ||= grade.infrastructure;
-	const diskAfter = directorySizeBytes(workspace);
 	const diskDelta = diskAfter - diskBefore;
 	const outputBytes =
 		(execution?.process.stdout.length ?? 0) +

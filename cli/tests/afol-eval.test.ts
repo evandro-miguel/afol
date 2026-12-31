@@ -71,7 +71,13 @@ describe("afol agent eval runner", () => {
 			expect(positiveRun.summary.live_model_comparison).toBe(false);
 			expect(
 				positiveRun.trials.every(
-					(trial) => trial.adapter.is_deterministic_stub && !trial.adapter.live_model,
+					(trial) =>
+						trial.adapter.is_deterministic_stub && !trial.adapter.live_model,
+				),
+			).toBe(true);
+			expect(
+				positiveRun.trials.every((trial) =>
+					trial.notes.includes("execution-workspace-isolated-outside-git:true"),
 				),
 			).toBe(true);
 
@@ -106,7 +112,10 @@ describe("afol agent eval runner", () => {
 				{ tokens: { total: 20001 }, tools: { total_calls: 513 } },
 				{ maxTotalTokens: 20000, maxToolCalls: 512 },
 			),
-		).toEqual(["token-cap-exceeded:20001>20000", "tool-call-cap-exceeded:513>512"]);
+		).toEqual([
+			"token-cap-exceeded:20001>20000",
+			"tool-call-cap-exceeded:513>512",
+		]);
 		expect(
 			metricCapViolations(
 				{ tokens: { total: null }, tools: { total_calls: 1 } },
@@ -155,8 +164,12 @@ describe("afol agent eval runner", () => {
 			}),
 		]);
 		expect(transformed.costUsd).toBe(0);
-		expect(transformed.events.some((line) => line.includes('"input_tokens":14711'))).toBe(true);
-		expect(transformed.events.some((line) => line.includes('"command_execution"'))).toBe(true);
+		expect(
+			transformed.events.some((line) => line.includes('"input_tokens":14711')),
+		).toBe(true);
+		expect(
+			transformed.events.some((line) => line.includes('"command_execution"')),
+		).toBe(true);
 	});
 });
 
@@ -201,14 +214,11 @@ describe("afol agent eval process guard", () => {
 	test("exited leaders cannot leave process-group orphans alive", async () => {
 		const root = mkdtempSync(join(tmpdir(), "afol-eval-orphan-"));
 		try {
-			const result = await runProcessTree(
-				["sh", "-c", "sleep 37 & exit 0"],
-				{
-					cwd: root,
-					timeoutMs: 5000,
-					maxOutputBytes: 4096,
-				},
-			);
+			const result = await runProcessTree(["sh", "-c", "sleep 37 & exit 0"], {
+				cwd: root,
+				timeoutMs: 5000,
+				maxOutputBytes: 4096,
+			});
 			expect(result.exit_code).toBe(0);
 			expect(result.orphan_processes_detected).toBe(true);
 			await new Promise((resolvePromise) => setTimeout(resolvePromise, 200));
