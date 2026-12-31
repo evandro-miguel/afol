@@ -1,10 +1,10 @@
 {
   "schema_version": "afol_eval_run_v1",
-  "run_id": "catalog-positive-v4",
-  "created_at": "2026-12-31T22:47:53.409Z",
+  "run_id": "catalog-positive-v5",
+  "created_at": "2026-12-31T23:09:58.925Z",
   "manifest_id": "afol-agent-eval-2026-12-31-v1",
-  "harness_revision": "68d074769724c67bd2e49a032374c42113874742",
-  "harness_dirty": true,
+  "harness_revision": "0216176bab2450a810d70336c0edaed65ec7278f",
+  "harness_dirty": false,
   "opencode_version": null,
   "profile": "catalog-check",
   "adapter": "stub",
@@ -23,14 +23,14 @@
       "passed": 12,
       "pass_rate": 1,
       "tokens_total": 0,
-      "wall_ms_total": 436
+      "wall_ms_total": 342
     },
     "afol": {
       "trials": 12,
       "passed": 12,
       "pass_rate": 1,
       "tokens_total": 0,
-      "wall_ms_total": 3736
+      "wall_ms_total": 2822
     }
   },
   "notes": []

@@ -67,7 +67,7 @@ This command is reproducible only when the operator has independently verified t
 Compact public evidence is under `evidence/`:
 
 - `cli-microbench-20261231.json`: actual zero-model-cost CLI microbenchmark output.
-- `catalog-positive-v4-*` and `catalog-negative-v4-*`: final deterministic control summaries, CSV rows, scorecards, and redacted evidence bundles.
+- `catalog-positive-v5-*` and `catalog-negative-v5-*`: final deterministic control summaries, CSV rows, scorecards, and redacted evidence bundles.
 - `live-tiny-opencode-nemotron-v9-20261231-*`: final tiny paired live pilot outputs.
 - `live-tiny-opencode-deepseek-v7-diagnostic-*`: superseded diagnostic evidence; only its completed AFOL-04 paired measurements are useful.
 - `external-qualification-20261231.json`: machine-readable official benchmark triage.

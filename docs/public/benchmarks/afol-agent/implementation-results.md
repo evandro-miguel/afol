@@ -3,8 +3,9 @@
 Date: 2026-12-31
 Branch: `feat/afol-agent-bench-20261231`
 Base revision: `b014ce14ea30869f5675ef827737d29e0c8dc0d6` (`origin/main` unchanged at final check)
-Final harness code revision used by preserved runs: `68d074769724c67bd2e49a032374c42113874742`
-Manifest: `tools/afol-eval/manifest.lock.json` SHA-256 `a4dd2523fe408da1e4c4a7656850df5d0347125f8377b81179a6ccfbd45a94d3`
+Final harness revision: `0216176bab2450a810d70336c0edaed65ec7278f` (scanner annotations only after the live pilot; no runner behavior change)
+Manifest: `tools/afol-eval/manifest.lock.json` SHA-256 `fb222f7b181c785f299a534e2980d1023bbbf01db8e7d391e1e3288b0edd43ae`
+Live pilot harness revision at start: `68d074769724c67bd2e49a032374c42113874742`; final deterministic controls ran at `0216176bab2450a810d70336c0edaed65ec7278f`
 OpenCode: `1.19.6`
 AFOL runtime bundle used in the final live pilot: SHA-256 `c2d5895624bc6165c44f205713dbc8c922de651e7e0ecca3dc9f8d93676452a3`
 
@@ -45,19 +46,19 @@ Result: 7 passed, 0 failed; total wall clock 757 ms; output 10,333 bytes; estima
 Positive control command:
 
 ```bash
-bun run tools/afol-eval/runner.ts --profile catalog-check --execute --adapter stub --control positive --run-id catalog-positive-v4 --out-dir .afol/tmp/afol-eval-evidence
+bun run tools/afol-eval/runner.ts --profile catalog-check --execute --adapter stub --control positive --run-id catalog-positive-v5 --out-dir .afol/tmp/afol-eval-evidence
 ```
 
 Negative control command:
 
 ```bash
-bun run tools/afol-eval/runner.ts --profile catalog-check --execute --adapter stub --control negative --run-id catalog-negative-v4 --out-dir .afol/tmp/afol-eval-evidence
+bun run tools/afol-eval/runner.ts --profile catalog-check --execute --adapter stub --control negative --run-id catalog-negative-v5 --out-dir .afol/tmp/afol-eval-evidence
 ```
 
 | Control run | Exit | Passed | Failed | Infrastructure | Cap exceeded | Timeouts |
 |---|---:|---:|---:|---:|---:|---:|
-| `catalog-positive-v4` | 0 | 24/24 | 0 | 0 | 0 | 0 |
-| `catalog-negative-v4` | 1 | 0/24 | 24 | 0 | 0 | 0 |
+| `catalog-positive-v5` | 0 | 24/24 | 0 | 0 | 0 | 0 |
+| `catalog-negative-v5` | 1 | 0/24 | 24 | 0 | 0 | 0 |
 
 These are deterministic harness validations only. They are not provider usage and must not be interpreted as model comparisons.
 
@@ -122,8 +123,8 @@ No full external dataset archive, model weight, or container image was downloade
 
 Key files:
 
-- `evidence/catalog-positive-v4-evidence-bundle.json`
-- `evidence/catalog-negative-v4-evidence-bundle.json`
+- `evidence/catalog-positive-v5-evidence-bundle.json`
+- `evidence/catalog-negative-v5-evidence-bundle.json`
 - `evidence/live-tiny-opencode-nemotron-v9-20261231-evidence-bundle.json`
 - `evidence/live-tiny-opencode-nemotron-v9-20261231-scorecard.html`
 - `evidence/live-tiny-opencode-deepseek-v7-diagnostic-evidence-bundle.json`
@@ -137,5 +138,5 @@ Key files:
 - Cached input is included in normalized total tokens when reported by the provider; uncached input, cached input, output, and reasoning remain separately visible.
 - The AFOL arm's normal scaffold adds local files and instructions by design. This measures the real treatment cost in a small fixture, not only note content.
 - Agents were not required to invoke `./afol`; reading AFOL notes is a valid use of continuity. Tool telemetry in the final Nemotron run showed no `afol` command invocations.
-- `harness_dirty: true` in preserved runs honestly records that documentation/evidence files were untracked when those runs started. Harness source changes themselves were committed before the final runs.
+- `harness_dirty: true` in the preserved live pilot honestly records that documentation/evidence files were untracked when that run started. Final v5 control summaries record `harness_dirty: false`.
 - External official benchmark execution remains the next user-authorized step. Start with the two qualified RepoQA tasks, then decide whether the host and download budget permit SWE-bench Lite or Terminal-Bench execution.
