@@ -177,7 +177,7 @@
       "fail": 0,
       "expectations": 18956,
       "tests": 2875,
-      "note": "final throwaway rehearsal after merging this PR head c1133cc; never pushed"
+      "note": "final throwaway rehearsal after merging all runtime code and tests in this PR; the following receipt-only edit does not change runtime tests; never pushed"
     }
   },
   "owner_decisions": [
