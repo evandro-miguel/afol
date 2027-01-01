@@ -16,6 +16,10 @@ import {
 	removeBinding,
 	type SessionBinding,
 } from "../services/workbench/session-context";
+import {
+	eventLedgerNearLimitWarningCodes,
+	observeLedgerNearLimitWarnings,
+} from "./ledger-limit-warning";
 import { hasJsonFlag, parseCloseArgs } from "./workbench/args";
 import { writeJsonError } from "./workbench/shared";
 
@@ -36,31 +40,41 @@ export async function runCloseCommand(
 		const parsed = parseCloseArgs(args, root);
 		const localStatePresence = captureCloseLocalStateIndexPresence(root);
 		let continuationBinding: SessionBinding | null = null;
-		const closeWarnings = closeSession(root, parsed.session, {
-			allowNoReport: parsed.allowNoReport,
-			carryOpen: parsed.carryOpen,
-			reason: parsed.reason,
-			summary: parsed.summary,
-			admitLegacyBaseline: parsed.admitLegacyBaseline,
-			...(parsed.carryOpen
-				? {
-						onContinuationCreated: (continuation: string) => {
-							continuationBinding = bindCurrentContextSession(
-								root,
-								continuation,
-							);
-						},
-						onContinuationRollback: () => {
-							if (continuationBinding) {
-								compensateCarriedContinuationBinding(root, {
-									sourceSession: parsed.session,
-									continuation: continuationBinding,
-								});
-							}
-						},
-					}
-				: {}),
-		});
+		const ledgerWarnings: string[] = [];
+		const closeWarnings = closeSession(
+			root,
+			parsed.session,
+			{
+				allowNoReport: parsed.allowNoReport,
+				carryOpen: parsed.carryOpen,
+				reason: parsed.reason,
+				summary: parsed.summary,
+				admitLegacyBaseline: parsed.admitLegacyBaseline,
+				...(parsed.carryOpen
+					? {
+							onContinuationCreated: (continuation: string) => {
+								continuationBinding = bindCurrentContextSession(
+									root,
+									continuation,
+								);
+							},
+							onContinuationRollback: () => {
+								if (continuationBinding) {
+									compensateCarriedContinuationBinding(root, {
+										sourceSession: parsed.session,
+										continuation: continuationBinding,
+									});
+								}
+							},
+						}
+					: {}),
+			},
+			observeLedgerNearLimitWarnings(root, {}, ledgerWarnings),
+		);
+		closeWarnings.push(...ledgerWarnings);
+		const warningCodes = eventLedgerNearLimitWarningCodes(closeWarnings);
+		const warningCodeFields =
+			warningCodes.length > 0 ? { warning_codes: warningCodes } : {};
 		try {
 			removeBinding(root, parsed.session);
 		} catch {
@@ -97,6 +111,7 @@ export async function runCloseCommand(
 							evidence_freshness: closeWarnings.evidence_freshness,
 							evidence_freshness_reason:
 								closeWarnings.evidence_freshness_reason,
+							...warningCodeFields,
 						},
 						{
 							action: "workbench.close",

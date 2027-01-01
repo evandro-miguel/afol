@@ -78,6 +78,7 @@ export type EventLedgerValidation = {
 };
 
 export type EventLedgerInspection = EventLedgerValidation & {
+	line_count: number;
 	records: Record<string, unknown>[];
 };
 
@@ -90,8 +91,14 @@ type FilteredRecordCollection = {
 	limitExceeded: boolean;
 };
 
+export type EventLedgerAppendUsage = {
+	bytes: number;
+	lines: number;
+};
+
 export type DurableJsonlIo = {
 	afterValidation?: () => void;
+	afterAppendUsage?: (usage: EventLedgerAppendUsage) => void;
 	writeBytes?: (fd: number, value: Buffer) => number;
 	syncFile?: (fd: number) => void;
 	truncateFile?: (fd: number, size: number) => void;
@@ -249,7 +256,7 @@ function assertAppendWithinLimits(
 	payloadSize: number,
 	payloadLines: number,
 	validatedExistingLines?: number,
-): void {
+): number {
 	if (
 		!Number.isSafeInteger(originalSize) ||
 		originalSize < 0 ||
@@ -266,6 +273,7 @@ function assertAppendWithinLimits(
 		existingLines > EVENT_LEDGER_LIMITS.maxCandidates - payloadLines
 	)
 		throw new EventLedgerValidationError(limitExceededValidation());
+	return existingLines;
 }
 
 function writeAll(
@@ -338,7 +346,7 @@ export function appendEventLedgerRecords<T extends Record<string, unknown>>(
 	io: DurableJsonlIo = {},
 	validated?: {
 		identity: ReturnType<typeof fstatSync> | null;
-		recordCount: number;
+		existingLines: number;
 	},
 ): T[] {
 	if (records.length === 0) return [];
@@ -380,6 +388,7 @@ export function appendEventLedgerRecords<T extends Record<string, unknown>>(
 		const closeFile = io.closeFile ?? closeSync;
 		const syncDirectory = io.syncDirectory ?? syncParentDirectory;
 		let originalSize = 0;
+		let existingLines = 0;
 		let appendAttempted = false;
 		let primaryError: unknown;
 		let rollbackError: unknown;
@@ -408,12 +417,12 @@ export function appendEventLedgerRecords<T extends Record<string, unknown>>(
 					],
 					omitted_issue_count: 0,
 				});
-			assertAppendWithinLimits(
+			existingLines = assertAppendWithinLimits(
 				fd,
 				originalSize,
 				payload.byteLength,
 				records.length,
-				validated?.recordCount,
+				validated?.existingLines,
 			);
 
 			appendAttempted = true;
@@ -461,6 +470,10 @@ export function appendEventLedgerRecords<T extends Record<string, unknown>>(
 			throw primaryError;
 		}
 		if (closeError !== undefined) throw closeError;
+		io.afterAppendUsage?.({
+			bytes: originalSize + payload.byteLength,
+			lines: existingLines + records.length,
+		});
 		return [...records];
 	});
 }
@@ -541,7 +554,7 @@ export function appendValidatedEventLedgerRecords<
 		}
 		return appendEventLedgerRecords(root, records, io, {
 			identity: validatedIdentity,
-			recordCount: existing.record_count,
+			existingLines: existing.line_count,
 		});
 	});
 }
@@ -828,6 +841,7 @@ function inspectEventLedgerTextInternal(
 		issues: [] as EventLedgerIssue[],
 		totalIssues: 0,
 		recordCount: 0,
+		lineCount: 0,
 	};
 	const records: Record<string, unknown>[] = [];
 	const ids = new Set<string>();
@@ -877,6 +891,7 @@ function inspectEventLedgerTextInternal(
 		return {
 			ok: state.errorCount === 0,
 			record_count: state.recordCount,
+			line_count: fastRecords.length,
 			error_count: state.errorCount,
 			warning_count: state.warningCount,
 			issues: state.issues,
@@ -888,6 +903,7 @@ function inspectEventLedgerTextInternal(
 	let line = 1;
 
 	while (offset < text.length) {
+		state.lineCount += 1;
 		const newline = text.indexOf("\n", offset);
 		const lineEnd = newline === -1 ? text.length : newline;
 		let lineText = text.slice(offset, lineEnd);
@@ -946,6 +962,7 @@ function inspectEventLedgerTextInternal(
 	return {
 		ok: state.errorCount === 0,
 		record_count: state.recordCount,
+		line_count: state.lineCount,
 		error_count: state.errorCount,
 		warning_count: state.warningCount,
 		issues: state.issues,
@@ -968,6 +985,7 @@ function unreadableInspection(
 		warning_count: 0,
 		issues: [{ code, severity: "error" }],
 		omitted_issue_count: 0,
+		line_count: 0,
 		records: [],
 	};
 }
@@ -1027,11 +1045,11 @@ export function validateEventLedger(
 	root: string,
 	limits: BoundedSourceLimits = EVENT_LEDGER_LIMITS,
 ): EventLedgerValidation {
-	const { records: _records, ...validation } = inspectEventLedgerInternal(
-		root,
-		limits,
-		false,
-	);
+	const {
+		records: _records,
+		line_count: _lineCount,
+		...validation
+	} = inspectEventLedgerInternal(root, limits, false);
 	return validation;
 }
 
