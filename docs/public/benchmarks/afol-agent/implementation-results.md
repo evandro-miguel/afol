@@ -19,7 +19,7 @@ No provider dispatch was added to AFOL core. The existing CLI microbenchmark, sc
 | Verification | Result |
 |---|---:|
 | `bun run typecheck` | pass |
-| `bun test cli/tests/afol-eval.test.ts` | 9 pass, 0 fail, 29 expectations |
+| `bun test cli/tests/afol-eval.test.ts` | 9 pass, 0 fail, 30 expectations |
 | Full unit suite `bun test cli/tests` | 2,768 pass, 4 skip, 0 fail, 17,842 expectations |
 | `bun run version:check` | pass |
 | `bun run manifest:check` | pass |
