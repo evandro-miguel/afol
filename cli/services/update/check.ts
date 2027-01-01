@@ -1247,5 +1247,16 @@ export function formatUpdateCheck(
 		}
 	}
 
+	if (mode === "apply") {
+		const conflictCount = result.operations.filter(
+			(operation) => operation.kind === "conflict",
+		).length;
+		if (conflictCount > 0) {
+			lines.push(
+				"next step: nothing was written; no resolve command exists yet, so compare each conflict with afol update preview --verbose and resolve it by hand (docs/public/troubleshooting.md: Update conflict)",
+			);
+		}
+	}
+
 	return `${lines.join("\n")}\n`;
 }
