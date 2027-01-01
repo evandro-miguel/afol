@@ -60,7 +60,10 @@ import {
 	verifyWorkbenchTasks,
 } from "../services/workbench/verify";
 import { type FlagDef, parseFlagSpec } from "./flag-spec";
-import { observeLedgerNearLimitWarnings } from "./ledger-limit-warning";
+import {
+	eventLedgerNearLimitWarningCodes,
+	observeLedgerNearLimitWarnings,
+} from "./ledger-limit-warning";
 import {
 	DoneArgumentError,
 	hasJsonFlag,
@@ -271,6 +274,9 @@ export async function runStartCommand(
 						observedRuntime,
 					);
 		const warnings = [...lifecycleWarnings, ...ledgerWarnings];
+		const warningCodes = eventLedgerNearLimitWarningCodes(warnings);
+		const warningCodeFields =
+			warningCodes.length > 0 ? { warning_codes: warningCodes } : {};
 		const startedLabel =
 			parsed.taskIds.length === 1
 				? `task started: ${parsed.taskId}`
@@ -318,6 +324,7 @@ export async function runStartCommand(
 								tasks: parsed.taskIds,
 								status: "in_progress",
 								warnings,
+								...warningCodeFields,
 								next_command: nextCommand,
 								...pendingSpecFields(root, parsed.session, parsed.taskId),
 							},
@@ -346,6 +353,7 @@ export async function runStartCommand(
 							task: parsed.taskId,
 							status: "in_progress",
 							warnings,
+							...warningCodeFields,
 							briefing,
 							next_command: nextCommand,
 							...pendingSpecFields(root, parsed.session, parsed.taskId),

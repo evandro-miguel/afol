@@ -16,7 +16,10 @@ import {
 	removeBinding,
 	type SessionBinding,
 } from "../services/workbench/session-context";
-import { observeLedgerNearLimitWarnings } from "./ledger-limit-warning";
+import {
+	eventLedgerNearLimitWarningCodes,
+	observeLedgerNearLimitWarnings,
+} from "./ledger-limit-warning";
 import { hasJsonFlag, parseCloseArgs } from "./workbench/args";
 import { writeJsonError } from "./workbench/shared";
 
@@ -69,6 +72,9 @@ export async function runCloseCommand(
 			observeLedgerNearLimitWarnings(root, {}, ledgerWarnings),
 		);
 		closeWarnings.push(...ledgerWarnings);
+		const warningCodes = eventLedgerNearLimitWarningCodes(closeWarnings);
+		const warningCodeFields =
+			warningCodes.length > 0 ? { warning_codes: warningCodes } : {};
 		try {
 			removeBinding(root, parsed.session);
 		} catch {
@@ -102,6 +108,7 @@ export async function runCloseCommand(
 							...(closeWarnings.continuation
 								? { continuation: closeWarnings.continuation }
 								: {}),
+							...warningCodeFields,
 						},
 						{
 							action: "workbench.close",

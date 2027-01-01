@@ -378,6 +378,7 @@ describe("event ledger near-limit warnings", () => {
 			]);
 			expect(start.rc).toBe(0);
 			expect(start.stdout).toContain(`"${NEAR_LIMIT_CODE}`);
+			expect(start.stdout).toContain(`"warning_codes":["${NEAR_LIMIT_CODE}"]`);
 			const done = runCli(root, [
 				"d",
 				"--session",
@@ -391,6 +392,7 @@ describe("event ledger near-limit warnings", () => {
 			const close = runCli(root, ["c", "--json"]);
 			expect(close.rc).toBe(0);
 			expect(close.stdout).toContain(`"${NEAR_LIMIT_CODE}`);
+			expect(close.stdout).toContain(`"warning_codes":["${NEAR_LIMIT_CODE}"]`);
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}

@@ -1,5 +1,8 @@
 import type { DurableJsonlIo } from "../services/events/ledger";
-import { formatEventLedgerNearLimitWarning } from "../services/events/ledger-usage";
+import {
+	EVENT_LEDGER_NEAR_LIMIT_CODE,
+	formatEventLedgerNearLimitWarning,
+} from "../services/events/ledger-usage";
 import type { LifecycleAuxiliaryRuntime } from "../services/workbench/lifecycle";
 
 export function observeLedgerNearLimitWarnings(
@@ -16,4 +19,14 @@ export function observeLedgerNearLimitWarnings(
 		},
 	};
 	return { ...runtime, eventLedgerIo: ledgerIo };
+}
+
+export function eventLedgerNearLimitWarningCodes(
+	warnings: readonly string[],
+): string[] {
+	return warnings.some((warning) =>
+		warning.startsWith(`${EVENT_LEDGER_NEAR_LIMIT_CODE}:`),
+	)
+		? [EVENT_LEDGER_NEAR_LIMIT_CODE]
+		: [];
 }
