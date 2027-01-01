@@ -41,3 +41,14 @@ export function hasAnyCommit(root: string): boolean {
 	});
 	return head.status === 0;
 }
+
+/** True only inside a git worktree whose first commit does not exist yet. */
+export function isUnbornGitRepo(root: string): boolean {
+	const inside = spawnSync(
+		"git",
+		["-C", root, "rev-parse", "--is-inside-work-tree"],
+		{ encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+	);
+	if (inside.status !== 0) return false;
+	return !hasAnyCommit(root);
+}

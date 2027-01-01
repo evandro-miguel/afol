@@ -29,7 +29,7 @@ import {
 	CLOSE_NO_COMMIT_FRESHNESS_LINE,
 	closeCommitHintLine,
 	countCloseChangedTrackedFiles,
-	hasAnyCommit,
+	isUnbornGitRepo,
 } from "./workbench/commit-hint";
 import { writeJsonError } from "./workbench/shared";
 
@@ -108,7 +108,10 @@ export async function runCloseCommand(
 				);
 			}
 		}
-		if (closeWarnings.evidence_freshness === "unknown" && !hasAnyCommit(root)) {
+		if (
+			closeWarnings.evidence_freshness === "unknown" &&
+			isUnbornGitRepo(root)
+		) {
 			closeWarnings.push(CLOSE_NO_COMMIT_FRESHNESS_LINE);
 		}
 		const trackedFilesChanged = countCloseChangedTrackedFiles(root);
