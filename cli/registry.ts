@@ -499,6 +499,9 @@ const COMMAND_SPECS: readonly CommandSpecInput[] = Object.freeze([
 		sideEffect: "append",
 		description: "Record, reverify, or narrowly admit task evidence debt",
 		category: "workflow",
+		guidance: [
+			"A check that needs a clean worktree should leave out .afol, which AFOL itself writes: git status --porcelain -- . ':(exclude).afol'",
+		],
 		subcommands: [
 			{
 				usage: "--session <session-id> --task-id <task-id>",
