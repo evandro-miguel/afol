@@ -88,7 +88,12 @@ function setupDoneSession(
 	});
 	const taskIds = tasks.map((_, index) => `T-0${index + 1}`);
 	for (const taskId of taskIds.slice(0, doneCount ?? taskIds.length)) {
-		const started = runKernel(root, ["st", taskId, "--session", created.session]);
+		const started = runKernel(root, [
+			"st",
+			taskId,
+			"--session",
+			created.session,
+		]);
 		if (started.status !== 0) {
 			throw new Error(`st failed: ${started.stderr}${started.stdout}`);
 		}
@@ -150,12 +155,7 @@ describe("close commit-order hint", () => {
 			writeProjectContract(root);
 			const { session } = setupDoneSession(root);
 			initGitProject(root);
-			const closed = runKernel(root, [
-				"close",
-				"--session",
-				session,
-				"--json",
-			]);
+			const closed = runKernel(root, ["close", "--session", session, "--json"]);
 			expect(closed.status).toBe(0);
 			const envelope = JSON.parse(String(closed.stdout));
 			const count = afolPorcelainCount(root);
@@ -253,7 +253,12 @@ describe("done commit-order hint", () => {
 				tasks: ["first", "second"],
 			});
 			for (const taskId of ["T-01", "T-02"]) {
-				const started = runKernel(root, ["st", taskId, "--session", created.session]);
+				const started = runKernel(root, [
+					"st",
+					taskId,
+					"--session",
+					created.session,
+				]);
 				expect(started.status).toBe(0);
 			}
 			const done = runKernel(root, [
@@ -282,7 +287,12 @@ describe("done commit-order hint", () => {
 				tasks: ["first", "second"],
 			});
 			for (const taskId of ["T-01", "T-02"]) {
-				const started = runKernel(root, ["st", taskId, "--session", created.session]);
+				const started = runKernel(root, [
+					"st",
+					taskId,
+					"--session",
+					created.session,
+				]);
 				expect(started.status).toBe(0);
 			}
 			const done = runKernel(root, [
@@ -311,7 +321,12 @@ describe("done commit-order hint", () => {
 			const created = newWorkstream(root, "open tasks", {
 				tasks: ["first", "second"],
 			});
-			const started = runKernel(root, ["st", "T-01", "--session", created.session]);
+			const started = runKernel(root, [
+				"st",
+				"T-01",
+				"--session",
+				created.session,
+			]);
 			expect(started.status).toBe(0);
 			const done = runKernel(root, [
 				"d",
@@ -324,7 +339,12 @@ describe("done commit-order hint", () => {
 			expect(done.status).toBe(0);
 			expect(done.stdout).not.toContain("afol c");
 			expect(done.stdout).not.toContain("one commit");
-			const started2 = runKernel(root, ["st", "T-02", "--session", created.session]);
+			const started2 = runKernel(root, [
+				"st",
+				"T-02",
+				"--session",
+				created.session,
+			]);
 			expect(started2.status).toBe(0);
 			const doneJson = runKernel(root, [
 				"d",
