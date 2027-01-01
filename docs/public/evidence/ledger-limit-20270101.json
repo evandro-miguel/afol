@@ -334,7 +334,7 @@
       },
       "noise_note": "raw paired deltas still ranged widely (for example strict -22.098 to +101.181 ms), so small positive medians should be read as within harness noise rather than precise costs"
     },
-    "after_warning_implementation": "same file exits 0; 16 pass, 0 fail, 71 expect() calls; ten hard-limit atomicity passes are test.failing inversions of known limitations, not fixed behavior",
+    "after_warning_implementation": "same file exits 0; 16 pass, 0 fail, 75 expect() calls; ten hard-limit atomicity passes are test.failing inversions of known limitations, not fixed behavior",
     "freeze_before": "a9c80f8: bun test cli/tests/ledger-limit-warning.test.ts exited 1; 2 pass, 14 fail, 32 expect() calls",
     "read_cost": "strace test passes: st=1, close=6, strict=1 whole-ledger passes; no additional pass"
   },
