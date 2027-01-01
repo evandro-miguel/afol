@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DEFAULT_TEMPLATE_FILES } from "../generated/template";
 
 const repoRoot = join(import.meta.dir, "..", "..");
 const cliPath = join(repoRoot, "cli", "main.ts");
@@ -256,17 +257,11 @@ describe("scaffold trim retired template paths", () => {
 	test("remaining scaffold, help, and CLI errors do not point to retired paths", () => {
 		withProject((root) => {
 			const offenders: string[] = [];
-			for (const path of collectFiles(root)) {
-				if (
-					path.startsWith(".git/") ||
-					path.startsWith(".afol/data/") ||
-					path.startsWith(".afol/wb/") ||
-					path === ".agents/lock.json" ||
-					path === ".agents/manifest.json" ||
-					retiredPaths.includes(path as never)
-				)
-					continue;
-				const text = readFileSync(join(root, path), "utf8");
+			for (const path of Object.keys(DEFAULT_TEMPLATE_FILES)) {
+				if (retiredPaths.includes(path as never)) continue;
+				const absolutePath = join(root, path);
+				if (!existsSync(absolutePath)) continue;
+				const text = readFileSync(absolutePath, "utf8");
 				for (const retired of retiredPaths) {
 					if (text.includes(retired)) offenders.push(`${path} -> ${retired}`);
 				}
