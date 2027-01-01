@@ -1,0 +1,6 @@
+{
+	"status": "recovered",
+	"task": "feature-edit",
+	"overlap": "src/other-worker.ts preserved",
+	"clearance": "not-cleared"
+}

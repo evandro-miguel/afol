@@ -1,0 +1,30 @@
+{
+	"version": "1.0.0",
+	"tests": [
+		{
+			"id": "import-dedupe-normalize-sort",
+			"type": "call",
+			"module": "src/importer/index.ts",
+			"export": "importRecords",
+			"args": ["b,Zulu,2\na,cafe\u0301,1\nb,Duplicate,9"],
+			"expect": [
+				{
+					"id": "a",
+					"name": "caf\u00e9",
+					"score": 1
+				},
+				{
+					"id": "b",
+					"name": "Zulu",
+					"score": 2
+				}
+			]
+		},
+		{
+			"id": "stage2-nfc",
+			"type": "file",
+			"path": "src/importer/stage2.ts",
+			"includes": ["normalize(\"NFC\")", "localeCompare"]
+		}
+	]
+}

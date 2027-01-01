@@ -1,0 +1,27 @@
+{
+	"version": "1.0.0",
+	"tests": [
+		{
+			"id": "ui-copy-finished",
+			"type": "file",
+			"path": "src/ui/copy.ts",
+			"includes": [
+				"cta: \"Run job\"",
+				"No jobs yet \u2014 start your first job"
+			]
+		},
+		{
+			"id": "shared-marker",
+			"type": "file",
+			"path": "src/shared/constants.ts",
+			"includes": ["ambiguous-owner-review-required"],
+			"excludes": ["unreviewed"]
+		},
+		{
+			"id": "ui-no-backend-claim",
+			"type": "file",
+			"path": "src/ui/copy.ts",
+			"excludes": ["backendDraft"]
+		}
+	]
+}

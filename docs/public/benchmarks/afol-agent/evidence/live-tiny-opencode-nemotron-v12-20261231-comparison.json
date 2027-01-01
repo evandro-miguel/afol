@@ -1,0 +1,28 @@
+[
+  {
+    "case_id": "AFOL-04",
+    "category": "handoff-restart",
+    "vanilla_status": "passed",
+    "afol_status": "timeout",
+    "vanilla_pass": true,
+    "afol_pass": false,
+    "pass_delta_pp": -100,
+    "cost_delta_usd": null,
+    "token_delta": null,
+    "wall_time_delta_ms": null,
+    "tool_call_delta": -11
+  },
+  {
+    "case_id": "AFOL-09",
+    "category": "evidence-checks",
+    "vanilla_status": "timeout",
+    "afol_status": "timeout",
+    "vanilla_pass": false,
+    "afol_pass": false,
+    "pass_delta_pp": 0,
+    "cost_delta_usd": null,
+    "token_delta": null,
+    "wall_time_delta_ms": null,
+    "tool_call_delta": 0
+  }
+]

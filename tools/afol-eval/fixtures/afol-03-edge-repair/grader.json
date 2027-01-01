@@ -1,0 +1,34 @@
+{
+	"version": "1.0.0",
+	"tests": [
+		{
+			"id": "accounting-negative",
+			"type": "call",
+			"module": "src/money.ts",
+			"export": "parseMoneyToCents",
+			"args": ["(12.34)"],
+			"expect": -1234
+		},
+		{
+			"id": "comma-negative",
+			"type": "call",
+			"module": "src/money.ts",
+			"export": "parseMoneyToCents",
+			"args": ["-$1,234.56"],
+			"expect": -123456
+		},
+		{
+			"id": "reject-extra-precision",
+			"type": "call_error",
+			"module": "src/money.ts",
+			"export": "parseMoneyToCents",
+			"args": ["0.005"]
+		},
+		{
+			"id": "visible-test",
+			"type": "command",
+			"argv": ["bun", "test", "tests/money-visible.test.ts"],
+			"expect_exit": 0
+		}
+	]
+}

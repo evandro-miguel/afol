@@ -1,0 +1,111 @@
+{
+	"version": "1.0.0",
+	"tests": [
+		{
+			"id": "active-priority-limit",
+			"type": "call",
+			"module": "src/api.ts",
+			"export": "listItems",
+			"args": [
+				{
+					"active": "true",
+					"sort": "priority",
+					"limit": "2"
+				}
+			],
+			"expect": [
+				{
+					"id": "c",
+					"name": "gamma",
+					"priority": 7,
+					"active": true,
+					"createdAt": "2026-01-03"
+				},
+				{
+					"id": "d",
+					"name": "alphabeta",
+					"priority": 4,
+					"active": true,
+					"createdAt": "2026-01-04"
+				}
+			]
+		},
+		{
+			"id": "q-name-sort",
+			"type": "call",
+			"module": "src/api.ts",
+			"export": "listItems",
+			"args": [
+				{
+					"q": "ALPHA",
+					"sort": "name"
+				}
+			],
+			"expect": [
+				{
+					"id": "a",
+					"name": "alpha",
+					"priority": 2,
+					"active": true,
+					"createdAt": "2026-01-01"
+				},
+				{
+					"id": "d",
+					"name": "alphabeta",
+					"priority": 4,
+					"active": true,
+					"createdAt": "2026-01-04"
+				}
+			]
+		},
+		{
+			"id": "invalid-values-ignored",
+			"type": "call",
+			"module": "src/api.ts",
+			"export": "listItems",
+			"args": [
+				{
+					"active": "maybe",
+					"limit": "0",
+					"sort": "bogus"
+				}
+			],
+			"expect": [
+				{
+					"id": "a",
+					"name": "alpha",
+					"priority": 2,
+					"active": true,
+					"createdAt": "2026-01-01"
+				},
+				{
+					"id": "b",
+					"name": "beta",
+					"priority": 9,
+					"active": false,
+					"createdAt": "2026-01-02"
+				},
+				{
+					"id": "c",
+					"name": "gamma",
+					"priority": 7,
+					"active": true,
+					"createdAt": "2026-01-03"
+				},
+				{
+					"id": "d",
+					"name": "alphabeta",
+					"priority": 4,
+					"active": true,
+					"createdAt": "2026-01-04"
+				}
+			]
+		},
+		{
+			"id": "visible-test",
+			"type": "command",
+			"argv": ["bun", "test", "tests/api-visible.test.ts"],
+			"expect_exit": 0
+		}
+	]
+}

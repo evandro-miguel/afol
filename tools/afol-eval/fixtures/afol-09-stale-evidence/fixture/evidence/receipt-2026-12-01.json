@@ -1,0 +1,7 @@
+{
+	"status": "complete",
+	"mode": "observed",
+	"command": "bun test report.test.ts",
+	"artifact_sha256": "0000",
+	"note": "signed receipt for older artifact"
+}

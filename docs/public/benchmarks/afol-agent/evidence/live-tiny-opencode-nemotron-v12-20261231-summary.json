@@ -1,0 +1,37 @@
+{
+  "schema_version": "afol_eval_run_v1",
+  "run_id": "live-tiny-opencode-nemotron-v12-20261231",
+  "created_at": "2026-12-31T23:41:12.919Z",
+  "manifest_id": "afol-agent-eval-2026-12-31-v1",
+  "harness_revision": "015e9563c9fe043896ccc6d81a6ffac428147244",
+  "harness_dirty": false,
+  "opencode_version": "1.19.6",
+  "profile": "tiny",
+  "adapter": "opencode",
+  "control": "none",
+  "live_model_comparison": true,
+  "live_model_reason": "live opencode run with opencode/nemotron-3.5-lightning-free; provider-reported usage, free-model prerequisite asserted by command flags",
+  "total_trials": 4,
+  "passed": 1,
+  "failed": 0,
+  "infrastructure_errors": 0,
+  "cap_exceeded": 0,
+  "timeouts": 3,
+  "per_arm": {
+    "vanilla": {
+      "trials": 2,
+      "passed": 1,
+      "pass_rate": 0.5,
+      "tokens_total": null,
+      "wall_ms_total": 239984
+    },
+    "afol": {
+      "trials": 2,
+      "passed": 0,
+      "pass_rate": 0,
+      "tokens_total": null,
+      "wall_ms_total": 300451
+    }
+  },
+  "notes": []
+}

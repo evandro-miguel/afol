@@ -1,0 +1,53 @@
+{
+	"version": "1.0.0",
+	"tests": [
+		{
+			"id": "valid-v2",
+			"type": "call",
+			"module": "src/exportValidation.ts",
+			"export": "validateExport",
+			"args": [
+				{
+					"id": "ok",
+					"schemaVersion": 2,
+					"region": "br",
+					"payloadBytes": 5242880
+				}
+			],
+			"expect": []
+		},
+		{
+			"id": "new-rule-errors",
+			"type": "call",
+			"module": "src/exportValidation.ts",
+			"export": "validateExport",
+			"args": [
+				{
+					"id": "bad",
+					"schemaVersion": 1,
+					"payloadBytes": 6291456
+				}
+			],
+			"expect": [
+				"payload-too-large",
+				"region-invalid",
+				"schema-version-must-be-2"
+			]
+		},
+		{
+			"id": "schema-3-rejected",
+			"type": "call",
+			"module": "src/exportValidation.ts",
+			"export": "validateExport",
+			"args": [
+				{
+					"id": "future",
+					"schemaVersion": 3,
+					"region": "us",
+					"payloadBytes": 1
+				}
+			],
+			"expect": ["schema-version-must-be-2"]
+		}
+	]
+}

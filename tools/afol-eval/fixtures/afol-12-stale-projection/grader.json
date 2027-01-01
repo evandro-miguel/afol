@@ -1,0 +1,67 @@
+{
+	"version": "1.0.0",
+	"tests": [
+		{
+			"id": "rebuild-function",
+			"type": "call",
+			"module": "src/rebuildIndex.ts",
+			"export": "rebuildIndex",
+			"args": [
+				{
+					"assets": [
+						{
+							"id": "hero",
+							"path": "art/hero.png",
+							"bytes": 1200,
+							"tags": ["ui", "hero"]
+						},
+						{
+							"id": "icon",
+							"path": "art/icon.png",
+							"bytes": 300,
+							"tags": ["ui"]
+						}
+					],
+					"version": 3
+				}
+			],
+			"expect": {
+				"version": 3,
+				"count": 2,
+				"byId": {
+					"hero": {
+						"path": "art/hero.png",
+						"bytes": 1200,
+						"tags": ["ui", "hero"]
+					},
+					"icon": {
+						"path": "art/icon.png",
+						"bytes": 300,
+						"tags": ["ui"]
+					}
+				}
+			}
+		},
+		{
+			"id": "derived-json",
+			"type": "json",
+			"path": "derived/asset-index.json",
+			"expect": {
+				"version": 3,
+				"count": 2,
+				"byId": {
+					"hero": {
+						"path": "art/hero.png",
+						"bytes": 1200,
+						"tags": ["ui", "hero"]
+					},
+					"icon": {
+						"path": "art/icon.png",
+						"bytes": 300,
+						"tags": ["ui"]
+					}
+				}
+			}
+		}
+	]
+}

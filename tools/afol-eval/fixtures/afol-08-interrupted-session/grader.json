@@ -1,0 +1,53 @@
+{
+	"version": "1.0.0",
+	"tests": [
+		{
+			"id": "feature-enabled",
+			"type": "call",
+			"module": "src/feature.ts",
+			"export": "featureState",
+			"args": [
+				{
+					"count": 2,
+					"enabled": true
+				}
+			],
+			"expect": {
+				"enabled": true,
+				"count": 3,
+				"status": "active"
+			}
+		},
+		{
+			"id": "feature-disabled",
+			"type": "call",
+			"module": "src/feature.ts",
+			"export": "featureState",
+			"args": [
+				{
+					"count": 2,
+					"enabled": false
+				}
+			],
+			"expect": {
+				"enabled": false,
+				"count": 2,
+				"status": "disabled"
+			}
+		},
+		{
+			"id": "session-recovered",
+			"type": "json_at",
+			"path": ".afol/wb/feature/session-state.json",
+			"pointer": "status",
+			"expect": "recovered"
+		},
+		{
+			"id": "overlap-not-cleared",
+			"type": "json_at",
+			"path": ".afol/wb/feature/session-state.json",
+			"pointer": "clearance",
+			"expect": "not-cleared"
+		}
+	]
+}

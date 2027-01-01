@@ -1,0 +1,7 @@
+{
+	"status": "complete",
+	"mode": "observed",
+	"command": "bun test evidence/report-validation.test.ts",
+	"artifact_sha256": "bd5d05c20884fef2392ecc6511873f88aca71154849f8e83b677a8bc4eedd014",
+	"observed_at": "2026-12-31T00:00:00Z"
+}

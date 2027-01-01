@@ -1,0 +1,84 @@
+{
+  "schema_version": "afol_eval_workspace_size_v1",
+  "date": "2027-01-01",
+  "case_id": "AFOL-04",
+  "method": "copy locked fixture, run bun cli/main.ts init, copy locally built afol runtime and AGENTS.md, overlay declared treatment; file bytes use lstat sizes and exclude directories",
+  "vanilla": {
+    "file_count": 5,
+    "bytes": 1355,
+    "largest_files": [
+      {
+        "path": "src/search.ts",
+        "bytes": 515
+      },
+      {
+        "path": "docs/search-decision.md",
+        "bytes": 327
+      },
+      {
+        "path": "PROJECT_NOTES.md",
+        "bytes": 255
+      },
+      {
+        "path": "src/routes.ts",
+        "bytes": 192
+      },
+      {
+        "path": "src/auth.ts",
+        "bytes": 66
+      }
+    ]
+  },
+  "afol": {
+    "file_count": 88,
+    "bytes": 3382122,
+    "largest_files": [
+      {
+        "path": "afol",
+        "bytes": 3170273
+      },
+      {
+        "path": ".afol/adm/tools.json",
+        "bytes": 70537
+      },
+      {
+        "path": "AGENTS.md",
+        "bytes": 7870
+      },
+      {
+        "path": ".agents/manifest.json",
+        "bytes": 7781
+      },
+      {
+        "path": "docs/templates/AGENTS_TEMPLATE.md",
+        "bytes": 7623
+      },
+      {
+        "path": "docs/standards/user-journey-registry.md",
+        "bytes": 6566
+      },
+      {
+        "path": "docs/templates/plan.md",
+        "bytes": 5726
+      },
+      {
+        "path": "docs/templates/task.md",
+        "bytes": 4147
+      }
+    ]
+  },
+  "afol_binary_bytes": 3170273,
+  "afol_nonbinary_scaffold": {
+    "bytes": 211849,
+    "file_count": 87
+  },
+  "nonbinary_to_vanilla_byte_ratio": 156.35,
+  "commands": [
+    "tmp=$(mktemp -d); mkdir -p \"$tmp/runtime\" \"$tmp/vanilla\" \"$tmp/afolw\"",
+    "bun build cli/main.ts --target=bun --outfile \"$tmp/runtime/afol\"",
+    "cp -a tools/afol-eval/fixtures/afol-04-search-resume/fixture/. \"$tmp/vanilla/\"; cp -a tools/afol-eval/fixtures/afol-04-search-resume/treatments/vanilla/. \"$tmp/vanilla/\"",
+    "cp -a tools/afol-eval/fixtures/afol-04-search-resume/fixture/. \"$tmp/afolw/\"; (cd \"$tmp/afolw\" && bun /path/to/repo/cli/main.ts init)",
+    "cp \"$tmp/runtime/afol\" \"$tmp/afolw/afol\"; cp src/project-template/AGENTS.md \"$tmp/afolw/AGENTS.md\"; cp -a tools/afol-eval/fixtures/afol-04-search-resume/treatments/afol/. \"$tmp/afolw/\"",
+    "count files and sum lstat file bytes recursively in both workspaces"
+  ]
+}

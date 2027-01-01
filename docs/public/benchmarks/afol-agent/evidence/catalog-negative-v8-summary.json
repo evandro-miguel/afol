@@ -1,0 +1,38 @@
+{
+  "schema_version": "afol_eval_run_v1",
+  "run_id": "catalog-negative-v8",
+  "created_at": "2027-01-01T00:27:13.511Z",
+  "manifest_id": "afol-agent-eval-2026-12-31-v1",
+  "harness_revision": "68925cc5c321095f777e8c60fecc8466b0bb7013",
+  "harness_dirty": false,
+  "opencode_version": null,
+  "profile": "catalog-check",
+  "adapter": "stub",
+  "control": "negative",
+  "treatment_order_seed": "afol-eval-controls-20261231",
+  "live_model_comparison": false,
+  "live_model_reason": "deterministic stub control execution; no provider or model was invoked",
+  "total_trials": 24,
+  "passed": 0,
+  "failed": 24,
+  "infrastructure_errors": 0,
+  "cap_exceeded": 0,
+  "timeouts": 0,
+  "per_arm": {
+    "vanilla": {
+      "trials": 12,
+      "passed": 0,
+      "pass_rate": 0,
+      "tokens_total": 0,
+      "wall_ms_total": 511
+    },
+    "afol": {
+      "trials": 12,
+      "passed": 0,
+      "pass_rate": 0,
+      "tokens_total": 0,
+      "wall_ms_total": 4856
+    }
+  },
+  "notes": []
+}
