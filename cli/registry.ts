@@ -288,6 +288,7 @@ const COMMAND_SPECS: readonly CommandSpecInput[] = Object.freeze([
 		category: "workflow",
 		guidance: [
 			'Prefer -x / batch T-01..T-n: afol d T-01 -x "<cmd>" verifies and completes in one step.',
+			"-x is argv-only; repeat steps, no shell operators; weak evidence only warns.",
 			"Separate evidence is diagnostic when you need a receipt without completing.",
 			"Batch selectors run one shared check for execution-policy tasks.",
 			'Use --test-shell "<cmd>" for one shell verification (local operator only).',

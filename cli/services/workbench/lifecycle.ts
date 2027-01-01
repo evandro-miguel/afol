@@ -15,6 +15,7 @@ import {
 	appendEventLedgerRecords,
 	appendValidatedEventLedgerRecords,
 	assertValidEventLedger,
+	type DurableJsonlIo,
 	readEventLedgerRecords,
 } from "../events/ledger";
 import { appendTelemetryEvent, firstToken } from "../events/telemetry";
@@ -54,6 +55,11 @@ import {
 import { readProjectConfig, resolveProjectPaths } from "../project/paths";
 import { resolveProjectPath } from "../project/root";
 import {
+	CLOSE_LOCAL_STATE_REPAIR_COMMAND,
+	captureCloseLocalStateIndexPresence,
+	refreshCloseLocalStateIndexes,
+} from "./close-local-state";
+import {
 	canonicalizeLogSummary,
 	closeMarkdownText,
 	readLogSummary,
@@ -64,6 +70,11 @@ import {
 	carryOpenMetadata,
 	carryOpenTransitionChain,
 } from "./continuation";
+import {
+	captureEvidenceWorktree,
+	evaluateCloseEvidenceFreshness,
+	type TaskEvidenceFreshness,
+} from "./evidence-freshness";
 import { readArchivedSessionState } from "./session-archive-state";
 import {
 	isSessionClosed,
@@ -123,12 +134,44 @@ const BLOCKING_STATES = new Set([
 	"tested_needs_spec_validation",
 	"problem",
 ]);
-const NEW_SESSION_LOCK_SESSION = "__workbench-new-session__";
+export const NEW_SESSION_LOCK_SESSION = "__workbench-new-session__";
 
 export type WorkbenchTaskRef = {
 	session: string;
 	taskId: string;
 };
+
+export class DoneEvidenceAuthorizationError extends Error {
+	readonly evidenceId?: string;
+	readonly evidenceProvenance?: string;
+	readonly evidenceExitCode?: number;
+	readonly evidenceRejection: string;
+	readonly recoveryCommand: string;
+
+	constructor(input: {
+		taskId: string;
+		session: string;
+		evidenceId?: string;
+		evidenceProvenance?: string;
+		evidenceExitCode?: number;
+		evidenceRejection: string;
+		evidenceReason: string;
+	}) {
+		const recoveryCommand = `afol d -S ${input.session} ${input.taskId} -x "<cmd>"`;
+		super(
+			`Task ${input.taskId} requires passed evidence; authorization must be observed with exit_code 0: ${input.evidenceReason}.
+Next: ${recoveryCommand} (replace <cmd> with the real check).`,
+		);
+		this.name = "DoneEvidenceAuthorizationError";
+		if (input.evidenceId) this.evidenceId = input.evidenceId;
+		if (input.evidenceProvenance)
+			this.evidenceProvenance = input.evidenceProvenance;
+		if (input.evidenceExitCode !== undefined)
+			this.evidenceExitCode = input.evidenceExitCode;
+		this.evidenceRejection = input.evidenceRejection;
+		this.recoveryCommand = recoveryCommand;
+	}
+}
 
 export type RecordEvidenceInput = WorkbenchTaskRef & {
 	command: string;
@@ -137,6 +180,7 @@ export type RecordEvidenceInput = WorkbenchTaskRef & {
 	signal?: string;
 	artifact?: string;
 	note?: string;
+	warnings?: string[];
 	provenance?: EvidenceProvenance;
 	approvalContext?: OperationContext;
 	verification?: {
@@ -341,10 +385,13 @@ export type CloseSessionReport = {
 export type CloseSessionResult = string[] & {
 	report: CloseSessionReport;
 	continuation?: string;
+	evidence_freshness?: "fresh" | "stale" | "unknown";
+	evidence_freshness_reason?: string;
 };
 
 export type LifecycleAuxiliaryRuntime = {
 	beforeAuxiliary?: (label: string) => void;
+	eventLedgerIo?: DurableJsonlIo;
 	fencingCheck?: () => void;
 	afterActiveSessionWrite?: (session: string) => void;
 	deferNewSessionAuxiliary?: boolean;
@@ -493,13 +540,14 @@ function auxiliaryWarning(
 	label: string,
 	action: () => void,
 	runtime: LifecycleAuxiliaryRuntime = {},
+	repairHint?: string,
 ): void {
 	try {
 		runtime.beforeAuxiliary?.(label);
 		action();
 	} catch (error) {
 		warnings.push(
-			`${label} failed after durable commit: ${(error as Error).message}`,
+			`${label} failed after durable commit: ${(error as Error).message}${repairHint ? `; run ${repairHint}` : ""}`,
 		);
 	}
 }
@@ -670,9 +718,10 @@ function refreshWorkbenchLocalState(
 function commitDeferredEventRecords(
 	root: string,
 	records: readonly Record<string, unknown>[],
+	io: DurableJsonlIo = {},
 ): void {
 	if (records.length > 0) {
-		appendValidatedEventLedgerRecords(root, records);
+		appendValidatedEventLedgerRecords(root, records, io);
 	}
 }
 
@@ -687,7 +736,7 @@ function commitDeferredEventRecordsWithWarning(
 ): void {
 	try {
 		runtime.beforeAuxiliary?.("workbench event commit");
-		commitDeferredEventRecords(root, records);
+		commitDeferredEventRecords(root, records, runtime.eventLedgerIo);
 	} catch {
 		warnings.push(EVENT_COMMIT_RECOVERY_WARNING);
 	}
@@ -1088,6 +1137,12 @@ function evidenceId(now: Date): string {
 // Re-exported from session-reader for backward compat
 export { loadEvidenceEntries } from "./session-reader";
 
+export function countOpenTasks(root: string, session: string): number {
+	const paths = sessionPaths(root, session);
+	return readTaskRows(paths.taskPath).filter((row) => row.state !== "done")
+		.length;
+}
+
 export function selectSingleOpenTask(root: string, session: string): string {
 	const paths = sessionPaths(root, session);
 	const openRows = readTaskRows(paths.taskPath).filter(
@@ -1410,11 +1465,16 @@ export function startTasks(
 				warnings,
 				"workbench start event",
 				() =>
-					appendWorkbenchEvent(root, {
-						type: "workbench.start_task",
-						session: input.session,
-						taskId,
-					}),
+					appendWorkbenchEvent(
+						root,
+						{
+							type: "workbench.start_task",
+							session: input.session,
+							taskId,
+						},
+						undefined,
+						runtime.eventLedgerIo,
+					),
 				runtime,
 			);
 		}
@@ -1796,6 +1856,15 @@ export function recordEvidence(
 		);
 		const taskState = taskRow.state;
 		const completionPolicy = completionPolicyFromNotes(taskRow.notes);
+		const inputWarnings = [
+			...new Set(
+				(input.warnings ?? [])
+					.map((warning) =>
+						sanitizeEvidenceText(warning).replace(/\s+/g, " ").trim(),
+					)
+					.filter((warning) => warning.length > 0),
+			),
+		];
 		const evidence: EvidenceEntry = {
 			id: evidenceId(now),
 			task_id: input.taskId,
@@ -1809,6 +1878,7 @@ export function recordEvidence(
 			purpose: "completion",
 			authorization_type: completionPolicy,
 			attempt: taskRow.attempt,
+			...(inputWarnings.length > 0 ? { warnings: inputWarnings } : {}),
 			...(input.verification
 				? {
 						verification_run_id: input.verification.runId,
@@ -1822,6 +1892,10 @@ export function recordEvidence(
 					}
 				: {}),
 		};
+		if (provenance === "observed" && input.exitCode === 0) {
+			const worktree = captureEvidenceWorktree(root);
+			if (worktree) evidence.worktree = worktree;
+		}
 		if (provenance === "observed") {
 			const evolution = resolveEvolutionConfig(readProjectConfig(root));
 			if (evolution.configured) {
@@ -1907,7 +1981,7 @@ export function recordEvidence(
 		if (primaryError !== undefined) throw primaryError;
 		if (closeError !== undefined) throw closeError;
 		countHotPathOperation("workbench.canonical_write");
-		const warnings: string[] = [];
+		const warnings: string[] = [...inputWarnings];
 		auxiliaryWarning(
 			warnings,
 			"workbench evidence event",
@@ -2301,6 +2375,7 @@ export function recordVerificationRunStep(
 		signal?: string;
 		artifact?: string;
 		note?: string;
+		warnings?: string[];
 	},
 	runtime: VerificationRunRuntime,
 ): EvidenceEntry {
@@ -2370,6 +2445,7 @@ export function recordVerificationRunStep(
 				},
 				...(input.artifact ? { artifact: input.artifact } : {}),
 				...(input.note ? { note: input.note } : {}),
+				...(input.warnings ? { warnings: input.warnings } : {}),
 			},
 			{
 				...runtime,
@@ -2525,9 +2601,39 @@ export function doneTask(
 					`Task ${input.taskId} requires evidence recorded after the latest problem/restart transition.`,
 				);
 			}
-			throw new Error(
-				`Task ${input.taskId} requires passed evidence; authorization must be observed with exit_code 0.`,
-			);
+			const latest = entries.at(-1);
+			const evidenceId = typeof latest?.id === "string" ? latest.id : undefined;
+			const evidenceProvenance =
+				typeof latest?.provenance === "string" ? latest.provenance : undefined;
+			const evidenceExitCode =
+				typeof latest?.exit_code === "number" ? latest.exit_code : undefined;
+			let evidenceRejection = "missing_evidence";
+			let evidenceReason = "no evidence found";
+			if (latest) {
+				const label = evidenceId ?? "latest evidence";
+				if (evidenceProvenance === "declared") {
+					evidenceRejection = "declared_not_observed";
+					evidenceReason = `${label} is declared, not observed`;
+				} else if (evidenceProvenance !== "observed") {
+					evidenceRejection = "provenance_not_observed";
+					evidenceReason = `${label} has no observed provenance`;
+				} else if (evidenceExitCode !== 0) {
+					evidenceRejection = "observed_exit_nonzero";
+					evidenceReason = `${label} is observed with exit_code ${evidenceExitCode ?? "n/a"}, not 0`;
+				} else {
+					evidenceRejection = "not_authorizing";
+					evidenceReason = `${label} does not authorize completion`;
+				}
+			}
+			throw new DoneEvidenceAuthorizationError({
+				taskId: input.taskId,
+				session: input.session,
+				...(evidenceId ? { evidenceId } : {}),
+				...(evidenceProvenance ? { evidenceProvenance } : {}),
+				...(evidenceExitCode !== undefined ? { evidenceExitCode } : {}),
+				evidenceRejection,
+				evidenceReason,
+			});
 		}
 		const authorizingEntry = entries.find(
 			(entry) => entry.id === authorization.evidenceId,
@@ -2902,6 +3008,7 @@ export function closeSession(
 			throw new Error(`Session folder not found: ${session}`);
 		}
 		const state = readTaskLifecycleState(paths.taskPath, session);
+		const localStatePresence = captureCloseLocalStateIndexPresence(root);
 		let taskRows = readTaskRows(paths.taskPath);
 		let closeEventRecorded: boolean;
 		if (state.kind === "closed") {
@@ -2970,6 +3077,8 @@ export function closeSession(
 			return `preserved continuation ${continuationSession} as an open session; resume it and retry close${mappingStatus}`;
 		};
 		const checklistCloseWarnings: string[] = [];
+		let evidenceFreshness: TaskEvidenceFreshness[] = [];
+		let freshnessWarnings: string[] = [];
 		if (state.kind === "open") {
 			// Check the whole close before carrying tasks or publishing a report.
 			// A protected file would also reject the compensating write.
@@ -3141,6 +3250,15 @@ export function closeSession(
 				summary = factualCloseSummary(taskRows, getReportEvidence());
 				summarySource = "state";
 			}
+			evidenceFreshness = evaluateCloseEvidenceFreshness(
+				root,
+				session,
+				taskRows,
+				getReportEvidence(),
+			);
+			freshnessWarnings = evidenceFreshness.flatMap((entry) =>
+				entry.warning ? [entry.warning] : [],
+			);
 			const summaryText = closeMarkdownText(summary);
 			const reportSummary =
 				summarySource === "flag" || summarySource === "log"
@@ -3159,6 +3277,7 @@ export function closeSession(
 							taskRows,
 							getReportEvidence(),
 							reportSummary,
+							freshnessWarnings,
 						),
 						{ syncDirectory: false },
 					);
@@ -3243,6 +3362,7 @@ export function closeSession(
 				? evaluateCloseWarnings(session, paths.sessionDir)
 				: [];
 		warnings.push(...checklistCloseWarnings);
+		warnings.push(...freshnessWarnings);
 		if (continuation) {
 			const continuationSession = continuation.session;
 			auxiliaryWarning(
@@ -3266,12 +3386,6 @@ export function closeSession(
 						cmd_type: "new",
 						outcome: "success",
 					}),
-				runtime,
-			);
-			auxiliaryWarning(
-				warnings,
-				"continuation local-state refresh",
-				() => refreshWorkbenchLocalState(root, continuationSession),
 				runtime,
 			);
 		}
@@ -3324,8 +3438,9 @@ export function closeSession(
 		auxiliaryWarning(
 			warnings,
 			"local-state refresh",
-			() => refreshWorkbenchLocalState(root, session),
+			() => refreshCloseLocalStateIndexes(root, localStatePresence),
 			runtime,
+			CLOSE_LOCAL_STATE_REPAIR_COMMAND,
 		);
 		const result = warnings as CloseSessionResult;
 		result.report = {
@@ -3336,6 +3451,16 @@ export function closeSession(
 					: reportRelativePath,
 			summary_source: summarySource,
 		};
+		if (evidenceFreshness.length > 0) {
+			const statuses = new Set(evidenceFreshness.map((entry) => entry.status));
+			result.evidence_freshness = statuses.has("stale")
+				? "stale"
+				: statuses.has("unknown")
+					? "unknown"
+					: "fresh";
+			const reason = evidenceFreshness.find((entry) => entry.reason)?.reason;
+			if (reason) result.evidence_freshness_reason = reason;
+		}
 		if (continuation) result.continuation = continuation.session;
 		else if (recoveredContinuation) result.continuation = recoveredContinuation;
 		return result;

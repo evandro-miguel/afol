@@ -1,0 +1,381 @@
+{
+	"schema_version": "help_questions_v1",
+	"purpose": "Frozen observed AFOL help/noun requests used to measure whether root help answers recurring lifecycle questions. Labels and required strings were fixed before implementation; do not relabel or edit to make results pass.",
+	"scope_note": "Commands are copied only from the supplied public-to-this-task observation list. Project names are measurement provenance; no project content is included.",
+	"noun_hint_expectations": {
+		"task": {
+			"must_contain": ["task", "afol st T-01"]
+		},
+		"wb": {
+			"must_contain": ["wb", "afol n"]
+		},
+		"open": {
+			"must_contain": ["open", "afol n"]
+		},
+		"session-open": {
+			"must_contain": ["session-open", "afol n"]
+		}
+	},
+	"entries": [
+		{
+			"observed_at": "2026-12-29T18:32:00Z",
+			"project": "GRE-test-prep",
+			"command": "help",
+			"question": "What is the AFOL session fast path?",
+			"scope": "in_scope",
+			"required_all": ["afol n ", "afol st T-01", "afol d T-01 -x", "afol c"]
+		},
+		{
+			"observed_at": "2026-12-29T18:34:00Z",
+			"project": "GRE-test-prep",
+			"command": "help new",
+			"question": "How do I create a governed or waived workbench session?",
+			"scope": "in_scope",
+			"required_all": [
+				"-F <F-id> -P <spec-id>",
+				"--no-spec-required",
+				"--reason"
+			]
+		},
+		{
+			"observed_at": "2026-12-29T18:34:00Z",
+			"project": "GRE-test-prep",
+			"command": "help start",
+			"question": "How do I start a workbench task?",
+			"scope": "in_scope",
+			"required_all": ["afol st T-01"]
+		},
+		{
+			"observed_at": "2026-12-29T18:34:00Z",
+			"project": "GRE-test-prep",
+			"command": "help evidence",
+			"question": "Do I need a separate evidence command before done?",
+			"scope": "in_scope",
+			"required_all": ["done records evidence"]
+		},
+		{
+			"observed_at": "2026-12-29T18:42:55Z",
+			"project": "GRE-test-prep",
+			"command": "--help",
+			"question": "What is the AFOL session fast path?",
+			"scope": "in_scope",
+			"required_all": ["afol n ", "afol st T-01", "afol d T-01 -x", "afol c"]
+		},
+		{
+			"observed_at": "2026-12-29T18:42:55Z",
+			"project": "GRE-test-prep",
+			"command": "task --help",
+			"question": "What command operates on a workbench task?",
+			"scope": "in_scope",
+			"required_all": ["afol st T-01"]
+		},
+		{
+			"observed_at": "2026-12-29T18:42:55Z",
+			"project": "GRE-test-prep",
+			"command": "evidence --help",
+			"question": "Do I need a separate evidence command before done?",
+			"scope": "in_scope",
+			"required_all": ["done records evidence"]
+		},
+		{
+			"observed_at": "2026-12-29T18:42:59Z",
+			"project": "GRE-test-prep",
+			"command": "help start",
+			"question": "How do I start a workbench task?",
+			"scope": "in_scope",
+			"required_all": ["afol st T-01"]
+		},
+		{
+			"observed_at": "2026-12-29T18:42:59Z",
+			"project": "GRE-test-prep",
+			"command": "help done",
+			"question": "How do I finish a task with one check or a shell chain?",
+			"scope": "in_scope",
+			"required_all": ["afol d T-01 -x", "--test-shell"]
+		},
+		{
+			"observed_at": "2026-12-29T18:42:59Z",
+			"project": "GRE-test-prep",
+			"command": "help close",
+			"question": "How do I close the session?",
+			"scope": "in_scope",
+			"required_all": ["afol c"]
+		},
+		{
+			"observed_at": "2026-12-29T18:42:59Z",
+			"project": "GRE-test-prep",
+			"command": "help validate",
+			"question": "How do I run validation gates?",
+			"scope": "out_of_scope",
+			"required_all": []
+		},
+		{
+			"observed_at": "2026-12-29T18:46:00Z",
+			"project": "GRE-test-prep",
+			"command": "help done --verbose",
+			"question": "How do I finish a task with one check or a shell chain?",
+			"scope": "in_scope",
+			"required_all": ["afol d T-01 -x", "--test-shell"]
+		},
+		{
+			"observed_at": "2026-12-29T18:47:00Z",
+			"project": "GRE-test-prep",
+			"command": "help session",
+			"question": "Ambiguous: session targeting, ownership, or lifecycle.",
+			"scope": "unknown",
+			"required_all": []
+		},
+		{
+			"observed_at": "2026-12-29T18:47:00Z",
+			"project": "GRE-test-prep",
+			"command": "help verify",
+			"question": "How do I verify existing task evidence?",
+			"scope": "out_of_scope",
+			"required_all": []
+		},
+		{
+			"observed_at": "2026-12-29T18:47:00Z",
+			"project": "GRE-test-prep",
+			"command": "help --for execution",
+			"question": "Which commands form the normal execution lifecycle?",
+			"scope": "in_scope",
+			"required_all": [
+				"afol n ",
+				"afol st T-01",
+				"afol d T-01 -x",
+				"afol c",
+				"--test-shell",
+				"done records evidence"
+			]
+		},
+		{
+			"observed_at": "2026-12-29T18:48:00Z",
+			"project": "GRE-test-prep",
+			"command": "help new",
+			"question": "How do I create a governed or waived workbench session?",
+			"scope": "in_scope",
+			"required_all": [
+				"-F <F-id> -P <spec-id>",
+				"--no-spec-required",
+				"--reason"
+			]
+		},
+		{
+			"observed_at": "2026-12-29T18:50:00Z",
+			"project": "GRE-test-prep",
+			"command": "help local-state",
+			"question": "How do I inspect local-state indexes?",
+			"scope": "out_of_scope",
+			"required_all": []
+		},
+		{
+			"observed_at": "2026-12-29T18:57:00Z",
+			"project": "GRE-test-prep",
+			"command": "d --help",
+			"question": "How do I finish a task with one check or a shell chain?",
+			"scope": "in_scope",
+			"required_all": ["afol d T-01 -x", "--test-shell"]
+		},
+		{
+			"observed_at": "2026-12-29T19:01:00Z",
+			"project": "GRE-test-prep",
+			"command": "start --help",
+			"question": "How do I start a workbench task?",
+			"scope": "in_scope",
+			"required_all": ["afol st T-01"]
+		},
+		{
+			"observed_at": "2026-12-29T19:10:00Z",
+			"project": "GRE-test-prep",
+			"command": "--help",
+			"question": "What is the AFOL session fast path?",
+			"scope": "in_scope",
+			"required_all": ["afol n ", "afol st T-01", "afol d T-01 -x", "afol c"]
+		},
+		{
+			"observed_at": "2026-12-29T19:10:00Z",
+			"project": "GRE-test-prep",
+			"command": "help n",
+			"question": "How do I create a governed or waived workbench session?",
+			"scope": "in_scope",
+			"required_all": [
+				"-F <F-id> -P <spec-id>",
+				"--no-spec-required",
+				"--reason"
+			]
+		},
+		{
+			"observed_at": "2027-01-01T02:49:00Z",
+			"project": "GRE-test-prep",
+			"command": "wb --help",
+			"question": "How do I use the workbench session lifecycle?",
+			"scope": "in_scope",
+			"required_all": ["afol n ", "afol st T-01", "afol d T-01 -x", "afol c"]
+		},
+		{
+			"observed_at": "2027-01-01T02:49:00Z",
+			"project": "GRE-test-prep",
+			"command": "-h",
+			"question": "What is the AFOL session fast path?",
+			"scope": "in_scope",
+			"required_all": ["afol n ", "afol st T-01", "afol d T-01 -x", "afol c"]
+		},
+		{
+			"observed_at": "2027-01-01T02:49:00Z",
+			"project": "GRE-test-prep",
+			"command": "help n",
+			"question": "How do I create a governed or waived workbench session?",
+			"scope": "in_scope",
+			"required_all": [
+				"-F <F-id> -P <spec-id>",
+				"--no-spec-required",
+				"--reason"
+			]
+		},
+		{
+			"observed_at": "2027-01-01T02:49:00Z",
+			"project": "GRE-test-prep",
+			"command": "help",
+			"question": "How do I use quick-task for one-shot work?",
+			"scope": "in_scope",
+			"required_all": ["afol qt <theme> -t \"<task>\" -c \"<check>\""]
+		},
+		{
+			"observed_at": "2027-01-01T02:50:00Z",
+			"project": "GRE-test-prep",
+			"command": "help d",
+			"question": "How do I finish a task with one check or a shell chain?",
+			"scope": "in_scope",
+			"required_all": ["afol d T-01 -x", "--test-shell"]
+		},
+		{
+			"observed_at": "2027-01-01T02:50:00Z",
+			"project": "GRE-test-prep",
+			"command": "help c",
+			"question": "How do I close the session?",
+			"scope": "in_scope",
+			"required_all": ["afol c"]
+		},
+		{
+			"observed_at": "2027-01-01T02:56:00Z",
+			"project": "GRE-test-prep",
+			"command": "help evidence",
+			"question": "Do I need a separate evidence command before done?",
+			"scope": "in_scope",
+			"required_all": ["done records evidence"]
+		},
+		{
+			"observed_at": "2027-01-01T02:56:00Z",
+			"project": "GRE-test-prep",
+			"command": "help --for execution",
+			"question": "Which commands form the normal execution lifecycle?",
+			"scope": "in_scope",
+			"required_all": [
+				"afol n ",
+				"afol st T-01",
+				"afol d T-01 -x",
+				"afol c",
+				"--test-shell",
+				"done records evidence"
+			]
+		},
+		{
+			"observed_at": "2027-01-01T03:05:00Z",
+			"project": "GRE-test-prep",
+			"command": "help log",
+			"question": "How do I append a session log entry?",
+			"scope": "out_of_scope",
+			"required_all": []
+		},
+		{
+			"observed_at": "2027-01-01T03:59:00Z",
+			"project": "GRE-test-prep",
+			"command": "help session-open",
+			"question": "How do I open or create a workbench session?",
+			"scope": "in_scope",
+			"required_all": ["afol n ", "--no-spec-required"]
+		},
+		{
+			"observed_at": "2027-01-01T03:59:00Z",
+			"project": "GRE-test-prep",
+			"command": "help open",
+			"question": "How do I open or create a workbench session?",
+			"scope": "in_scope",
+			"required_all": ["afol n ", "--no-spec-required"]
+		},
+		{
+			"observed_at": "2027-01-01T03:59:00Z",
+			"project": "GRE-test-prep",
+			"command": "help n",
+			"question": "How do I create a governed or waived workbench session?",
+			"scope": "in_scope",
+			"required_all": [
+				"-F <F-id> -P <spec-id>",
+				"--no-spec-required",
+				"--reason"
+			]
+		},
+		{
+			"observed_at": "2026-12-30T22:05:00Z",
+			"project": "Logs_Obsidian",
+			"command": "new --help",
+			"question": "How do I create a governed or waived workbench session?",
+			"scope": "in_scope",
+			"required_all": [
+				"-F <F-id> -P <spec-id>",
+				"--no-spec-required",
+				"--reason"
+			]
+		},
+		{
+			"observed_at": "2026-12-30T22:05:00Z",
+			"project": "Logs_Obsidian",
+			"command": "start --help",
+			"question": "How do I start a workbench task?",
+			"scope": "in_scope",
+			"required_all": ["afol st T-01"]
+		},
+		{
+			"observed_at": "2026-12-30T22:05:00Z",
+			"project": "Logs_Obsidian",
+			"command": "evidence --help",
+			"question": "Do I need a separate evidence command before done?",
+			"scope": "in_scope",
+			"required_all": ["done records evidence"]
+		},
+		{
+			"observed_at": "2026-12-30T22:14:00Z",
+			"project": "Logs_Obsidian",
+			"command": "done --help",
+			"question": "How do I finish a task with one check or a shell chain?",
+			"scope": "in_scope",
+			"required_all": ["afol d T-01 -x", "--test-shell"]
+		},
+		{
+			"observed_at": "2026-12-30T22:14:00Z",
+			"project": "Logs_Obsidian",
+			"command": "evidence --help",
+			"question": "Do I need a separate evidence command before done?",
+			"scope": "in_scope",
+			"required_all": ["done records evidence"]
+		},
+		{
+			"observed_at": "2026-12-31T00:49:00Z",
+			"project": "Logs_Obsidian",
+			"command": "new --help",
+			"question": "How do I create a governed or waived workbench session?",
+			"scope": "in_scope",
+			"required_all": [
+				"-F <F-id> -P <spec-id>",
+				"--no-spec-required",
+				"--reason"
+			]
+		}
+	],
+	"frozen_counts": {
+		"in_scope": 34,
+		"out_of_scope": 4,
+		"unknown": 1,
+		"total": 39
+	}
+}
