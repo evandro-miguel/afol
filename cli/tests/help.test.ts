@@ -31,11 +31,11 @@ describe("help formatter", () => {
 		expect(help).toBe(copy);
 		expect(help.split("\n").length).toBeLessThanOrEqual(71);
 		expect(help).toContain("Usage: afol");
-		expect(help).toContain("Agent fast path (active session)");
+		expect(help).toContain("Agent fast path");
 		expect(help).toContain('afol qt <theme> -t "<task>" -c "<check>"');
-		expect(help).toContain(
-			'afol st T-01 -> afol d T-01 -x "<check>" -> afol c',
-		);
+		expect(help).toContain('afol n <theme> -F <F-id> -P <spec-id> -t "<task>"');
+		expect(help).toContain('afol d T-01 --test-shell "<shell-check>"');
+		expect(help).toContain("done records evidence");
 		expect(help).toContain("\n  s/status");
 		for (const name of [
 			"s/status",

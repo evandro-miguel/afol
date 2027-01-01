@@ -24,7 +24,7 @@ import {
 	isHelpIntent,
 } from "./help";
 import { kernelRegistry } from "./registry";
-import { resolveCommand } from "./router";
+import { formatUnknownCommandHint, resolveCommand } from "./router";
 import { loadProjectRoot } from "./services/project/root";
 
 const exit = (code: number): never => {
@@ -161,9 +161,7 @@ export async function main(argv: string[]): Promise<number> {
 					console.log(`${JSON.stringify(help, null, 2)}\n`);
 					return 0;
 				}
-				console.error(
-					`err unknown-command command=${helpTarget} hint="run afol -h"`,
-				);
+				console.error(formatUnknownCommandHint(helpTarget));
 				return 2;
 			}
 			if (verboseRequested && !parsedHelp.intent) {
@@ -194,9 +192,7 @@ export async function main(argv: string[]): Promise<number> {
 			console.log(help);
 			return 0;
 		}
-		console.error(
-			`err unknown-command command=${args[1] ?? ""} hint="run afol -h"`,
-		);
+		console.error(formatUnknownCommandHint(helpTarget));
 		return 2;
 	}
 
