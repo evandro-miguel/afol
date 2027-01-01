@@ -3,7 +3,7 @@
 Date: 2026-12-31
 Branch: `feat/afol-agent-bench-20261231`
 Base revision: `b014ce14ea30869f5675ef827737d29e0c8dc0d6` (`origin/main` unchanged at final check)
-Final benchmark harness revision: `418df3b9cb06a6f99589f931bbbe9129381f17c0`
+Final benchmark harness revision: `957a5718d3c3f7336886305c53b9f01933ea186e`
 Manifest: `tools/afol-eval/manifest.lock.json` SHA-256 `2cfa05c21838c205d2eb807ee9584aa3298fb1b2689784cb4562327a6899f7ff`
 OpenCode: `1.19.6`
 AFOL runtime bundle used in the final live diagnostic: SHA-256 `c2d5895624bc6165c44f205713dbc8c922de651e7e0ecca3dc9f8d93676452a3`
@@ -60,7 +60,7 @@ bun run tools/afol-eval/runner.ts --profile catalog-check --execute --adapter st
 | `catalog-positive-v8` | false | 0 | 24/24 | 0 | 0 | 0 | 0 |
 | `catalog-negative-v8` | false | 1 | 0/24 | 24 | 0 | 0 | 0 |
 
-Both ran at harness revision `418df3b9cb06a6f99589f931bbbe9129381f17c0`. These are deterministic harness validations only. They are not provider usage and must not be interpreted as model comparisons.
+Both ran at harness revision `957a5718d3c3f7336886305c53b9f01933ea186e`. These are deterministic harness validations only. They are not provider usage and must not be interpreted as model comparisons.
 
 ## Live free-model execution status
 
