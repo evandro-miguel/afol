@@ -471,7 +471,7 @@ const ENVIRONMENT_PRINT_COMMANDS = new Set([
 ]);
 const VERSION_PROBE_ARGUMENTS = new Set(["--version", "-V", "version"]);
 const EXISTENCE_TEST_FLAGS = new Set(["-e", "-f", "-s", "-d"]);
-const EXISTENCE_METADATA_COMMANDS = new Set(["ls", "stat"]);
+const EXISTENCE_METADATA_COMMANDS = new Set(["ls", "stat", "cat", "wc"]);
 
 /** Classify only shapes that cannot verify task behavior; never claim strength. */
 export function classifyEvidenceStrength(
@@ -603,7 +603,7 @@ export function evidenceStrengthWarning(
 	const suffix =
 		classification === "environment_probe"
 			? "; run a task-specific check."
-			: "; assert expected content or behavior.";
+			: "; run the real check through -x (limit 600000 ms).";
 	const commandLabel = commands.join(" ; ").replace(/\s+/g, " ").trim();
 	const fixedBytes = Buffer.byteLength(`${prefix}""${suffix}`, "utf8");
 	const truncated = truncateUtf8(commandLabel, 200 - fixedBytes);
@@ -1368,5 +1368,5 @@ export function declaredEvidenceCompletionNote(
 	session: string,
 	taskId: string,
 ): string {
-	return `evidence is declared, not observed: it does not complete ${taskId}; AFOL must run the check itself: ${declaredEvidenceCompletionCommand(session, taskId)}`;
+	return `evidence is declared, not observed: kept as a note, it does not complete ${taskId}; AFOL must run the check itself: ${declaredEvidenceCompletionCommand(session, taskId)}`;
 }
