@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
-	readFileSync,
 	readdirSync,
+	readFileSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
@@ -49,7 +49,7 @@ const retiredPaths = [
 type CliResult = ReturnType<typeof spawnSync>;
 
 function runCli(cwd: string, args: string[]): CliResult {
-	const env = { ...process.env, AFOL_TEST: "1" };
+	const env: NodeJS.ProcessEnv = { ...process.env, AFOL_TEST: "1" };
 	for (const key of Object.keys(env)) {
 		if (key === "CI" || key.startsWith("GIT_")) delete env[key];
 	}
@@ -88,7 +88,7 @@ function initProject(root: string, cli = cliPath): void {
 	runGit(root, ["init", "-q"]);
 	runGit(root, ["config", "user.email", "trim@example.invalid"]);
 	runGit(root, ["config", "user.name", "trim"]);
-	const env = { ...process.env, AFOL_TEST: "1" };
+	const env: NodeJS.ProcessEnv = { ...process.env, AFOL_TEST: "1" };
 	const result = spawnSync(process.execPath, [cli, "init"], {
 		cwd: root,
 		env,
@@ -146,10 +146,7 @@ function sha256(value: Buffer): string {
 
 function retiredHashes(root: string): Record<string, string> {
 	return Object.fromEntries(
-		retiredPaths.map((path) => [
-			path,
-			sha256(readFileSync(join(root, path))),
-		]),
+		retiredPaths.map((path) => [path, sha256(readFileSync(join(root, path)))]),
 	);
 }
 
@@ -190,9 +187,9 @@ function expectLifecycleLoop(root: string): void {
 	expectCli(root, ["c"]);
 }
 
-function expectNoWritableRetiredOperations(
-	data: { operations: { kind: string; path: string }[] },
-): void {
+function expectNoWritableRetiredOperations(data: {
+	operations: { kind: string; path: string }[];
+}): void {
 	const retired = new Set<string>(retiredPaths);
 	const violations = data.operations.filter(
 		(operation) =>
@@ -215,9 +212,9 @@ function collectFiles(root: string, dir = root): string[] {
 describe("scaffold trim retired template paths", () => {
 	test("fresh install omits retired paths and passes strict plus lifecycle", () => {
 		withProject((root) => {
-			expect(retiredPaths.filter((path) => existsSync(join(root, path)))).toEqual(
-				[],
-			);
+			expect(
+				retiredPaths.filter((path) => existsSync(join(root, path))),
+			).toEqual([]);
 			expectStrict(root);
 			expectLifecycleLoop(root);
 		});
@@ -274,7 +271,12 @@ describe("scaffold trim retired template paths", () => {
 					if (text.includes(retired)) offenders.push(`${path} -> ${retired}`);
 				}
 			}
-			for (const args of [["--help"], ["help"], ["help", "init"], ["help", "update"]]) {
+			for (const args of [
+				["--help"],
+				["help"],
+				["help", "init"],
+				["help", "update"],
+			]) {
 				const output = String(runCli(root, args).stdout);
 				for (const retired of retiredPaths) {
 					if (output.includes(retired))
