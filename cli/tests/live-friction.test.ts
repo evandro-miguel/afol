@@ -91,7 +91,7 @@ describe("L1 declared evidence recording", () => {
 			const warnings = parsed.data?.warnings ?? [];
 			const note = warnings.find((w: string) => w.includes("declared"));
 			expect(note).toBeDefined();
-			expect(note).toContain(`afol d -S ${session} T-01 -x "<cmd>"`);
+			expect(note).toContain(`afol d -S ${session} T-01 -x "manual review: looks right"`);
 			expect(note).toContain("does not complete");
 		} finally {
 			rmSync(root, { recursive: true, force: true });
@@ -115,7 +115,7 @@ describe("L1 declared evidence recording", () => {
 			expect(result.status).toBe(0);
 			const out = result.stdout + result.stderr;
 			expect(out).toContain("declared");
-			expect(out).toContain(`afol d -S ${session} T-01 -x "<cmd>"`);
+			expect(out).toContain(`afol d -S ${session} T-01 -x "manual review: looks right"`);
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
