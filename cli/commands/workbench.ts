@@ -1,3 +1,4 @@
+import { findUnquotedShellOperator } from "../core/command-line";
 import { envelopeErr, envelopeOk, stringifyEnvelope } from "../core/envelope";
 import {
 	defaultOperationContext,
@@ -1035,10 +1036,7 @@ function argvShellMisuseLikely(command: string): boolean {
 	return (
 		trimmed === "cd" ||
 		trimmed.startsWith("cd ") ||
-		command.includes("&&") ||
-		command.includes("|") ||
-		command.includes(";") ||
-		command.includes(">")
+		findUnquotedShellOperator(command) !== null
 	);
 }
 
@@ -1526,13 +1524,6 @@ async function runDoneBatch(
 				parsed.testShellCommand ??
 				parsed.testCommands[0] ??
 				formatVerificationCommand(verification);
-			const verificationFacts = doneVerificationFacts(
-				root,
-				parsed.testShellCommand ? "--test-shell" : "--test",
-				verification,
-				command,
-				observed,
-			);
 			const completion = completeObservedTasks(
 				root,
 				{
@@ -1551,6 +1542,13 @@ async function runDoneBatch(
 			const evidenceIds = completion.evidence.map((entry) => entry.id);
 			const warnings = completion.warnings;
 			if (observed.status !== "passed") {
+				const verificationFacts = doneVerificationFacts(
+					root,
+					parsed.testShellCommand ? "--test-shell" : "--test",
+					verification,
+					command,
+					observed,
+				);
 				if (parsed.json) {
 					output.stdout(
 						stringifyEnvelope({
