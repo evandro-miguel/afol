@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
 	appendFileSync,
-	mkdirSync,
 	mkdtempSync,
 	readFileSync,
 	rmSync,
@@ -158,6 +157,91 @@ describe("F2: close without a first commit says freshness cannot be checked", ()
 			const closed = runKernel(root, ["c", "--session", session]);
 			expect(closed.status).toBe(0);
 			expect(`${closed.stdout}${closed.stderr}`).not.toContain("first commit");
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+});
+
+describe("F1: zero-test verification warns without blocking", () => {
+	test("bun zero-match filter warns on done, exit stays 0", () => {
+		const root = mkRoot("f1-zero");
+		try {
+			initProject(root);
+			writeFileSync(
+				join(root, "index.ts"),
+				"export const add = (a: number, b: number) => a + b;\n",
+			);
+			writeFileSync(
+				join(root, "index.test.ts"),
+				'import { test, expect } from "bun:test";\nimport { add } from "./index";\ntest("adds", () => { expect(add(1, 1)).toBe(2); });\n',
+			);
+			const created = newWorkstream(root, "zero test", {
+				tasks: ["one task"],
+				featureId: "F-30",
+				parentSpec: "tester-round1-spec",
+			});
+			runKernel(root, ["st", "T-01", "--session", created.session]);
+			const done = runKernel(root, [
+				"d",
+				"T-01",
+				"--session",
+				created.session,
+				"-x",
+				"bun test -t definitely-no-such-test --pass-with-no-tests",
+			]);
+			expect(done.status).toBe(0);
+			const out = `${done.stdout}${done.stderr}`;
+			expect(out).toContain("verification ran zero tests");
+			expect(out).toContain("check the filter");
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("passing bun test prints no zero-test warning (control)", () => {
+		const root = mkRoot("f1-pass");
+		try {
+			initProject(root);
+			const session = runLifecycle(root);
+			expect(session).toBeTruthy();
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("zero-test warning never persists child output text", () => {
+		const root = mkRoot("f1-marker");
+		try {
+			initProject(root);
+			writeFileSync(
+				join(root, "index.ts"),
+				"export const add = (a: number, b: number) => a + b;\n",
+			);
+			writeFileSync(
+				join(root, "index.test.ts"),
+				'import { test } from "bun:test";\ntest("adds", () => { console.log("MARKER_STRING_XYZ"); });\n',
+			);
+			const created = newWorkstream(root, "marker", {
+				tasks: ["one task"],
+				featureId: "F-30",
+				parentSpec: "tester-round1-spec",
+			});
+			runKernel(root, ["st", "T-01", "--session", created.session]);
+			runKernel(root, [
+				"d",
+				"T-01",
+				"--session",
+				created.session,
+				"-x",
+				"bun test -t definitely-no-such-test --pass-with-no-tests",
+			]);
+			const evidence = readFileSync(
+				join(root, ".afol", "wb", created.session, ".evidence.jsonl"),
+				"utf8",
+			);
+			expect(evidence).not.toContain("MARKER_STRING_XYZ");
+			expect(evidence).not.toContain("matched 0 tests");
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
