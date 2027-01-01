@@ -10,7 +10,10 @@ import {
 	captureCloseLocalStateIndexPresence,
 	refreshCloseLocalStateIndexes,
 } from "../services/workbench/close-local-state";
-import { closeSession } from "../services/workbench/lifecycle";
+import {
+	closeSession,
+	evolutionProjectionRepairFields,
+} from "../services/workbench/lifecycle";
 import {
 	bindCurrentContextSession,
 	compensateCarriedContinuationBinding,
@@ -104,6 +107,7 @@ export async function runCloseCommand(
 			}
 		}
 		const trackedFilesChanged = countCloseChangedTrackedFiles(root);
+		const projectionRepair = evolutionProjectionRepairFields(closeWarnings);
 		if (parsed.json) {
 			console.log(
 				stringifyEnvelope(
@@ -119,6 +123,9 @@ export async function runCloseCommand(
 							evidence_freshness_reason:
 								closeWarnings.evidence_freshness_reason,
 							...warningCodeFields,
+							...(projectionRepair
+								? { evolution_projection_repair: projectionRepair }
+								: {}),
 							...(trackedFilesChanged
 								? {
 										tracked_files_changed: trackedFilesChanged,
