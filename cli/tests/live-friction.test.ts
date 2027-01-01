@@ -1,0 +1,149 @@
+import { describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const kernelPath = `${process.cwd()}/cli/main.ts`;
+
+function mkRoot(name: string): string {
+	return mkdtempSync(join(tmpdir(), `friction-${name}-`));
+}
+
+function runKernel(
+	cwd: string,
+	args: string[],
+): { status: number | null; stdout: string; stderr: string } {
+	const result = spawnSync("bun", [kernelPath, ...args], {
+		cwd,
+		encoding: "utf8",
+		stdio: ["ignore", "pipe", "pipe"],
+		env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1" },
+	});
+	return {
+		status: result.status,
+		stdout: String(result.stdout),
+		stderr: String(result.stderr),
+	};
+}
+
+function fixtureProject(): { root: string; session: string } {
+	const root = mkRoot("proj");
+	writeFileSync(join(root, "index.ts"), "export const x = 1;\n");
+	spawnSync("git", ["init", "-q", "."], { cwd: root });
+	const init = runKernel(root, ["init"]);
+	if (init.status !== 0) throw new Error(`init failed: ${init.stderr}`);
+	spawnSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", "add", "-A"], {
+		cwd: root,
+	});
+	spawnSync(
+		"git",
+		["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "init"],
+		{
+			cwd: root,
+		},
+	);
+	const created = runKernel(root, [
+		"n",
+		"friction",
+		"-t",
+		"one task",
+		"-F",
+		"F-30",
+		"-P",
+		"friction-spec",
+	]);
+	const match = (created.stdout + created.stderr).match(/\b(\d{6}_\d{4}_\w+)/);
+	if (!match) throw new Error(`no session in ${created.stdout}`);
+	return { root, session: match[1] as string };
+}
+
+function startedFixture(): { root: string; session: string } {
+	const fixture = fixtureProject();
+	const started = runKernel(fixture.root, [
+		"st",
+		"T-01",
+		"--session",
+		fixture.session,
+	]);
+	if (started.status !== 0) throw new Error(`st failed: ${started.stderr}`);
+	return fixture;
+}
+
+describe("L1 declared evidence recording", () => {
+	test("json recording of passed declared evidence warns it cannot complete the task", () => {
+		const { root, session } = startedFixture();
+		try {
+			const result = runKernel(root, [
+				"evidence",
+				"--session",
+				session,
+				"--task-id",
+				"T-01",
+				"--command",
+				"manual review: looks right",
+				"--result",
+				"passed",
+				"--json",
+			]);
+			expect(result.status).toBe(0);
+			const parsed = JSON.parse(result.stdout);
+			const warnings = parsed.data?.warnings ?? [];
+			const note = warnings.find((w: string) => w.includes("declared"));
+			expect(note).toBeDefined();
+			expect(note).toContain(`afol d -S ${session} T-01 -x "<cmd>"`);
+			expect(note).toContain("does not complete");
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("human recording output prints the same one-line warning", () => {
+		const { root, session } = startedFixture();
+		try {
+			const result = runKernel(root, [
+				"evidence",
+				"--session",
+				session,
+				"--task-id",
+				"T-01",
+				"--command",
+				"manual review: looks right",
+				"--result",
+				"passed",
+			]);
+			expect(result.status).toBe(0);
+			const out = result.stdout + result.stderr;
+			expect(out).toContain("declared");
+			expect(out).toContain(`afol d -S ${session} T-01 -x "<cmd>"`);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("failed declared evidence does not warn about completion", () => {
+		const { root, session } = startedFixture();
+		try {
+			const result = runKernel(root, [
+				"evidence",
+				"--session",
+				session,
+				"--task-id",
+				"T-01",
+				"--command",
+				"manual review: broken",
+				"--result",
+				"failed",
+				"--json",
+			]);
+			expect(result.status).toBe(0);
+			const parsed = JSON.parse(result.stdout);
+			const warnings = parsed.data?.warnings ?? [];
+			expect(
+				warnings.filter((w: string) => w.includes("does not complete")),
+			).toHaveLength(0);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+});

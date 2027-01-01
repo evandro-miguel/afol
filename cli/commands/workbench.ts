@@ -61,6 +61,8 @@ import {
 } from "../services/workbench/start-briefing";
 import type { CompletionPolicy } from "../services/workbench/verify";
 import {
+	declaredEvidenceCompletionNote,
+	evidenceResultIsSuccess,
 	evidenceStrengthWarning,
 	formatVerifyReport,
 	verifyWorkbenchTasks,
@@ -420,6 +422,9 @@ export async function runEvidenceCommand(
 			provenance: "declared",
 			approvalContext: ctx,
 		});
+		const declaredNote = evidenceResultIsSuccess(record.result)
+			? declaredEvidenceCompletionNote(parsed.session, parsed.taskId)
+			: null;
 		const nextCommand = nextCommandHint("evidence", { taskId: parsed.taskId });
 		if (parsed.json) {
 			console.log(
@@ -433,7 +438,10 @@ export async function runEvidenceCommand(
 							status: record.warnings?.length
 								? "committed_with_warnings"
 								: "committed",
-							warnings: record.warnings ?? [],
+							warnings: [
+								...(record.warnings ?? []),
+								...(declaredNote ? [declaredNote] : []),
+							],
 							next_command: nextCommand,
 							...pendingSpecFields(root, parsed.session, parsed.taskId),
 						},
@@ -446,6 +454,7 @@ export async function runEvidenceCommand(
 			lines.push(
 				...(record.warnings ?? []).map((warning) => `warning: ${warning}`),
 			);
+			if (declaredNote) lines.push(`warning: ${declaredNote}`);
 			appendPendingSpecWarning(lines, root, parsed.session, parsed.taskId);
 			lines.push(formatHintLine(nextCommand));
 			console.log(lines.join("\n"));
