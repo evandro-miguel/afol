@@ -1,0 +1,3115 @@
+{
+  "baseline": {
+    "loop_exit_codes": {
+      "c": 0,
+      "d": 0,
+      "n": 0,
+      "st": 0
+    },
+    "strict": {
+      "exit_code": 0,
+      "failing_check_ids": [],
+      "json_parse_error": false
+    }
+  },
+  "config_delete_control": {
+    "exit_code": 3,
+    "failing_check_ids": [],
+    "json_parse_error": true
+  },
+  "definitions": {
+    "ablation_reset": "each deletion ran in a fresh copy of the pristine baseline, equivalent to restoring every file before the next case",
+    "cli_source": "cli/**/*.ts excluding cli/generated/template.ts and cli/tests",
+    "content_scaffold_references": "references from other installed files, excluding generated .afol/data/index inventories and .agents/lock.json; raw references including those mechanical inventories are also recorded",
+    "guided": "not needed, but named by AGENTS.md, collected afol help output, or CLI source outside the embedded template list",
+    "guided_grouping_note": "the guided group uses CLI-source mention as an upper-bound proxy for user-facing error or diagnostic guidance because CLI source does not statically label every string; files inside .agents/skills/<name>/ also count when that exact skill name is referenced",
+    "installed_files": "files created by afol init in an otherwise empty git project; generated indexes and .gitignore are included; app.ts is added only after strict validation in each lifecycle copy",
+    "mention": "exact project-relative path, or token-bound basename except generic/common file names",
+    "needed": "strict validation or any lifecycle command exits nonzero after deleting only this file",
+    "referenced_only_by_scaffold": "not needed or guided, but named by at least one other installed scaffold file",
+    "search_noise": "case-sensitive fixed-string rg -l count over installed files, including hidden files and excluding .git",
+    "unreferenced": "none of the above"
+  },
+  "files": [
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/architecture.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 376,
+      "group": "referenced_only_by_scaffold",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".afol/adm/architecture.md",
+      "referenced_by_content_scaffold_files": [
+        "docs/templates/architecture.md",
+        "docs/templates/structure.md"
+      ],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/files.json",
+        "docs/templates/architecture.md",
+        "docs/templates/structure.md"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/decisions/README.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 395,
+      "group": "unreferenced",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".afol/adm/decisions/README.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": []
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/doctrine.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 356,
+      "group": "referenced_only_by_scaffold",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".afol/adm/doctrine.md",
+      "referenced_by_content_scaffold_files": [
+        "docs/templates/architecture.md"
+      ],
+      "referenced_by_scaffold_files": [
+        "docs/templates/architecture.md"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/hooks/README.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 966,
+      "group": "referenced_only_by_scaffold",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".afol/adm/hooks/README.md",
+      "referenced_by_content_scaffold_files": [
+        ".agents/manifest.json"
+      ],
+      "referenced_by_scaffold_files": [
+        ".agents/lock.json",
+        ".agents/manifest.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/hooks/coordination-radar.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 433,
+      "group": "referenced_only_by_scaffold",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".afol/adm/hooks/coordination-radar.md",
+      "referenced_by_content_scaffold_files": [
+        ".afol/adm/hooks/index.json",
+        ".agents/manifest.json"
+      ],
+      "referenced_by_scaffold_files": [
+        ".afol/adm/hooks/index.json",
+        ".agents/lock.json",
+        ".agents/manifest.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/hooks/index.json",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 715,
+      "group": "referenced_only_by_scaffold",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".afol/adm/hooks/index.json",
+      "referenced_by_content_scaffold_files": [
+        ".agents/manifest.json"
+      ],
+      "referenced_by_scaffold_files": [
+        ".agents/lock.json",
+        ".agents/manifest.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/roadmap.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 349,
+      "group": "guided",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": ".afol/adm/roadmap.md",
+      "referenced_by_content_scaffold_files": [
+        "docs/templates/architecture.md"
+      ],
+      "referenced_by_scaffold_files": [
+        "docs/templates/architecture.md"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/routing/resolver.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 1517,
+      "group": "guided",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": ".afol/adm/routing/resolver.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": []
+    },
+    {
+      "ablation": {
+        "failed": true,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/rules/README.md",
+        "strict": {
+          "exit_code": 1,
+          "failing_check_ids": [
+            "rules_local_state_index"
+          ],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 3054,
+      "group": "needed",
+      "guidance_referenced_in_agents_md": true,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": true,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": ".afol/adm/rules/README.md",
+      "referenced_by_content_scaffold_files": [
+        ".afol/adm/routing/resolver.md",
+        ".afol/adm/rules/RULE-003-documentation-standards.md",
+        ".agents/manifest.json",
+        "AGENTS.md"
+      ],
+      "referenced_by_scaffold_files": [
+        ".afol/adm/routing/resolver.md",
+        ".afol/adm/rules/RULE-003-documentation-standards.md",
+        ".agents/lock.json",
+        ".agents/manifest.json",
+        "AGENTS.md"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": true,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/rules/RULE-002-workstream-creation.md",
+        "strict": {
+          "exit_code": 1,
+          "failing_check_ids": [
+            "rules_local_state_index"
+          ],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 2619,
+      "group": "needed",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".afol/adm/rules/RULE-002-workstream-creation.md",
+      "referenced_by_content_scaffold_files": [
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/index.json",
+        ".agents/manifest.json"
+      ],
+      "referenced_by_scaffold_files": [
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/index.json",
+        ".afol/data/index/rules.json",
+        ".agents/lock.json",
+        ".agents/manifest.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": true,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/rules/RULE-003-documentation-standards.md",
+        "strict": {
+          "exit_code": 1,
+          "failing_check_ids": [
+            "rules_local_state_index"
+          ],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 1673,
+      "group": "needed",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".afol/adm/rules/RULE-003-documentation-standards.md",
+      "referenced_by_content_scaffold_files": [
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/index.json",
+        ".agents/manifest.json"
+      ],
+      "referenced_by_scaffold_files": [
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/index.json",
+        ".afol/data/index/rules.json",
+        ".agents/lock.json",
+        ".agents/manifest.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": true,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/rules/RULE-004-validation-linting.md",
+        "strict": {
+          "exit_code": 1,
+          "failing_check_ids": [
+            "rules_local_state_index"
+          ],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 1934,
+      "group": "needed",
+      "guidance_referenced_in_agents_md": true,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": true,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": ".afol/adm/rules/RULE-004-validation-linting.md",
+      "referenced_by_content_scaffold_files": [
+        ".afol/adm/routing/resolver.md",
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/index.json",
+        ".agents/manifest.json",
+        "AGENTS.md"
+      ],
+      "referenced_by_scaffold_files": [
+        ".afol/adm/routing/resolver.md",
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/index.json",
+        ".afol/data/index/rules.json",
+        ".agents/lock.json",
+        ".agents/manifest.json",
+        "AGENTS.md"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": true,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/rules/RULE-005-folder-structure.md",
+        "strict": {
+          "exit_code": 1,
+          "failing_check_ids": [
+            "rules_local_state_index"
+          ],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 2029,
+      "group": "needed",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": ".afol/adm/rules/RULE-005-folder-structure.md",
+      "referenced_by_content_scaffold_files": [
+        ".afol/adm/routing/resolver.md",
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/index.json",
+        ".agents/manifest.json"
+      ],
+      "referenced_by_scaffold_files": [
+        ".afol/adm/routing/resolver.md",
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/index.json",
+        ".afol/data/index/rules.json",
+        ".agents/lock.json",
+        ".agents/manifest.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": true,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/rules/RULE-006-applicable-rule-resolution.md",
+        "strict": {
+          "exit_code": 1,
+          "failing_check_ids": [
+            "rules_local_state_index"
+          ],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 2178,
+      "group": "needed",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": ".afol/adm/rules/RULE-006-applicable-rule-resolution.md",
+      "referenced_by_content_scaffold_files": [
+        ".afol/adm/routing/resolver.md",
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/index.json",
+        ".agents/manifest.json"
+      ],
+      "referenced_by_scaffold_files": [
+        ".afol/adm/routing/resolver.md",
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/index.json",
+        ".afol/data/index/rules.json",
+        ".agents/lock.json",
+        ".agents/manifest.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": true,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/rules/RULE-007-postmortem-governance-review.md",
+        "strict": {
+          "exit_code": 1,
+          "failing_check_ids": [
+            "rules_local_state_index"
+          ],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 1364,
+      "group": "needed",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".afol/adm/rules/RULE-007-postmortem-governance-review.md",
+      "referenced_by_content_scaffold_files": [
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/index.json",
+        ".agents/manifest.json"
+      ],
+      "referenced_by_scaffold_files": [
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/index.json",
+        ".afol/data/index/rules.json",
+        ".agents/lock.json",
+        ".agents/manifest.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": true,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/rules/RULE-008-evidence-gated-closure.md",
+        "strict": {
+          "exit_code": 1,
+          "failing_check_ids": [
+            "rules_local_state_index"
+          ],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 2199,
+      "group": "needed",
+      "guidance_referenced_in_agents_md": true,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": true,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".afol/adm/rules/RULE-008-evidence-gated-closure.md",
+      "referenced_by_content_scaffold_files": [
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/index.json",
+        ".agents/manifest.json",
+        "AGENTS.md"
+      ],
+      "referenced_by_scaffold_files": [
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/index.json",
+        ".afol/data/index/rules.json",
+        ".agents/lock.json",
+        ".agents/manifest.json",
+        "AGENTS.md"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": true,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/rules/RULE-009-legacy-surface-retirement.md",
+        "strict": {
+          "exit_code": 1,
+          "failing_check_ids": [
+            "rules_local_state_index"
+          ],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 1331,
+      "group": "needed",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".afol/adm/rules/RULE-009-legacy-surface-retirement.md",
+      "referenced_by_content_scaffold_files": [
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/index.json",
+        ".agents/manifest.json"
+      ],
+      "referenced_by_scaffold_files": [
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/index.json",
+        ".afol/data/index/rules.json",
+        ".agents/lock.json",
+        ".agents/manifest.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": true,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/rules/RULE-010-benchmark-quality-contract.md",
+        "strict": {
+          "exit_code": 1,
+          "failing_check_ids": [
+            "rules_local_state_index"
+          ],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 1950,
+      "group": "needed",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".afol/adm/rules/RULE-010-benchmark-quality-contract.md",
+      "referenced_by_content_scaffold_files": [
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/index.json",
+        ".agents/manifest.json"
+      ],
+      "referenced_by_scaffold_files": [
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/index.json",
+        ".afol/data/index/rules.json",
+        ".agents/lock.json",
+        ".agents/manifest.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": true,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/rules/RULE-011-maintenance-cadence.md",
+        "strict": {
+          "exit_code": 1,
+          "failing_check_ids": [
+            "rules_local_state_index"
+          ],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 1829,
+      "group": "needed",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".afol/adm/rules/RULE-011-maintenance-cadence.md",
+      "referenced_by_content_scaffold_files": [
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/index.json",
+        ".agents/manifest.json"
+      ],
+      "referenced_by_scaffold_files": [
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/index.json",
+        ".afol/data/index/rules.json",
+        ".agents/lock.json",
+        ".agents/manifest.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": true,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/rules/RULE-012-user-journey-coverage.md",
+        "strict": {
+          "exit_code": 1,
+          "failing_check_ids": [
+            "rules_local_state_index"
+          ],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 2176,
+      "group": "needed",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".afol/adm/rules/RULE-012-user-journey-coverage.md",
+      "referenced_by_content_scaffold_files": [
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/index.json",
+        ".agents/manifest.json"
+      ],
+      "referenced_by_scaffold_files": [
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/index.json",
+        ".afol/data/index/rules.json",
+        ".agents/lock.json",
+        ".agents/manifest.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": true,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/rules/index.json",
+        "strict": {
+          "exit_code": 1,
+          "failing_check_ids": [
+            "rules_local_state_index"
+          ],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 2996,
+      "group": "needed",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".afol/adm/rules/index.json",
+      "referenced_by_content_scaffold_files": [
+        ".agents/manifest.json"
+      ],
+      "referenced_by_scaffold_files": [
+        ".agents/lock.json",
+        ".agents/manifest.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/schema/afol-shape.yaml",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 718,
+      "group": "guided",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": ".afol/adm/schema/afol-shape.yaml",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": []
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/source/universal-skills/index.json",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 176,
+      "group": "referenced_only_by_scaffold",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".afol/adm/source/universal-skills/index.json",
+      "referenced_by_content_scaffold_files": [
+        ".agents/manifest.json"
+      ],
+      "referenced_by_scaffold_files": [
+        ".agents/lock.json",
+        ".agents/manifest.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/source/universal-skills/profiles/core.json",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 57,
+      "group": "referenced_only_by_scaffold",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".afol/adm/source/universal-skills/profiles/core.json",
+      "referenced_by_content_scaffold_files": [
+        ".agents/manifest.json"
+      ],
+      "referenced_by_scaffold_files": [
+        ".agents/lock.json",
+        ".agents/manifest.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/source/universal-skills/skills/afol-rules/SKILL.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 2879,
+      "group": "referenced_only_by_scaffold",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".afol/adm/source/universal-skills/skills/afol-rules/SKILL.md",
+      "referenced_by_content_scaffold_files": [
+        ".agents/manifest.json"
+      ],
+      "referenced_by_scaffold_files": [
+        ".agents/lock.json",
+        ".agents/manifest.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": true,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/specs/INDEX.md",
+        "strict": {
+          "exit_code": 1,
+          "failing_check_ids": [
+            "specs_local_state_index"
+          ],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 270,
+      "group": "needed",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": ".afol/adm/specs/INDEX.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/specs.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": true,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/specs/README.md",
+        "strict": {
+          "exit_code": 1,
+          "failing_check_ids": [
+            "specs_local_state_index"
+          ],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 407,
+      "group": "needed",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".afol/adm/specs/README.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/specs.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": true,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/tools.json",
+        "strict": {
+          "exit_code": 1,
+          "failing_check_ids": [
+            "adm_tools"
+          ],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 70537,
+      "group": "needed",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": ".afol/adm/tools.json",
+      "referenced_by_content_scaffold_files": [
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/RULE-004-validation-linting.md",
+        ".afol/adm/rules/RULE-012-user-journey-coverage.md",
+        ".agents/manifest.json",
+        "docs/standards/user-journey-registry.md"
+      ],
+      "referenced_by_scaffold_files": [
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/RULE-004-validation-linting.md",
+        ".afol/adm/rules/RULE-012-user-journey-coverage.md",
+        ".agents/lock.json",
+        ".agents/manifest.json",
+        "docs/standards/user-journey-registry.md"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/adm/ux/README.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 1537,
+      "group": "unreferenced",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".afol/adm/ux/README.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": []
+    },
+    {
+      "ablation": {
+        "failed": true,
+        "loop_exit_codes": {
+          "c": 3,
+          "d": 3,
+          "n": 3,
+          "st": 3
+        },
+        "loop_failed": true,
+        "path": ".afol/config.json",
+        "strict": {
+          "exit_code": 3,
+          "failing_check_ids": [],
+          "json_parse_error": true
+        }
+      },
+      "bytes": 2531,
+      "group": "needed",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": ".afol/config.json",
+      "referenced_by_content_scaffold_files": [
+        ".afol/adm/rules/RULE-005-folder-structure.md",
+        ".afol/adm/source/universal-skills/skills/afol-rules/SKILL.md",
+        ".afol/data/README.md",
+        ".afol/data/events/README.md",
+        ".afol/tmp/README.md",
+        ".agents/manifest.json",
+        ".agents/skills/afol-rules/SKILL.md",
+        "docs/templates/AGENTS_TEMPLATE.md"
+      ],
+      "referenced_by_scaffold_files": [
+        ".afol/adm/rules/RULE-005-folder-structure.md",
+        ".afol/adm/source/universal-skills/skills/afol-rules/SKILL.md",
+        ".afol/data/README.md",
+        ".afol/data/events/README.md",
+        ".afol/data/index/README.md",
+        ".afol/tmp/README.md",
+        ".agents/manifest.json",
+        ".agents/skills/afol-rules/SKILL.md",
+        "docs/templates/AGENTS_TEMPLATE.md"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/data/README.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 78,
+      "group": "guided",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": ".afol/data/README.md",
+      "referenced_by_content_scaffold_files": [
+        ".agents/manifest.json"
+      ],
+      "referenced_by_scaffold_files": [
+        ".agents/manifest.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/data/events/README.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 85,
+      "group": "guided",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": ".afol/data/events/README.md",
+      "referenced_by_content_scaffold_files": [
+        ".agents/manifest.json"
+      ],
+      "referenced_by_scaffold_files": [
+        ".agents/lock.json",
+        ".agents/manifest.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/data/index/README.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 91,
+      "group": "guided",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": ".afol/data/index/README.md",
+      "referenced_by_content_scaffold_files": [
+        ".agents/manifest.json"
+      ],
+      "referenced_by_scaffold_files": [
+        ".agents/lock.json",
+        ".agents/manifest.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": true,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/data/index/files.json",
+        "strict": {
+          "exit_code": 1,
+          "failing_check_ids": [
+            "files_local_state_index"
+          ],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 3128,
+      "group": "needed",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": ".afol/data/index/files.json",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": []
+    },
+    {
+      "ablation": {
+        "failed": true,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/data/index/rules.json",
+        "strict": {
+          "exit_code": 1,
+          "failing_check_ids": [
+            "rules_local_state_index"
+          ],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 2998,
+      "group": "needed",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": ".afol/data/index/rules.json",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": []
+    },
+    {
+      "ablation": {
+        "failed": true,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/data/index/skills.json",
+        "strict": {
+          "exit_code": 1,
+          "failing_check_ids": [
+            "skills_local_state_index"
+          ],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 1651,
+      "group": "needed",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": ".afol/data/index/skills.json",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": []
+    },
+    {
+      "ablation": {
+        "failed": true,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/data/index/specs.json",
+        "strict": {
+          "exit_code": 1,
+          "failing_check_ids": [
+            "specs_local_state_index"
+          ],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 359,
+      "group": "needed",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": ".afol/data/index/specs.json",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": []
+    },
+    {
+      "ablation": {
+        "failed": true,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/data/index/workbench.json",
+        "strict": {
+          "exit_code": 1,
+          "failing_check_ids": [
+            "wb_local_state_index"
+          ],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 185,
+      "group": "needed",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": ".afol/data/index/workbench.json",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": []
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/data/telemetry/schemas/event.json",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 2395,
+      "group": "guided",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": ".afol/data/telemetry/schemas/event.json",
+      "referenced_by_content_scaffold_files": [
+        ".agents/manifest.json"
+      ],
+      "referenced_by_scaffold_files": [
+        ".agents/lock.json",
+        ".agents/manifest.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/external/README.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 452,
+      "group": "guided",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": ".afol/external/README.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": []
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/library/GRAPH.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 181,
+      "group": "unreferenced",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".afol/library/GRAPH.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": []
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/library/INDEX.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 221,
+      "group": "unreferenced",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".afol/library/INDEX.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": []
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/library/TAGS.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 50,
+      "group": "unreferenced",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".afol/library/TAGS.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": []
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/memory/memory.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 110,
+      "group": "guided",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": ".afol/memory/memory.md",
+      "referenced_by_content_scaffold_files": [
+        ".afol/adm/routing/resolver.md"
+      ],
+      "referenced_by_scaffold_files": [
+        ".afol/adm/routing/resolver.md"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/pstr/README.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 324,
+      "group": "referenced_only_by_scaffold",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".afol/pstr/README.md",
+      "referenced_by_content_scaffold_files": [
+        ".agents/manifest.json"
+      ],
+      "referenced_by_scaffold_files": [
+        ".agents/manifest.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/tmp/README.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 294,
+      "group": "guided",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": ".afol/tmp/README.md",
+      "referenced_by_content_scaffold_files": [
+        ".agents/manifest.json"
+      ],
+      "referenced_by_scaffold_files": [
+        ".agents/lock.json",
+        ".agents/manifest.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": true,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".afol/wb/README.md",
+        "strict": {
+          "exit_code": 1,
+          "failing_check_ids": [
+            "wb_local_state_index"
+          ],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 946,
+      "group": "needed",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".afol/wb/README.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": []
+    },
+    {
+      "ablation": {
+        "failed": true,
+        "loop_exit_codes": {
+          "c": 2,
+          "d": 2,
+          "n": 2,
+          "st": 2
+        },
+        "loop_failed": true,
+        "path": ".agents/lock.json",
+        "strict": {
+          "exit_code": 2,
+          "failing_check_ids": [],
+          "json_parse_error": true
+        }
+      },
+      "bytes": 3034,
+      "group": "needed",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": ".agents/lock.json",
+      "referenced_by_content_scaffold_files": [
+        ".afol/adm/rules/RULE-005-folder-structure.md",
+        ".afol/config.json",
+        ".agents/manifest.json",
+        "docs/templates/AGENTS_TEMPLATE.md"
+      ],
+      "referenced_by_scaffold_files": [
+        ".afol/adm/rules/RULE-005-folder-structure.md",
+        ".afol/config.json",
+        ".agents/manifest.json",
+        "docs/templates/AGENTS_TEMPLATE.md"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": true,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".agents/manifest.json",
+        "strict": {
+          "exit_code": 1,
+          "failing_check_ids": [
+            "manifest"
+          ],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 7781,
+      "group": "needed",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": ".agents/manifest.json",
+      "referenced_by_content_scaffold_files": [
+        ".afol/adm/rules/RULE-005-folder-structure.md",
+        ".afol/config.json",
+        "docs/templates/AGENTS_TEMPLATE.md"
+      ],
+      "referenced_by_scaffold_files": [
+        ".afol/adm/rules/RULE-005-folder-structure.md",
+        ".afol/config.json",
+        "docs/templates/AGENTS_TEMPLATE.md"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": true,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".agents/skills/README.md",
+        "strict": {
+          "exit_code": 1,
+          "failing_check_ids": [
+            "skills_local_state_index"
+          ],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 599,
+      "group": "needed",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": ".agents/skills/README.md",
+      "referenced_by_content_scaffold_files": [
+        ".agents/manifest.json"
+      ],
+      "referenced_by_scaffold_files": [
+        ".agents/lock.json",
+        ".agents/manifest.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".agents/skills/afol-library/SKILL.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 1994,
+      "group": "guided",
+      "guidance_referenced_in_agents_md": true,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".agents/skills/afol-library/SKILL.md",
+      "referenced_by_content_scaffold_files": [
+        ".agents/skills/README.md",
+        "AGENTS.md"
+      ],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/skills.json",
+        ".agents/skills/README.md",
+        "AGENTS.md"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".agents/skills/afol-maintenance/SKILL.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 3188,
+      "group": "referenced_only_by_scaffold",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".agents/skills/afol-maintenance/SKILL.md",
+      "referenced_by_content_scaffold_files": [
+        ".agents/skills/README.md"
+      ],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/skills.json",
+        ".agents/skills/README.md"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".agents/skills/afol-memory/SKILL.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 1920,
+      "group": "guided",
+      "guidance_referenced_in_agents_md": true,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".agents/skills/afol-memory/SKILL.md",
+      "referenced_by_content_scaffold_files": [
+        ".agents/skills/README.md",
+        "AGENTS.md"
+      ],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/skills.json",
+        ".agents/skills/README.md",
+        "AGENTS.md"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".agents/skills/afol-rules/SKILL.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 2879,
+      "group": "referenced_only_by_scaffold",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": ".agents/skills/afol-rules/SKILL.md",
+      "referenced_by_content_scaffold_files": [
+        ".afol/adm/source/universal-skills/index.json",
+        ".afol/adm/source/universal-skills/profiles/core.json",
+        ".afol/adm/source/universal-skills/skills/afol-rules/SKILL.md",
+        ".agents/manifest.json",
+        ".agents/skills/README.md"
+      ],
+      "referenced_by_scaffold_files": [
+        ".afol/adm/source/universal-skills/index.json",
+        ".afol/adm/source/universal-skills/profiles/core.json",
+        ".afol/adm/source/universal-skills/skills/afol-rules/SKILL.md",
+        ".afol/data/index/skills.json",
+        ".agents/lock.json",
+        ".agents/manifest.json",
+        ".agents/skills/README.md"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": ".gitignore",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 17,
+      "group": "guided",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": ".gitignore",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/files.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": "AGENTS.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 7866,
+      "group": "guided",
+      "guidance_referenced_in_agents_md": true,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": true,
+      "named_in_agents_md": true,
+      "named_in_cli_source": true,
+      "named_in_help": true,
+      "path": "AGENTS.md",
+      "referenced_by_content_scaffold_files": [
+        ".afol/adm/routing/resolver.md",
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/RULE-004-validation-linting.md",
+        ".afol/adm/rules/RULE-005-folder-structure.md",
+        ".afol/adm/rules/RULE-006-applicable-rule-resolution.md",
+        ".afol/adm/rules/RULE-009-legacy-surface-retirement.md",
+        ".afol/adm/source/universal-skills/skills/afol-rules/SKILL.md",
+        ".agents/manifest.json",
+        ".agents/skills/afol-rules/SKILL.md",
+        "docs/templates/AGENTS_TEMPLATE.md"
+      ],
+      "referenced_by_scaffold_files": [
+        ".afol/adm/routing/resolver.md",
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/RULE-004-validation-linting.md",
+        ".afol/adm/rules/RULE-005-folder-structure.md",
+        ".afol/adm/rules/RULE-006-applicable-rule-resolution.md",
+        ".afol/adm/rules/RULE-009-legacy-surface-retirement.md",
+        ".afol/adm/source/universal-skills/skills/afol-rules/SKILL.md",
+        ".afol/data/index/files.json",
+        ".agents/manifest.json",
+        ".agents/skills/afol-rules/SKILL.md",
+        "docs/templates/AGENTS_TEMPLATE.md"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": "docs/lessons/README.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 707,
+      "group": "unreferenced",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": "docs/lessons/README.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/files.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": "docs/lessons/entries/README.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 316,
+      "group": "unreferenced",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": "docs/lessons/entries/README.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/files.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": "docs/standards/maintenance-cadence.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 2550,
+      "group": "unreferenced",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": "docs/standards/maintenance-cadence.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/files.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": "docs/standards/user-journey-registry.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 6566,
+      "group": "guided",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": "docs/standards/user-journey-registry.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/files.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": "docs/telemetry/README.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 280,
+      "group": "guided",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": "docs/telemetry/README.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/files.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": "docs/templates/AGENTS_TEMPLATE.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 7623,
+      "group": "guided",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": "docs/templates/AGENTS_TEMPLATE.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/files.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": "docs/templates/adr.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 744,
+      "group": "unreferenced",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": "docs/templates/adr.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/files.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": "docs/templates/architecture.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 1937,
+      "group": "referenced_only_by_scaffold",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": "docs/templates/architecture.md",
+      "referenced_by_content_scaffold_files": [
+        "docs/templates/structure.md"
+      ],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/files.json",
+        "docs/templates/structure.md"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": "docs/templates/blocks.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 959,
+      "group": "unreferenced",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": "docs/templates/blocks.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/files.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": "docs/templates/brainstorm.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 1343,
+      "group": "unreferenced",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": "docs/templates/brainstorm.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/files.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": "docs/templates/explorer-check.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 1180,
+      "group": "unreferenced",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": "docs/templates/explorer-check.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/files.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": "docs/templates/log.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 1123,
+      "group": "unreferenced",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": "docs/templates/log.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/files.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": "docs/templates/pattern.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 1147,
+      "group": "unreferenced",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": "docs/templates/pattern.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/files.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": "docs/templates/plan.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 5726,
+      "group": "unreferenced",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": "docs/templates/plan.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/files.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": "docs/templates/postmortem.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 1126,
+      "group": "unreferenced",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": "docs/templates/postmortem.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/files.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": "docs/templates/report.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 1327,
+      "group": "unreferenced",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": "docs/templates/report.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/files.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": "docs/templates/research.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 777,
+      "group": "unreferenced",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": "docs/templates/research.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/files.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": "docs/templates/retrospective.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 1082,
+      "group": "unreferenced",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": "docs/templates/retrospective.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/files.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": "docs/templates/roadmap.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 2497,
+      "group": "unreferenced",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": "docs/templates/roadmap.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/files.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": "docs/templates/spec-child.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 1190,
+      "group": "unreferenced",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": "docs/templates/spec-child.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/files.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": "docs/templates/spec-lite.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 1303,
+      "group": "unreferenced",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": "docs/templates/spec-lite.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/files.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": "docs/templates/spec-test.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 2324,
+      "group": "unreferenced",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": "docs/templates/spec-test.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/files.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": "docs/templates/spec.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 3084,
+      "group": "unreferenced",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": "docs/templates/spec.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/files.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": "docs/templates/structure.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 1884,
+      "group": "unreferenced",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": "docs/templates/structure.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/files.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": "docs/templates/task.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 4147,
+      "group": "unreferenced",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": false,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": false,
+      "named_in_help": false,
+      "path": "docs/templates/task.md",
+      "referenced_by_content_scaffold_files": [],
+      "referenced_by_scaffold_files": [
+        ".afol/data/index/files.json"
+      ]
+    },
+    {
+      "ablation": {
+        "failed": false,
+        "loop_exit_codes": {
+          "c": 0,
+          "d": 0,
+          "n": 0,
+          "st": 0
+        },
+        "loop_failed": false,
+        "path": "docs/templates/ux-journey.md",
+        "strict": {
+          "exit_code": 0,
+          "failing_check_ids": [],
+          "json_parse_error": false
+        }
+      },
+      "bytes": 3069,
+      "group": "guided",
+      "guidance_referenced_in_agents_md": false,
+      "guidance_referenced_in_cli_source": true,
+      "guidance_referenced_in_help": false,
+      "named_in_agents_md": false,
+      "named_in_cli_source": true,
+      "named_in_help": false,
+      "path": "docs/templates/ux-journey.md",
+      "referenced_by_content_scaffold_files": [
+        ".afol/adm/rules/RULE-012-user-journey-coverage.md",
+        "docs/templates/AGENTS_TEMPLATE.md"
+      ],
+      "referenced_by_scaffold_files": [
+        ".afol/adm/rules/RULE-012-user-journey-coverage.md",
+        ".afol/data/index/files.json",
+        "docs/templates/AGENTS_TEMPLATE.md"
+      ]
+    }
+  ],
+  "groups": {
+    "guided": {
+      "bytes": 35424,
+      "count": 18,
+      "paths": [
+        ".afol/adm/roadmap.md",
+        ".afol/adm/routing/resolver.md",
+        ".afol/adm/schema/afol-shape.yaml",
+        ".afol/data/README.md",
+        ".afol/data/events/README.md",
+        ".afol/data/index/README.md",
+        ".afol/data/telemetry/schemas/event.json",
+        ".afol/external/README.md",
+        ".afol/memory/memory.md",
+        ".afol/tmp/README.md",
+        ".agents/skills/afol-library/SKILL.md",
+        ".agents/skills/afol-memory/SKILL.md",
+        ".gitignore",
+        "AGENTS.md",
+        "docs/standards/user-journey-registry.md",
+        "docs/telemetry/README.md",
+        "docs/templates/AGENTS_TEMPLATE.md",
+        "docs/templates/ux-journey.md"
+      ]
+    },
+    "needed": {
+      "bytes": 121758,
+      "count": 26,
+      "paths": [
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/RULE-002-workstream-creation.md",
+        ".afol/adm/rules/RULE-003-documentation-standards.md",
+        ".afol/adm/rules/RULE-004-validation-linting.md",
+        ".afol/adm/rules/RULE-005-folder-structure.md",
+        ".afol/adm/rules/RULE-006-applicable-rule-resolution.md",
+        ".afol/adm/rules/RULE-007-postmortem-governance-review.md",
+        ".afol/adm/rules/RULE-008-evidence-gated-closure.md",
+        ".afol/adm/rules/RULE-009-legacy-surface-retirement.md",
+        ".afol/adm/rules/RULE-010-benchmark-quality-contract.md",
+        ".afol/adm/rules/RULE-011-maintenance-cadence.md",
+        ".afol/adm/rules/RULE-012-user-journey-coverage.md",
+        ".afol/adm/rules/index.json",
+        ".afol/adm/specs/INDEX.md",
+        ".afol/adm/specs/README.md",
+        ".afol/adm/tools.json",
+        ".afol/config.json",
+        ".afol/data/index/files.json",
+        ".afol/data/index/rules.json",
+        ".afol/data/index/skills.json",
+        ".afol/data/index/specs.json",
+        ".afol/data/index/workbench.json",
+        ".afol/wb/README.md",
+        ".agents/lock.json",
+        ".agents/manifest.json",
+        ".agents/skills/README.md"
+      ]
+    },
+    "referenced_only_by_scaffold": {
+      "bytes": 14286,
+      "count": 12,
+      "paths": [
+        ".afol/adm/architecture.md",
+        ".afol/adm/doctrine.md",
+        ".afol/adm/hooks/README.md",
+        ".afol/adm/hooks/coordination-radar.md",
+        ".afol/adm/hooks/index.json",
+        ".afol/adm/source/universal-skills/index.json",
+        ".afol/adm/source/universal-skills/profiles/core.json",
+        ".afol/adm/source/universal-skills/skills/afol-rules/SKILL.md",
+        ".afol/pstr/README.md",
+        ".agents/skills/afol-maintenance/SKILL.md",
+        ".agents/skills/afol-rules/SKILL.md",
+        "docs/templates/architecture.md"
+      ]
+    },
+    "unreferenced": {
+      "bytes": 38920,
+      "count": 26,
+      "paths": [
+        ".afol/adm/decisions/README.md",
+        ".afol/adm/ux/README.md",
+        ".afol/library/GRAPH.md",
+        ".afol/library/INDEX.md",
+        ".afol/library/TAGS.md",
+        "docs/lessons/README.md",
+        "docs/lessons/entries/README.md",
+        "docs/standards/maintenance-cadence.md",
+        "docs/templates/adr.md",
+        "docs/templates/blocks.md",
+        "docs/templates/brainstorm.md",
+        "docs/templates/explorer-check.md",
+        "docs/templates/log.md",
+        "docs/templates/pattern.md",
+        "docs/templates/plan.md",
+        "docs/templates/postmortem.md",
+        "docs/templates/report.md",
+        "docs/templates/research.md",
+        "docs/templates/retrospective.md",
+        "docs/templates/roadmap.md",
+        "docs/templates/spec-child.md",
+        "docs/templates/spec-lite.md",
+        "docs/templates/spec-test.md",
+        "docs/templates/spec.md",
+        "docs/templates/structure.md",
+        "docs/templates/task.md"
+      ]
+    }
+  },
+  "init_summary": "bootstrap: target=<temporary-project> mode=apply mutable=.afol without-claude=false files=71 operations=72 conflicts=0 cleanup=0 provider_cleanup=0 details=run-with---verbose",
+  "installed_bytes": 210388,
+  "installed_file_count": 82,
+  "measurement_type": "deterministic synthetic file ablation; no model behavior is measured",
+  "repo_base_sha": "d0e99e7a73bb5d42bc2f7c2132a4aa1f73e204bf",
+  "schema_version": "afol_scaffold_weight_measurement_v1",
+  "search_noise": {
+    "config": {
+      "count": 18,
+      "paths": [
+        ".afol/adm/rules/RULE-002-workstream-creation.md",
+        ".afol/adm/rules/RULE-005-folder-structure.md",
+        ".afol/adm/rules/RULE-006-applicable-rule-resolution.md",
+        ".afol/adm/rules/RULE-009-legacy-surface-retirement.md",
+        ".afol/adm/rules/RULE-010-benchmark-quality-contract.md",
+        ".afol/adm/source/universal-skills/skills/afol-rules/SKILL.md",
+        ".afol/adm/tools.json",
+        ".afol/data/README.md",
+        ".afol/data/events/README.md",
+        ".afol/data/index/README.md",
+        ".afol/tmp/README.md",
+        ".afol/wb/README.md",
+        ".agents/manifest.json",
+        ".agents/skills/afol-rules/SKILL.md",
+        "AGENTS.md",
+        "docs/templates/AGENTS_TEMPLATE.md",
+        "docs/templates/blocks.md",
+        "docs/templates/plan.md"
+      ]
+    },
+    "error": {
+      "count": 5,
+      "paths": [
+        ".afol/adm/tools.json",
+        ".afol/data/telemetry/schemas/event.json",
+        "docs/standards/user-journey-registry.md",
+        "docs/templates/blocks.md",
+        "docs/templates/spec-test.md"
+      ]
+    },
+    "plan": {
+      "count": 30,
+      "paths": [
+        ".afol/adm/hooks/index.json",
+        ".afol/adm/rules/RULE-002-workstream-creation.md",
+        ".afol/adm/rules/RULE-003-documentation-standards.md",
+        ".afol/adm/rules/RULE-010-benchmark-quality-contract.md",
+        ".afol/adm/rules/RULE-012-user-journey-coverage.md",
+        ".afol/adm/rules/index.json",
+        ".afol/adm/tools.json",
+        ".afol/adm/ux/README.md",
+        ".afol/data/index/files.json",
+        ".afol/data/index/rules.json",
+        ".afol/data/index/skills.json",
+        ".afol/tmp/README.md",
+        ".afol/wb/README.md",
+        ".agents/skills/afol-maintenance/SKILL.md",
+        "AGENTS.md",
+        "docs/standards/user-journey-registry.md",
+        "docs/templates/AGENTS_TEMPLATE.md",
+        "docs/templates/brainstorm.md",
+        "docs/templates/explorer-check.md",
+        "docs/templates/log.md",
+        "docs/templates/plan.md",
+        "docs/templates/postmortem.md",
+        "docs/templates/report.md",
+        "docs/templates/research.md",
+        "docs/templates/retrospective.md",
+        "docs/templates/roadmap.md",
+        "docs/templates/spec-child.md",
+        "docs/templates/spec-test.md",
+        "docs/templates/spec.md",
+        "docs/templates/task.md"
+      ]
+    },
+    "session": {
+      "count": 29,
+      "paths": [
+        ".afol/adm/hooks/coordination-radar.md",
+        ".afol/adm/hooks/index.json",
+        ".afol/adm/rules/README.md",
+        ".afol/adm/rules/RULE-002-workstream-creation.md",
+        ".afol/adm/rules/RULE-004-validation-linting.md",
+        ".afol/adm/rules/RULE-005-folder-structure.md",
+        ".afol/adm/rules/RULE-008-evidence-gated-closure.md",
+        ".afol/adm/rules/RULE-010-benchmark-quality-contract.md",
+        ".afol/adm/rules/RULE-011-maintenance-cadence.md",
+        ".afol/adm/schema/afol-shape.yaml",
+        ".afol/adm/tools.json",
+        ".afol/config.json",
+        ".afol/data/index/skills.json",
+        ".afol/data/index/workbench.json",
+        ".afol/data/telemetry/schemas/event.json",
+        ".afol/external/README.md",
+        ".afol/tmp/README.md",
+        ".afol/wb/README.md",
+        ".agents/manifest.json",
+        ".agents/skills/afol-maintenance/SKILL.md",
+        "AGENTS.md",
+        "docs/standards/maintenance-cadence.md",
+        "docs/standards/user-journey-registry.md",
+        "docs/templates/AGENTS_TEMPLATE.md",
+        "docs/templates/blocks.md",
+        "docs/templates/pattern.md",
+        "docs/templates/plan.md",
+        "docs/templates/postmortem.md",
+        "docs/templates/task.md"
+      ]
+    },
+    "test": {
+      "count": 26,
+      "paths": [
+        ".afol/adm/hooks/README.md",
+        ".afol/adm/routing/resolver.md",
+        ".afol/adm/rules/RULE-004-validation-linting.md",
+        ".afol/adm/rules/RULE-006-applicable-rule-resolution.md",
+        ".afol/adm/rules/RULE-008-evidence-gated-closure.md",
+        ".afol/adm/rules/RULE-009-legacy-surface-retirement.md",
+        ".afol/adm/rules/RULE-010-benchmark-quality-contract.md",
+        ".afol/adm/rules/RULE-012-user-journey-coverage.md",
+        ".afol/adm/rules/index.json",
+        ".afol/adm/source/universal-skills/skills/afol-rules/SKILL.md",
+        ".afol/adm/tools.json",
+        ".afol/adm/ux/README.md",
+        ".afol/data/index/files.json",
+        ".afol/data/index/rules.json",
+        ".afol/data/index/skills.json",
+        ".agents/skills/afol-maintenance/SKILL.md",
+        ".agents/skills/afol-rules/SKILL.md",
+        "AGENTS.md",
+        "docs/standards/user-journey-registry.md",
+        "docs/templates/AGENTS_TEMPLATE.md",
+        "docs/templates/adr.md",
+        "docs/templates/report.md",
+        "docs/templates/spec-test.md",
+        "docs/templates/structure.md",
+        "docs/templates/task.md",
+        "docs/templates/ux-journey.md"
+      ]
+    }
+  },
+  "wiki_fact_check": {
+    "agents_md_bytes": 7866,
+    "agents_md_lines": 116,
+    "default_template_files_export_exists": true,
+    "no_lite_install_profile_observed": true,
+    "template_source_exists": true,
+    "update_custom_agents_md": {
+      "exit_code": 0,
+      "operation_kind": "preserve-project-owned",
+      "owner": "project-owned",
+      "reason": "manifest-owner-project-owned"
+    }
+  }
+}
