@@ -65,6 +65,7 @@ export type ProjectValidationCheck = {
 	ok: boolean;
 	message: string;
 	code?: string;
+	warning?: string;
 };
 
 export type ProjectValidationOptions = {
@@ -277,7 +278,7 @@ function withEventLedgerNearLimitWarning(
 		return {
 			...check,
 			code: EVENT_LEDGER_NEAR_LIMIT_CODE,
-			message: `${check.message}; warning: ${warning}`,
+			warning,
 		};
 	} catch {
 		return check;

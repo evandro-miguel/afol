@@ -335,14 +335,27 @@ describe("event ledger near-limit warnings", () => {
 				const result = runCli(root, ["v", "--strict", "--json"]);
 				expect(result.rc).toBe(0);
 				const parsed = JSON.parse(result.stdout) as {
-					checks?: Array<{ id: string; message: string; code?: string }>;
+					checks?: Array<{
+						id: string;
+						message: string;
+						code?: string;
+						warning?: string;
+					}>;
 				};
 				const check = parsed.checks?.find(
 					(candidate) => candidate.id === "event_ledger",
 				);
 				expect(check?.code).toBe(NEAR_LIMIT_CODE);
-				expect(check?.message).toContain(NEAR_LIMIT_CODE);
-				expect(check?.message).toContain(ROTATION_ISSUE);
+				expect(check?.warning).toContain(NEAR_LIMIT_CODE);
+				expect(check?.warning).toContain(ROTATION_ISSUE);
+				expect(check?.message).not.toContain(NEAR_LIMIT_CODE);
+				const human = runCli(root, ["v", "--strict"]);
+				expect(human.rc).toBe(0);
+				expect(
+					human.stdout
+						.split("\n")
+						.some((line) => line.startsWith(`warning: ${NEAR_LIMIT_CODE}:`)),
+				).toBe(true);
 			} finally {
 				rmSync(root, { recursive: true, force: true });
 			}
