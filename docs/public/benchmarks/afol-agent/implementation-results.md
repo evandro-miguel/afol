@@ -3,7 +3,7 @@
 Date: 2026-12-31
 Branch: `feat/afol-agent-bench-20261231`
 Base revision: `b014ce14ea30869f5675ef827737d29e0c8dc0d6` (`origin/main` unchanged at final check)
-Final benchmark harness revision: `1739a4598d5f3384239aa5ffa4e4452ebed5b8ef`
+Final benchmark harness revision: `418df3b9cb06a6f99589f931bbbe9129381f17c0`
 Manifest: `tools/afol-eval/manifest.lock.json` SHA-256 `2cfa05c21838c205d2eb807ee9584aa3298fb1b2689784cb4562327a6899f7ff`
 OpenCode: `1.19.6`
 AFOL runtime bundle used in the final live diagnostic: SHA-256 `c2d5895624bc6165c44f205713dbc8c922de651e7e0ecca3dc9f8d93676452a3`
@@ -46,13 +46,13 @@ Result: 7 passed, 0 failed; total wall clock 757 ms; output 10,333 bytes; estima
 Positive control command:
 
 ```bash
-bun run tools/afol-eval/runner.ts --profile catalog-check --execute --adapter stub --control positive --run-id catalog-positive-v8 --out-dir .afol/tmp/afol-eval-evidence
+bun run tools/afol-eval/runner.ts --profile catalog-check --execute --adapter stub --control positive --run-id catalog-positive-v8 --seed afol-eval-controls-20261231 --out-dir .afol/tmp/afol-eval-evidence
 ```
 
 Negative control command:
 
 ```bash
-bun run tools/afol-eval/runner.ts --profile catalog-check --execute --adapter stub --control negative --run-id catalog-negative-v8 --out-dir .afol/tmp/afol-eval-evidence
+bun run tools/afol-eval/runner.ts --profile catalog-check --execute --adapter stub --control negative --run-id catalog-negative-v8 --seed afol-eval-controls-20261231 --out-dir .afol/tmp/afol-eval-evidence
 ```
 
 | Control run | Harness dirty | Exit | Passed | Failed | Infrastructure | Cap exceeded | Timeouts |
@@ -60,7 +60,7 @@ bun run tools/afol-eval/runner.ts --profile catalog-check --execute --adapter st
 | `catalog-positive-v8` | false | 0 | 24/24 | 0 | 0 | 0 | 0 |
 | `catalog-negative-v8` | false | 1 | 0/24 | 24 | 0 | 0 | 0 |
 
-Both ran at harness revision `1739a4598d5f3384239aa5ffa4e4452ebed5b8ef`. These are deterministic harness validations only. They are not provider usage and must not be interpreted as model comparisons.
+Both ran at harness revision `418df3b9cb06a6f99589f931bbbe9129381f17c0`. These are deterministic harness validations only. They are not provider usage and must not be interpreted as model comparisons.
 
 ## Live free-model execution status
 
@@ -91,9 +91,9 @@ bun run tools/afol-eval/runner.ts \
   --out-dir .afol/tmp/afol-eval-live
 ```
 
-Run provenance: harness revision `015e9563c9fe043896ccc6d81a6ffac428147244`, `harness_dirty=false`, OpenCode 1.19.6. The subsequent commits before the final harness revision changed only scanner annotations/the AFOL-03 fixture and provider-exhaustion classification; they did not change the tiny live sandbox execution path used by this diagnostic.
+Run provenance: harness revision `015e9563c9fe043896ccc6d81a6ffac428147244`, `harness_dirty=false`, OpenCode 1.19.6. Later commits hardened sandbox mounts, classified provider exhaustion, seeded treatment ordering, and corrected incomplete-telemetry accounting; therefore this v12 receipt is a historical diagnostic of the earlier sandbox revision, not a final-harness paired result.
 
-Summary: 4 trials, 1 strict pass, 0 ordinary failures, 0 infrastructure errors as then classified, 0 cap-exceeded trials, 3 timeouts, no protected-path violations. Three timed-out trials produced no normalized events and therefore have null token/tool telemetry. Null means unknown, not zero.
+Summary: 4 trials, 1 strict pass, 0 ordinary failures, 0 infrastructure errors as then classified, 0 cap-exceeded trials, 3 timeouts, no protected-path violations. Three timed-out trials produced no normalized events. Their token totals are null; their preserved v12 tool totals are legacy zeros because the earlier harness did not yet null incomplete normalized telemetry. Null means unknown, not zero; the final runner now preserves the whole normalized metric object as null when event boundaries are missing.
 
 | Case | Arm | Trial status | Behavioral grade | Tokens | Tool calls | Wall ms | Cost |
 |---|---|---|---:|---:|---:|---:|---:|

@@ -536,6 +536,10 @@ async function executeTrial(input: {
 	let metrics: unknown = null;
 	try {
 		metrics = parseEventStream(events, eventProfile(input.adapter.kind));
+		if (
+			notes.includes("opencode-normalized-events-incomplete:boundaries-missing")
+		)
+			metrics = null;
 	} catch (error) {
 		infrastructure = true;
 		notes.push(`metrics-normalization-failed:${(error as Error).message}`);
