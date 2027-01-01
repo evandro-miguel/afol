@@ -424,6 +424,26 @@ type InternalLifecycleAuxiliaryRuntime = LifecycleAuxiliaryRuntime & {
 	authorizingEvidence?: EvidenceEntry;
 };
 
+export const EVOLUTION_PROJECTION_MISMATCH_MARKER =
+	"projection differs from canonical production-day journal";
+
+export const EVOLUTION_PROJECTION_REPAIR_COMMAND = "afol evolve repair --json";
+
+export const EVOLUTION_PROJECTION_CLOSE_WARNING = `close is safe; session observations not recorded in evolution: db projection differs from journal; owner runs in own terminal: ${EVOLUTION_PROJECTION_REPAIR_COMMAND}`;
+
+export function evolutionProjectionRepairFields(warnings: readonly string[]): {
+	close_safe: true;
+	not_recorded: string;
+	owner_command: string;
+} | null {
+	if (!warnings.includes(EVOLUTION_PROJECTION_CLOSE_WARNING)) return null;
+	return {
+		close_safe: true,
+		not_recorded: "session observations in evolution",
+		owner_command: EVOLUTION_PROJECTION_REPAIR_COMMAND,
+	};
+}
+
 function observeCompletedSession(
 	root: string,
 	session: string,
@@ -461,8 +481,12 @@ function observeCompletedSession(
 				});
 		return result.warnings;
 	} catch (error) {
+		const message = (error as Error).message;
+		if (message.includes(EVOLUTION_PROJECTION_MISMATCH_MARKER)) {
+			return [EVOLUTION_PROJECTION_CLOSE_WARNING];
+		}
 		return [
-			`observer ${mode === "production-day" ? "production-day allocation" : "observation ingest"} failed after durable commit: ${(error as Error).message}`,
+			`observer ${mode === "production-day" ? "production-day allocation" : "observation ingest"} failed after durable commit: ${message}`,
 		];
 	}
 }
