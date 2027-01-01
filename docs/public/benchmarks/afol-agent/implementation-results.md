@@ -95,12 +95,12 @@ Run provenance: harness revision `015e9563c9fe043896ccc6d81a6ffac428147244`, `ha
 
 Summary: 4 trials, 1 strict pass, 0 ordinary failures, 0 infrastructure errors as then classified, 0 cap-exceeded trials, 3 timeouts, no protected-path violations. Three timed-out trials produced no normalized events. Their token totals are null; their preserved v12 tool totals are legacy zeros because the earlier harness did not yet null incomplete normalized telemetry. Null means unknown, not zero; the final runner now preserves the whole normalized metric object as null when event boundaries are missing.
 
-| Case | Arm | Trial status | Behavioral grade | Tokens | Tool calls | Wall ms | Cost |
+| Case | Arm | Trial status | Behavioral grade | Tokens | Tool calls | Execution wall ms | Cost |
 |---|---|---|---:|---:|---:|---:|---:|
-| AFOL-04 | afol | timeout | fail | null | 0 | null | null |
-| AFOL-04 | vanilla | passed | pass | 135,438 | 11 | 86,942 | $0 |
-| AFOL-09 | vanilla | timeout | fail | null | 0 | null | null |
-| AFOL-09 | afol | timeout | fail | null | 0 | null | null |
+| AFOL-04 | afol | timeout | fail | null | 0 | 150,026 | null |
+| AFOL-04 | vanilla | passed | pass | 135,438 | 11 | 89,890 | $0 |
+| AFOL-09 | vanilla | timeout | fail | null | 0 | 150,033 | null |
+| AFOL-09 | afol | timeout | fail | null | 0 | 150,057 | null |
 
 Interpretation: this validates that the sandboxed harness can execute a real free-model trial end-to-end. It is not a valid paired A/B conclusion because three of four trials timed out without complete telemetry. A later DeepSeek retry confirmed the provider free-limit error; the exact cause of each v12 timeout is not independently proven and is not fabricated here.
 
@@ -108,7 +108,7 @@ Interpretation: this validates that the sandboxed harness can execute a real fre
 
 `live-tiny-opencode-nemotron-v9-20261231-*` is preserved because it contains a complete paired live run, but it used the then-current non-isolated OpenCode environment/global session cache. It must not be represented as the final clean-room benchmark.
 
-| Case | Arm | Trial status | Behavioral grade | Tokens | Tool calls | Wall ms | Cost |
+| Case | Arm | Trial status | Behavioral grade | Tokens | Tool calls | Execution wall ms | Cost |
 |---|---|---|---:|---:|---:|---:|---:|
 | AFOL-04 | vanilla | timeout | pass | 320,583 | 22 | 150,031 | $0 |
 | AFOL-04 | afol | timeout | fail | 534,651 | 33 | 150,032 | $0 |
@@ -121,7 +121,7 @@ Paired deltas (`afol - vanilla`): AFOL-04 +214,068 tokens, +11 tool calls, -3,76
 
 `live-tiny-opencode-deepseek-v7-20261231-*` is preserved because its AFOL-04 pair completed before later harness fixes were committed. It is not the final pilot: AFOL-09 timeout trials were conservatively misclassified as infrastructure errors by the then-current harness, and run provenance was captured too late. The completed AFOL-04 measurements remain useful diagnostics:
 
-| Arm | Trial status | Behavioral grade | Tokens | Tool calls | Wall ms | Cost |
+| Arm | Trial status | Behavioral grade | Tokens | Tool calls | Execution wall ms | Cost |
 |---|---|---:|---:|---:|---:|---:|
 | vanilla | passed | pass | 80,146 | 4 | 15,132 | $0 |
 | afol | passed | pass | 147,759 | 12 | 19,683 | $0 |
