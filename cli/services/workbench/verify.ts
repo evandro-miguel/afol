@@ -1297,25 +1297,36 @@ export function verifyAllSessions(
 	return results;
 }
 
+// biome-ignore lint/suspicious/noControlCharactersInRegex: stripping ANSI colour codes requires the escape control character
+const ANSI_ESCAPE = /\x1b\[[0-9;]*m/g;
+
+// Every zero marker matches one whole summary line, anchored. A phrase in the
+// middle of a line never counts.
 const ZERO_TEST_MARKERS: readonly RegExp[] = [
-	/matched 0 tests/, // bun filter mismatch
-	/No test files found/, // vitest include/filter mismatch
-	/No tests found/, // jest filter mismatch
-	/testing: warning: no tests to run/, // go test -run mismatch
-	/(?:^|\n)ℹ tests 0/, // node --test empty run
-	/(?:^|\n)# tests 0/, // node --test older TAP summary
+	/^error: regex .+ matched 0 tests\..*$/m, // bun filter mismatch
+	/^.*No test files found.*$/m, // vitest include/filter mismatch
+	/^\s*No tests found,?\s*.*$/m, // jest filter mismatch
+	/^testing: warning: no tests to run$/m, // go test -run mismatch
+	/^\?\s+\S+\s+\[no test files\]\s*$/m, // go package without test files
+	/^\s*ℹ tests 0\s*$/m, // node --test empty run
+	/^\s*# tests 0\s*$/m, // node --test older TAP summary
+	/^\s*0 passing \(\d+(?:\.\d+)?m?s\)\s*$/m, // mocha zero summary
+	/^\s*0 pass\s*$/m, // bun all-skipped summary
+	/^\s*Tests:\s+\d+ skipped, \d+ total\s*$/m, // jest all-skipped summary
+	/^\s*Tests\s+\d+ skipped \(\d+\)\s*$/m, // vitest all-skipped summary
+	/^=+\s*\d+ skipped in [\d.]+s\s*=+\s*$/m, // pytest all-skipped summary
 ];
 
 const TESTS_RAN_MARKERS: readonly RegExp[] = [
-	/(?:^|\n)\s*[1-9]\d* pass/, // bun summary
-	/Ran [1-9]\d* test/, // bun summary
-	/\b[1-9]\d* passed/, // vitest/jest summary
-	/(?:^|\n)ℹ pass [1-9]/, // node --test
-	/(?:^|\n)# pass [1-9]/, // node --test older TAP
-	/(?:^|\n)--- PASS:/, // go test
-	/(?:^|\n)ok\s+\S/, // go test package line
+	/^\s*[1-9]\d* pass/, // bun summary
+	/\b[1-9]\d* passed/, // vitest/jest/pytest summary
+	/\b[1-9]\d* passing/, // mocha summary
+	/^\s*ℹ pass [1-9]/m, // node --test
+	/^\s*# pass [1-9]/m, // node --test older TAP
+	/^\s*--- PASS:/m, // go test
+	/^ok\s+\S/m, // go test package line
 	/Tests:\s+[1-9]\d* passed/, // jest summary
-	/(?:^|\n)\(pass\)/, // bun per-test line
+	/^\s*\(pass\)/m, // bun per-test line
 ];
 
 /**
@@ -1324,14 +1335,15 @@ const TESTS_RAN_MARKERS: readonly RegExp[] = [
  */
 export function detectZeroTestRun(output: string): boolean {
 	if (!output) return false;
-	if (!ZERO_TEST_MARKERS.some((marker) => marker.test(output))) return false;
-	return !TESTS_RAN_MARKERS.some((marker) => marker.test(output));
+	const plain = output.replace(ANSI_ESCAPE, "");
+	if (!ZERO_TEST_MARKERS.some((marker) => marker.test(plain))) return false;
+	return !TESTS_RAN_MARKERS.some((marker) => marker.test(plain));
 }
 
 /** Fixed-text warning; carries the class only, never child output. */
 export function zeroTestWarning(command: string): string {
 	const prefix = 'verification ran zero tests: "';
-	const suffix = '"; check the filter.';
+	const suffix = '"; check the filter or skipped tests.';
 	const fixedBytes = Buffer.byteLength(prefix + suffix, "utf8");
 	const truncated = truncateUtf8(
 		command.replace(/\s+/g, " ").trim(),

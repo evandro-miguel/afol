@@ -193,7 +193,7 @@ describe("F1: zero-test verification warns without blocking", () => {
 			expect(done.status).toBe(0);
 			const out = `${done.stdout}${done.stderr}`;
 			expect(out).toContain("verification ran zero tests");
-			expect(out).toContain("check the filter");
+			expect(out).toContain("check the filter or skipped tests");
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}

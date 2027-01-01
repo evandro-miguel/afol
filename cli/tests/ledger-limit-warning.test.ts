@@ -3,9 +3,11 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
 	appendFileSync,
+	closeSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
+	openSync,
 	readdirSync,
 	readFileSync,
 	rmSync,
@@ -722,21 +724,49 @@ describe("event ledger warning read cost", () => {
 			const session = createSession(root, "read count");
 			const countReads = (args: string[]) => {
 				const trace = join(root, "strace.out");
-				const result = spawnSync(
-					"/usr/bin/strace",
-					[
-						"-f",
-						"-yy",
-						"-o",
-						trace,
-						"-e",
-						"trace=openat,read,pread64,close,write",
-						process.execPath,
-						CLI,
-						...args,
-					],
-					{ cwd: root, encoding: "utf8" },
-				);
+				// Redirect stdout/stderr to real files: under load a pipe's read
+				// end can vanish and the child's writes die with EPIPE, which
+				// corrupts both the captured output and the exit status.
+				const stdoutPath = join(root, "strace.stdout.txt");
+				const stderrPath = join(root, "strace.stderr.txt");
+				const stdoutFd = openSync(stdoutPath, "w");
+				const stderrFd = openSync(stderrPath, "w");
+				let result: ReturnType<typeof spawnSync>;
+				try {
+					result = spawnSync(
+						"/usr/bin/strace",
+						[
+							"-f",
+							"-yy",
+							"-o",
+							trace,
+							"-e",
+							"trace=openat,read,pread64,close,write",
+							process.execPath,
+							CLI,
+							...args,
+						],
+						{ cwd: root, stdio: ["ignore", stdoutFd, stderrFd] },
+					);
+				} finally {
+					closeSync(stdoutFd);
+					closeSync(stderrFd);
+				}
+				const stdout = readFileSync(stdoutPath, "utf8");
+				const stderr = readFileSync(stderrPath, "utf8");
+				if ((result.status ?? 1) !== 0) {
+					const kept = join(
+						tmpdir(),
+						`afol-readcount-failure-${Date.now()}-${args[0] ?? "cmd"}`,
+					);
+					mkdirSync(kept, { recursive: true });
+					writeFileSync(join(kept, "strace.out"), readFileSync(trace, "utf8"));
+					writeFileSync(
+						join(kept, "stderr.txt"),
+						`rc=${result.status}\nstdout:\n${stdout}\nstderr:\n${stderr}`,
+					);
+					console.error(`read-count command failed; evidence kept at ${kept}`);
+				}
 				const text = readFileSync(trace, "utf8");
 				const activeEpisodes = new Map<string, number>();
 				const episodesWithData = new Set<number>();

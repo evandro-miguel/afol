@@ -1,0 +1,338 @@
+{
+	"pass-bun-basic": {
+		"sha256": "b8283ae3751fb81fa46a3e065c02239020141b20722cdcc67f85333c103562ee",
+		"category": "passing",
+		"runner": "bun",
+		"accepted": false,
+		"output": "bun test v1.4.5 (a7733435c)\n\n[stderr]\n\nmath.test.js:\n(pass) addition works [0.04ms]\n(pass) string works [0.05ms]\n\n 2 pass\n 0 fail\nRan 2 tests across 1 file. [9.00ms]\n"
+	},
+	"pass-bun-filter": {
+		"sha256": "928d04e463550e5e366ce5b2121c47f2682373b371dcba3670a7deb1c54de81c",
+		"category": "passing",
+		"runner": "bun",
+		"accepted": false,
+		"output": "bun test v1.4.5 (a7733435c)\n\n[stderr]\n\nmath.test.js:\n(pass) addition works [0.04ms]\n\n 1 pass\n 1 filtered out\n 0 fail\nRan 1 test across 1 file. [6.00ms]\n"
+	},
+	"pass-bun-skip-todo": {
+		"sha256": "5c71a85d1b0c25e328096128933bab8042d7144c2eb6aa0179e6282a83b6f22a",
+		"category": "passing",
+		"runner": "bun",
+		"accepted": false,
+		"output": "bun test v1.4.5 (a7733435c)\n\n[stderr]\n\nmath.test.js:\n(pass) addition works [0.06ms]\n(pass) string works [0.05ms]\n(skip) skipped beside real tests\n(todo) todo beside real tests\n\n 2 pass\n 1 skip\n 1 todo\n 0 fail\nRan 4 tests across 1 file. [6.00ms]\n"
+	},
+	"pass-bun-zero-phrases": {
+		"sha256": "3e970f01ec163d8c69cf7f0e0d7480a80949dad74f6e97c1e4be182642ca8560",
+		"category": "passing",
+		"runner": "bun",
+		"accepted": false,
+		"output": "bun test v1.4.5 (a7733435c)\nno tests found\nmatched 0 tests\n\n[stderr]\n\nmath.test.js:\n(pass) name contains 0 tests but really runs [0.07ms]\n\n 1 pass\n 0 fail\nRan 1 test across 1 file. [10.00ms]\n"
+	},
+	"pass-node-basic": {
+		"sha256": "483aa3c0ac3641d06dddf2265de6d347138804cb874a68750ac33867354d99cd",
+		"category": "passing",
+		"runner": "node",
+		"accepted": false,
+		"output": "\u2714 addition works (0.729707ms)\n\u2714 string works (0.166405ms)\n\u2139 tests 2\n\u2139 suites 0\n\u2139 pass 2\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 130.35719\n"
+	},
+	"pass-node-skip-todo": {
+		"sha256": "541183381eaf398fb2a93ef0095b07233f13b6b88f9cf56fe557d98104ea3ef9",
+		"category": "passing",
+		"runner": "node",
+		"accepted": false,
+		"output": "\u2714 addition works (0.782247ms)\n\u2714 string works (0.132957ms)\n\ufe63 skipped beside real tests (0.091113ms) # SKIP\n\u2714 todo beside real tests (0.083626ms) # TODO\n\u2139 tests 4\n\u2139 suites 0\n\u2139 pass 2\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 1\n\u2139 todo 1\n\u2139 duration_ms 93.196841\n"
+	},
+	"pass-node-multifile-empty": {
+		"sha256": "b133460e611e1d94cf17bf1fec035a5c724bf64130e49db48b13a5a6a017cbb5",
+		"category": "passing",
+		"runner": "node",
+		"accepted": false,
+		"output": "\u2714 addition works (0.960851ms)\n\u2714 string works (0.174048ms)\n\u2714 empty.test.js (52.130827ms)\n\u2139 tests 3\n\u2139 suites 0\n\u2139 pass 3\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 73.820123\n"
+	},
+	"pass-node-tap": {
+		"sha256": "d91a68c06d9f6718d6f9d89073747d37d9f1570725b0967b58b12b7a06199eee",
+		"category": "passing",
+		"runner": "node",
+		"accepted": false,
+		"output": "TAP version 13\n# Subtest: addition works\nok 1 - addition works\n  ---\n  duration_ms: 0.774518\n  type: 'test'\n  ...\n# Subtest: string works\nok 2 - string works\n  ---\n  duration_ms: 0.13304\n  type: 'test'\n  ...\n1..2\n# tests 2\n# suites 0\n# pass 2\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 95.27675\n"
+	},
+	"pass-jest-basic": {
+		"sha256": "e82c4d1d3d9d3d86852f03a542632a8a215c513dbabaf709d02dd4f579a128e0",
+		"category": "passing",
+		"runner": "jest",
+		"accepted": false,
+		"output": "\n[stderr]\nPASS ./math.test.js\n  \u2713 addition works (1 ms)\n  \u2713 string works\n\nTest Suites: 1 passed, 1 total\nTests:       2 passed, 2 total\nSnapshots:   0 total\nTime:        0.281 s, estimated 1 s\nRan all test suites.\n"
+	},
+	"pass-jest-filter": {
+		"sha256": "7fc121db973a1c2bd43e42b2c9f26129ea916572e805074fea543ed06c9e9c76",
+		"category": "passing",
+		"runner": "jest",
+		"accepted": false,
+		"output": "\n[stderr]\nPASS ./math.test.js\n  \u2713 addition works (2 ms)\n  \u25cb skipped string works\n\nTest Suites: 1 passed, 1 total\nTests:       1 skipped, 1 passed, 2 total\nSnapshots:   0 total\nTime:        0.214 s, estimated 1 s\nRan all test suites with tests matching \"addition\".\n"
+	},
+	"pass-jest-skip-todo": {
+		"sha256": "161538dcaa5ea72c7253b1038752e35e300d795d46a3aca35ae8b6504a170e72",
+		"category": "passing",
+		"runner": "jest",
+		"accepted": false,
+		"output": "\n[stderr]\nPASS ./math.test.js\n  \u2713 addition works (2 ms)\n  \u2713 string works\n  \u25cb skipped skipped beside real tests\n  \u270e todo todo beside real tests\n\nTest Suites: 1 passed, 1 total\nTests:       1 skipped, 1 todo, 2 passed, 4 total\nSnapshots:   0 total\nTime:        0.442 s, estimated 1 s\nRan all test suites.\n"
+	},
+	"pass-jest-json": {
+		"sha256": "2cba110103e7b322e2167761ab73ddf42e7946692b1bd83378ae5a7acbec15c6",
+		"category": "passing",
+		"runner": "jest",
+		"accepted": false,
+		"output": "{\"numFailedTestSuites\":0,\"numFailedTests\":0,\"numPassedTestSuites\":1,\"numPassedTests\":2,\"numPendingTestSuites\":0,\"numPendingTests\":0,\"numRuntimeErrorTestSuites\":0,\"numTodoTests\":0,\"numTotalTestSuites\":1,\"numTotalTests\":2,\"openHandles\":[],\"snapshot\":{\"added\":0,\"didUpdate\":false,\"failure\":false,\"filesAdded\":0,\"filesRemoved\":0,\"filesRemovedList\":[],\"filesUnmatched\":0,\"filesUpdated\":0,\"matched\":0,\"total\":0,\"unchecked\":0,\"uncheckedKeysByFile\":[],\"unmatched\":0,\"updated\":0},\"startTime\":1798830148565,\"success\":true,\"testResults\":[{\"assertionResults\":[{\"ancestorTitles\":[],\"duration\":1,\"failing\":false,\"failureDetails\":[],\"failureMessages\":[],\"fullName\":\"addition works\",\"invocations\":1,\"location\":null,\"numPassingAsserts\":0,\"retryMessages\":[],\"retryReasons\":[],\"status\":\"passed\",\"title\":\"addition works\",\"startAt\":1798830148770},{\"ancestorTitles\":[],\"duration\":0,\"failing\":false,\"failureDetails\":[],\"failureMessages\":[],\"fullName\":\"string works\",\"invocations\":1,\"location\":null,\"numPassingAsserts\":0,\"retryMessages\":[],\"retryReasons\":[],\"status\":\"passed\",\"title\":\"string works\",\"startAt\":1798830148772}],\"endTime\":1798830148773,\"message\":\"\",\"name\":\"/tmp/r15harness/caseprojects/pass-jest-json/math.test.js\",\"startTime\":1798830148695,\"status\":\"passed\",\"summary\":\"\"}],\"wasInterrupted\":false}\n\n[stderr]\nPASS ./math.test.js\n  \u2713 addition works (1 ms)\n  \u2713 string works\n\nTest Suites: 1 passed, 1 total\nTests:       2 passed, 2 total\nSnapshots:   0 total\nTime:        0.216 s, estimated 1 s\nRan all test suites.\n"
+	},
+	"pass-jest-color": {
+		"sha256": "b70ea7b034dbef9a607e0b1f899216b39591cd6b3a32ab84d38cdffa4966210e",
+		"category": "passing",
+		"runner": "jest",
+		"accepted": false,
+		"output": "\n[stderr]\nPASS ./math.test.js\n  \u2713 addition works (2 ms)\n  \u2713 string works (1 ms)\n\nTest Suites: 1 passed, 1 total\nTests:       2 passed, 2 total\nSnapshots:   0 total\nTime:        0.429 s, estimated 1 s\nRan all test suites.\n"
+	},
+	"pass-vitest-basic": {
+		"sha256": "64a7c31c5425845ed1a00fa3e729350c39a910388201e04fcc94df0a47dd6b06",
+		"category": "passing",
+		"runner": "vitest",
+		"accepted": false,
+		"output": "\n\u001b[1m\u001b[30m\u001b[46m RUN \u001b[49m\u001b[39m\u001b[22m \u001b[36mv5.1.2 \u001b[39m\u001b[90m/tmp/r15harness/caseprojects/pass-vitest-basic\u001b[39m\n\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m2 passed\u001b[39m\u001b[22m\u001b[90m (2)\u001b[39m\n\u001b[2m   Start at \u001b[22m 19:02:30\n\u001b[2m   Duration \u001b[22m 249ms\u001b[2m (transform 49%, worker 26%, import 17%, tests 7%)\u001b[22m\n\n"
+	},
+	"pass-vitest-filter": {
+		"sha256": "4f7ec03d7c7c0e57887af90a21b79a525c81e2708ef93f4842882a125cfa2a91",
+		"category": "passing",
+		"runner": "vitest",
+		"accepted": false,
+		"output": "\n\u001b[1m\u001b[30m\u001b[46m RUN \u001b[49m\u001b[39m\u001b[22m \u001b[36mv5.1.2 \u001b[39m\u001b[90m/tmp/r15harness/caseprojects/pass-vitest-filter\u001b[39m\n\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[33m1 skipped\u001b[39m\u001b[90m (2)\u001b[39m\n\u001b[2m   Start at \u001b[22m 19:02:31\n\u001b[2m   Duration \u001b[22m 272ms\u001b[2m (transform 62%, import 23%, worker 11%, tests 4%)\u001b[22m\n\n"
+	},
+	"pass-vitest-skip-todo": {
+		"sha256": "83fa25cc7a9d019b7e4b07d8ef6965fa989191c61ea95f0e76fbb943f43a61ed",
+		"category": "passing",
+		"runner": "vitest",
+		"accepted": false,
+		"output": "\n\u001b[1m\u001b[30m\u001b[46m RUN \u001b[49m\u001b[39m\u001b[22m \u001b[36mv5.1.2 \u001b[39m\u001b[90m/tmp/r15harness/caseprojects/pass-vitest-skip-todo\u001b[39m\n\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m2 passed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[33m1 skipped\u001b[39m\u001b[2m | \u001b[22m\u001b[90m1 todo\u001b[39m\u001b[90m (4)\u001b[39m\n\u001b[2m   Start at \u001b[22m 19:02:32\n\u001b[2m   Duration \u001b[22m 242ms\u001b[2m (transform 57%, import 20%, tests 18%, worker 6%)\u001b[22m\n\n"
+	},
+	"pass-vitest-json": {
+		"sha256": "a6b99428cb3e98c52cef1eb1f6d4ed61203c37fb36e66beb97ac87745221b32c",
+		"category": "passing",
+		"runner": "vitest",
+		"accepted": false,
+		"output": "JSON report written to /tmp/r15harness/caseprojects/pass-vitest-json/.vitest/json/output.json\n"
+	},
+	"pass-vitest-tap": {
+		"sha256": "c53134c020902a93dcb6b1d1eb7ac1dd43a8ae6140a5057aae5ced67f7247b11",
+		"category": "passing",
+		"runner": "vitest",
+		"accepted": false,
+		"output": "TAP version 13\n1..1\nok 1 - math.test.js # time=3.57ms {\n    1..2\n    ok 1 - addition works # time=1.72ms\n    ok 2 - string works # time=0.26ms\n}\n"
+	},
+	"pass-mocha-basic": {
+		"sha256": "a35132904402ede4113c5faf2448d70cba4ad2124ebdb49a913d05c74fb768a4",
+		"category": "passing",
+		"runner": "mocha",
+		"accepted": false,
+		"output": "\n\n  \u001b[32m\u2714\u001b[39m addition works\n  \u001b[32m\u2714\u001b[39m string works\n\n  2 passing (2ms)\n\n"
+	},
+	"pass-mocha-filter": {
+		"sha256": "04da61dd30fcdf795f9c3a13899522e17ca24e0967da63c59e6abd630b088f1a",
+		"category": "passing",
+		"runner": "mocha",
+		"accepted": false,
+		"output": "\n\n  \u001b[32m\u2714\u001b[39m addition works\n\n  1 passing (2ms)\n\n"
+	},
+	"pass-mocha-skipped": {
+		"sha256": "6360dda26ab1553d613e066dc45a69f84b48dcdc4e6d67fb1a510214fb54c213",
+		"category": "passing",
+		"runner": "mocha",
+		"accepted": false,
+		"output": "\n\n  \u001b[32m\u2714\u001b[39m addition works\n  \u001b[32m\u2714\u001b[39m string works\n  - skipped beside real tests\n\n  2 passing (2ms)\n  1 pending\n\n"
+	},
+	"pass-mocha-tap": {
+		"sha256": "65311b11af51b3fd968aeabf8f4aea8c028f463ad3715a1b866b04031b3ac4a7",
+		"category": "passing",
+		"runner": "mocha",
+		"accepted": false,
+		"output": "ok 1 addition works\nok 2 string works\n# tests 2\n# pass 2\n# fail 0\n1..2\n"
+	},
+	"pass-mocha-json": {
+		"sha256": "53d1d3d99903f91daa5d764f31e48ba3870bfe9d6f5052ef36cbcecae83ee370",
+		"category": "passing",
+		"runner": "mocha",
+		"accepted": false,
+		"output": "{\n  \"stats\": {\n    \"suites\": 0,\n    \"tests\": 2,\n    \"passes\": 2,\n    \"pending\": 0,\n    \"failures\": 0,\n    \"start\": \"2027-01-01T19:02:35.573Z\",\n    \"end\": \"2027-01-01T19:02:35.575Z\",\n    \"duration\": 2\n  },\n  \"tests\": [\n    {\n      \"title\": \"addition works\",\n      \"fullTitle\": \"addition works\",\n      \"file\": \"/tmp/r15harness/caseprojects/pass-mocha-json/math.test.js\",\n      \"duration\": 0,\n      \"currentRetry\": 0,\n      \"speed\": \"fast\",\n      \"err\": {}\n    },\n    {\n      \"title\": \"string works\",\n      \"fullTitle\": \"string works\",\n      \"file\": \"/tmp/r15harness/caseprojects/pass-mocha-json/math.test.js\",\n      \"duration\": 0,\n      \"currentRetry\": 0,\n      \"speed\": \"fast\",\n      \"err\": {}\n    }\n  ],\n  \"pending\": [],\n  \"failures\": [],\n  \"passes\": [\n    {\n      \"title\": \"addition works\",\n      \"fullTitle\": \"addition works\",\n      \"file\": \"/tmp/r15harness/caseprojects/pass-mocha-json/math.test.js\",\n      \"duration\": 0,\n      \"currentRetry\": 0,\n      \"speed\": \"fast\",\n      \"err\": {}\n    },\n    {\n      \"title\": \"string works\",\n      \"fullTitle\": \"string works\",\n      \"file\": \"/tmp/r15harness/caseprojects/pass-mocha-json/math.test.js\",\n      \"duration\": 0,\n      \"currentRetry\": 0,\n      \"speed\": \"fast\",\n      \"err\": {}\n    }\n  ]\n}"
+	},
+	"pass-pytest-basic": {
+		"sha256": "bcc2f6cd268b8e47f9de482aaf37b0383e11d57f28d9a7d8e75e2690ffd2d278",
+		"category": "passing",
+		"runner": "pytest",
+		"accepted": false,
+		"output": "\u001b[1m============================= test session starts ==============================\u001b[0m\nplatform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0\nrootdir: /tmp/r15harness/caseprojects/pass-pytest-basic\ncollected 2 items\n\ntest_math.py \u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m                                                          [100%]\u001b[0m\n\n\u001b[32m============================== \u001b[32m\u001b[1m2 passed\u001b[0m\u001b[32m in 0.01s\u001b[0m\u001b[32m ===============================\u001b[0m\n"
+	},
+	"pass-pytest-skipped": {
+		"sha256": "8e842f91c07ff43960a186048e47246dd7a77789853fbc4c315bc919a894cf91",
+		"category": "passing",
+		"runner": "pytest",
+		"accepted": false,
+		"output": "\u001b[1m============================= test session starts ==============================\u001b[0m\nplatform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0\nrootdir: /tmp/r15harness/caseprojects/pass-pytest-skipped\ncollected 3 items\n\ntest_math.py \u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[33ms\u001b[0m\u001b[32m                                                         [100%]\u001b[0m\n\n\u001b[32m========================= \u001b[32m\u001b[1m2 passed\u001b[0m, \u001b[33m1 skipped\u001b[0m\u001b[32m in 0.02s\u001b[0m\u001b[32m =========================\u001b[0m\n"
+	},
+	"pass-pytest-verbose-color": {
+		"sha256": "b618dda70c0438c248367b6d4cacf3eb8f1c9d1e99faa543eb87b96c52064c69",
+		"category": "passing",
+		"runner": "pytest",
+		"accepted": false,
+		"output": "\u001b[1m============================= test session starts ==============================\u001b[0m\nplatform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /tmp/r15pyvenv/bin/python3.12\ncachedir: .pytest_cache\nrootdir: /tmp/r15harness/caseprojects/pass-pytest-verbose-color\n\u001b[1mcollecting ... \u001b[0mcollected 2 items\n\ntest_math.py::test_addition \u001b[32mPASSED\u001b[0m\u001b[32m                                       [ 50%]\u001b[0m\ntest_math.py::test_string \u001b[32mPASSED\u001b[0m\u001b[32m                                         [100%]\u001b[0m\n\n\u001b[32m============================== \u001b[32m\u001b[1m2 passed\u001b[0m\u001b[32m in 0.01s\u001b[0m\u001b[32m ===============================\u001b[0m\n"
+	},
+	"pass-pytest-quiet": {
+		"sha256": "d32b16584e95e8744668802fc5bba6216b6c4fcd03d0b2004a0644ee62b190ef",
+		"category": "passing",
+		"runner": "pytest",
+		"accepted": false,
+		"output": "\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m                                                                       [100%]\u001b[0m\n\u001b[32m\u001b[32m\u001b[1m2 passed\u001b[0m\u001b[32m in 0.01s\u001b[0m\u001b[0m\n"
+	},
+	"pass-go-basic": {
+		"sha256": "e1491f5ecd4fa23fe241d8396b8997c1406222895404e4c9a6ad431352a88440",
+		"category": "passing",
+		"runner": "go",
+		"accepted": false,
+		"output": "=== RUN   TestAddition\n--- PASS: TestAddition (0.00s)\n=== RUN   TestString\n--- PASS: TestString (0.00s)\nPASS\nok  \texample.com/case\t(cached)\n"
+	},
+	"pass-go-filter": {
+		"sha256": "d75db236f60d810b2a00c9d143eea61a979e5a4f8ab695cdea95df92cd8f2677",
+		"category": "passing",
+		"runner": "go",
+		"accepted": false,
+		"output": "=== RUN   TestAddition\n--- PASS: TestAddition (0.00s)\nPASS\nok  \texample.com/case\t(cached)\n"
+	},
+	"pass-go-skipped": {
+		"sha256": "252fa964c3767fec22931ccb9fa6a6c309a2df29c2ed80eda7be30c898f87c3b",
+		"category": "passing",
+		"runner": "go",
+		"accepted": false,
+		"output": "=== RUN   TestAddition\n--- PASS: TestAddition (0.00s)\n=== RUN   TestString\n--- PASS: TestString (0.00s)\n=== RUN   TestSkippedBesideReal\n    math_test.go:14: beside real tests\n--- SKIP: TestSkippedBesideReal (0.00s)\nPASS\nok  \texample.com/case\t(cached)\n"
+	},
+	"pass-go-workspace-one-empty": {
+		"sha256": "5530800471c16aa8a5571d8d5321a869f44fe74d418219c33c1acefb0632cf21",
+		"category": "passing",
+		"runner": "go",
+		"accepted": false,
+		"output": "?   \texample.com/case/empty\t[no test files]\n=== RUN   TestAddition\n--- PASS: TestAddition (0.00s)\n=== RUN   TestString\n--- PASS: TestString (0.00s)\nPASS\nok  \texample.com/case/real\t(cached)\n"
+	},
+	"pass-go-json": {
+		"sha256": "db86d1f3a3fa45f5835dc03dbe2c39c78af9270d9c161333ab75c5f0d50359a6",
+		"category": "passing",
+		"runner": "go",
+		"accepted": false,
+		"output": "{\"Time\":\"2027-01-01T19:02:39.386402547Z\",\"Action\":\"start\",\"Package\":\"example.com/case\"}\n{\"Time\":\"2027-01-01T19:02:39.386450489Z\",\"Action\":\"run\",\"Package\":\"example.com/case\",\"Test\":\"TestAddition\"}\n{\"Time\":\"2027-01-01T19:02:39.38645595Z\",\"Action\":\"output\",\"Package\":\"example.com/case\",\"Test\":\"TestAddition\",\"Output\":\"=== RUN   TestAddition\\n\"}\n{\"Time\":\"2027-01-01T19:02:39.386465063Z\",\"Action\":\"output\",\"Package\":\"example.com/case\",\"Test\":\"TestAddition\",\"Output\":\"--- PASS: TestAddition (0.00s)\\n\"}\n{\"Time\":\"2027-01-01T19:02:39.386469911Z\",\"Action\":\"pass\",\"Package\":\"example.com/case\",\"Test\":\"TestAddition\",\"Elapsed\":0}\n{\"Time\":\"2027-01-01T19:02:39.3864757Z\",\"Action\":\"run\",\"Package\":\"example.com/case\",\"Test\":\"TestString\"}\n{\"Time\":\"2027-01-01T19:02:39.386479297Z\",\"Action\":\"output\",\"Package\":\"example.com/case\",\"Test\":\"TestString\",\"Output\":\"=== RUN   TestString\\n\"}\n{\"Time\":\"2027-01-01T19:02:39.38648415Z\",\"Action\":\"output\",\"Package\":\"example.com/case\",\"Test\":\"TestString\",\"Output\":\"--- PASS: TestString (0.00s)\\n\"}\n{\"Time\":\"2027-01-01T19:02:39.386488204Z\",\"Action\":\"pass\",\"Package\":\"example.com/case\",\"Test\":\"TestString\",\"Elapsed\":0}\n{\"Time\":\"2027-01-01T19:02:39.386491937Z\",\"Action\":\"output\",\"Package\":\"example.com/case\",\"Output\":\"PASS\\n\"}\n{\"Time\":\"2027-01-01T19:02:39.386495775Z\",\"Action\":\"output\",\"Package\":\"example.com/case\",\"Output\":\"ok  \\texample.com/case\\t(cached)\\n\"}\n{\"Time\":\"2027-01-01T19:02:39.386501434Z\",\"Action\":\"pass\",\"Package\":\"example.com/case\",\"Elapsed\":0}\n"
+	},
+	"pass-npm-two-runners": {
+		"sha256": "4e3507eabc95c9fa0b415b7820bddb8669e3854d0e0eae806b7cfc7fdd92bf29",
+		"category": "passing",
+		"runner": "npm-script",
+		"accepted": false,
+		"output": "\n> test\n> sh ./run-both.sh\n\n\n\u001b[1m\u001b[30m\u001b[46m RUN \u001b[49m\u001b[39m\u001b[22m \u001b[36mv5.1.2 \u001b[39m\u001b[90m/tmp/r15harness/caseprojects/pass-npm-two-runners\u001b[39m\n\n\n\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m2 passed\u001b[39m\u001b[22m\u001b[90m (2)\u001b[39m\n\u001b[2m   Start at \u001b[22m 19:02:40\n\u001b[2m   Duration \u001b[22m 218ms\u001b[2m (transform 67%, import 21%, tests 8%, worker 4%)\u001b[22m\n\n\n[stderr]\nPASS ./jest.test.js\n  \u2713 addition works (2 ms)\n  \u2713 string works (1 ms)\n\nTest Suites: 1 passed, 1 total\nTests:       2 passed, 2 total\nSnapshots:   0 total\nTime:        0.335 s, estimated 1 s\nRan all test suites matching jest.test.js.\n"
+	},
+	"zero-jest-passWithNoTests": {
+		"sha256": "b1844db1e0ad73e8e6520c34778c884a6335cc88fe88a2f12074235709f4141d",
+		"category": "zero",
+		"runner": "jest",
+		"accepted": false,
+		"output": "No tests found, exiting with code 0\n"
+	},
+	"zero-jest-filter-no-match": {
+		"sha256": "c525b7faa2311d7df6596e55a53f8f1d32f774cf62a4d6152385aca123c7662f",
+		"category": "zero",
+		"runner": "jest",
+		"accepted": false,
+		"output": "\n[stderr]\nTest Suites: 1 skipped, 0 of 1 total\nTests:       2 skipped, 2 total\nSnapshots:   0 total\nTime:        0.216 s\nRan all test suites with tests matching \"definitely-no-match\".\n"
+	},
+	"zero-jest-only-skipped": {
+		"sha256": "a9b51a3e1a8c3cc76f7314caf607a13a12126a8bfec27e94946eda2f540d3e73",
+		"category": "zero",
+		"runner": "jest",
+		"accepted": false,
+		"output": "\n[stderr]\nTest Suites: 1 skipped, 0 of 1 total\nTests:       1 skipped, 1 total\nSnapshots:   0 total\nTime:        0.408 s\nRan all test suites.\n"
+	},
+	"zero-vitest-filter-no-match": {
+		"sha256": "2c080c431234a1622bdad18f6d81bd18085678bff893ea906b00c98db731a751",
+		"category": "zero",
+		"runner": "vitest",
+		"accepted": false,
+		"output": "\n\u001b[1m\u001b[30m\u001b[46m RUN \u001b[49m\u001b[39m\u001b[22m \u001b[36mv5.1.2 \u001b[39m\u001b[90m/tmp/r15harness/caseprojects/zero-vitest-filter-no-match\u001b[39m\n\n\n\u001b[2m Test Files \u001b[22m \u001b[33m1 skipped\u001b[39m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[33m2 skipped\u001b[39m\u001b[90m (2)\u001b[39m\n\u001b[2m   Start at \u001b[22m 19:02:43\n\u001b[2m   Duration \u001b[22m 238ms\u001b[2m (transform 61%, import 30%, worker 9%, environment 1%)\u001b[22m\n\n"
+	},
+	"zero-vitest-only-skipped": {
+		"sha256": "6badd3efd8a51d71c0f2d7463d328d84541838cda122dd795fb5b2cbc48316db",
+		"category": "zero",
+		"runner": "vitest",
+		"accepted": false,
+		"output": "\n\u001b[1m\u001b[30m\u001b[46m RUN \u001b[49m\u001b[39m\u001b[22m \u001b[36mv5.1.2 \u001b[39m\u001b[90m/tmp/r15harness/caseprojects/zero-vitest-only-skipped\u001b[39m\n\n\n\u001b[2m Test Files \u001b[22m \u001b[33m1 skipped\u001b[39m\u001b[90m (1)\u001b[39m\n\u001b[2m      Tests \u001b[22m \u001b[33m1 skipped\u001b[39m\u001b[90m (1)\u001b[39m\n\u001b[2m   Start at \u001b[22m 19:02:43\n\u001b[2m   Duration \u001b[22m 195ms\u001b[2m (transform 74%, import 19%, worker 6%)\u001b[22m\n\n"
+	},
+	"zero-mocha-filter-no-match": {
+		"sha256": "effafb101e0d1955f62a4864778cd41ddd7df78dfb1ce542e624cf8100a8bbbd",
+		"category": "zero",
+		"runner": "mocha",
+		"accepted": false,
+		"output": "\n\n  0 passing (7ms)\n\n"
+	},
+	"zero-mocha-only-skipped": {
+		"sha256": "aa1b167fb59aabe84b7807266d7bae9fdef66b3bdbb8a99c1d142c1dc5b73eb4",
+		"category": "zero",
+		"runner": "mocha",
+		"accepted": false,
+		"output": "\n\n  - only skipped\n\n  0 passing (7ms)\n  1 pending\n\n"
+	},
+	"zero-mocha-empty-file": {
+		"sha256": "6ce25ddd257653e73ffbf6e990f3bb0841110cda802ca2addc0f6e42a03e6e49",
+		"category": "zero",
+		"runner": "mocha",
+		"accepted": false,
+		"output": "\n\n  0 passing (1ms)\n\n"
+	},
+	"zero-pytest-only-skipped": {
+		"sha256": "b0f3e07c2c52521bb21b19f0bc42efaf39390e2d15696b2a90c2d30a184e6bdf",
+		"category": "zero",
+		"runner": "pytest",
+		"accepted": false,
+		"output": "\u001b[1m============================= test session starts ==============================\u001b[0m\nplatform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0\nrootdir: /tmp/r15harness/caseprojects/zero-pytest-only-skipped\ncollected 1 item\n\ntest_math.py \u001b[33ms\u001b[0m\u001b[33m                                                           [100%]\u001b[0m\n\n\u001b[33m============================== \u001b[33m\u001b[1m1 skipped\u001b[0m\u001b[33m in 0.01s\u001b[0m\u001b[33m ==============================\u001b[0m\n"
+	},
+	"zero-go-no-test-files": {
+		"sha256": "c45c38108e3a42e52cd491e93034e08bdb98b192f0a21d480f668bd74935b076",
+		"category": "zero",
+		"runner": "go",
+		"accepted": false,
+		"output": "?   \texample.com/case\t[no test files]\n"
+	},
+	"zero-go-all-packages-no-tests": {
+		"sha256": "e50ab05019f439244d8dfd48dce26b620658696db340e1394bfbbc31d70194af",
+		"category": "zero",
+		"runner": "go",
+		"accepted": false,
+		"output": "?   \texample.com/case/a\t[no test files]\n?   \texample.com/case/b\t[no test files]\n"
+	},
+	"zero-bun-filter-no-match": {
+		"sha256": "e309882d061178725ef31130658bd48718593570c5eb4e95e6042da22b350a20",
+		"category": "zero",
+		"runner": "bun",
+		"accepted": false,
+		"output": "bun test v1.4.5 (a7733435c)\n\n[stderr]\n\nmath.test.js:\n\nerror: regex \"definitely-no-match\" matched 0 tests. Searched 1 file (skipping 2 tests) [11.00ms]\n"
+	},
+	"zero-bun-only-skipped": {
+		"sha256": "3f83fb88ba94260995fc421469f235ee69359e345fe88cfb7d813f942479a7a8",
+		"category": "zero",
+		"runner": "bun",
+		"accepted": false,
+		"output": "bun test v1.4.5 (a7733435c)\n\n[stderr]\n\nmath.test.js:\n(skip) only skipped\n\n 0 pass\n 1 skip\n 0 fail\nRan 1 test across 1 file. [10.00ms]\n"
+	},
+	"zero-node-empty-file": {
+		"sha256": "29659fac0687a6cf7d34aca75c23ab571a2d3f545fc7b71a4c66cb0b55263f2f",
+		"category": "zero",
+		"runner": "node",
+		"accepted": true,
+		"output": "\u2714 empty.test.js (50.828512ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 70.02\n"
+	},
+	"zero-node-filter-no-match": {
+		"sha256": "11ce95bf36feeda3e4a063128f199bf7d2bedd0f5c30eec80267c0d091b4e601",
+		"category": "zero",
+		"runner": "node",
+		"accepted": true,
+		"output": "\u2714 math.test.js (84.516506ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 98.319033\n"
+	}
+}
