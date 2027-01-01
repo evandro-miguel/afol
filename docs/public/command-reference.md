@@ -29,9 +29,12 @@ afol c
 `qt` is the 1-hop micro path (create → start → one verify → done → close).
 `n` → `st` → `d -x` → `c` is the governed path. `d -x` / `done --test` is the
 agent-facing default: argv-only verification plus observed evidence, no shell
-parsing. `true`, `:`, and other shell no-ops cannot authorize done. Missing
-`-x` is rejected. `done --test-shell` is local-operator-only; never use it for
-agent or remote/provider execution.
+parsing. Unquoted shell operators (`&&`, `||`, `|`, `;`, `>`, `<`) and leading
+`cd`, `export`, or `source` are refused before execution; repeat `-x` once per
+ordered step. Operators inside quotes remain argv content. `true`, `:`, and
+other shell no-ops cannot authorize done. Missing `-x` is rejected.
+`done --test-shell` is local-operator-only; never use it for agent or
+remote/provider execution.
 
 `e` is diagnostic only (a separate evidence receipt without completing). Do not
 teach `e` on the happy path. CI requires an explicit `-S <session-id>` or

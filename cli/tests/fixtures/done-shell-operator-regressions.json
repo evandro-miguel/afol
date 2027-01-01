@@ -1,0 +1,24 @@
+{
+	"schema_version": "done_shell_operator_regressions_v1",
+	"purpose": "Frozen synthetic shapes of real argv-mode verification failures; no private project names or content.",
+	"cases": [
+		{
+			"id": "synthetic-export-chain",
+			"command": "export PATH=\"/tmp/synthetic-toolchain/bin:$PATH\" && bunx vitest run tests/smoke.test.ts && bunx eslint src",
+			"expected_refusal": "unquoted shell operator '&&'",
+			"safe_repair": "--test-shell"
+		},
+		{
+			"id": "synthetic-cd-chain",
+			"command": "cd alpha && python3 tools/static_check.py && cd .. && git diff --check",
+			"expected_refusal": "unquoted shell operator '&&'",
+			"safe_repair": "--test-shell"
+		},
+		{
+			"id": "synthetic-two-step-false-pass",
+			"command": "python3 tools/first_pass.py && python3 tools/second_fail.py",
+			"expected_refusal": "unquoted shell operator '&&'",
+			"safe_repair": "repeated --test"
+		}
+	]
+}

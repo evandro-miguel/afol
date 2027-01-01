@@ -69,7 +69,7 @@ import {
 	parseNewArgs,
 	parseSessionTaskArgs,
 	parseVerifyArgs,
-	peekDoneTaskIdFromArgv,
+	peekDoneTaskIdsFromArgv,
 } from "./workbench/args";
 import {
 	formatHintLine,
@@ -1041,10 +1041,10 @@ function doneRecoveryData(
 		argv?: readonly string[];
 	},
 ): DoneRecoveryData {
-	const peekedTaskId =
-		parsed === undefined ? peekDoneTaskIdFromArgv(options.argv ?? []) : null;
-	const taskIds = parsed?.taskIds ?? (peekedTaskId ? [peekedTaskId] : []);
-	const taskId = parsed?.taskId ?? taskIds[0] ?? peekedTaskId ?? null;
+	const peekedTaskIds =
+		parsed === undefined ? peekDoneTaskIdsFromArgv(options.argv ?? []) : [];
+	const taskIds = parsed?.taskIds ?? peekedTaskIds;
+	const taskId = parsed?.taskId ?? taskIds[0] ?? null;
 	return {
 		session: parsed?.session ?? null,
 		task_id: taskId,
