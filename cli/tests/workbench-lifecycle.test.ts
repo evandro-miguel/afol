@@ -1492,12 +1492,14 @@ describe("workbench lifecycle service", () => {
 		}
 	});
 
-	test("done keeps --test non-shell", () => {
+	test("done refuses shell operators in argv-only --test", () => {
 		const root = mkRoot("done-test-non-shell");
 		try {
 			writeCliProjectContract(root);
 			const created = newWorkstream(root, "done-test-non-shell");
 			startTask(root, { session: created.session, taskId: "T-01" });
+			const taskBefore = readFileSync(created.taskPath, "utf8");
+			const evidenceBefore = readFileSync(created.evidencePath, "utf8");
 			const proc = runKernel(root, [
 				"done",
 				"--session",
@@ -1506,6 +1508,113 @@ describe("workbench lifecycle service", () => {
 				"T-01",
 				"--test",
 				"true && false",
+				"--json",
+			]);
+
+			expect(proc.status).toBe(2);
+			const payload = parseEnvelope(proc.stdout as string);
+			expect(payload).toMatchObject({
+				schema: "afol.result/v1",
+				ok: false,
+				action: "workbench.done",
+				exit_code: 2,
+			});
+			expect(payload.error).toMatchObject({
+				code: "workbench.invalid_arguments",
+			});
+			expect(
+				String((payload.error as { message?: unknown }).message),
+			).toContain("unquoted shell operator '&&'");
+			expect(
+				String((payload.error as { message?: unknown }).message),
+			).toContain('-x "<step 1>" -x "<step 2>"');
+			expect(
+				String((payload.error as { message?: unknown }).message),
+			).toContain('--test-shell "<cmd>"');
+			expect(payload.data).toMatchObject({
+				task_id: "T-01",
+				task_ids: ["T-01"],
+				failed_step: "parse",
+				status: "failed",
+				evidence_ids: [],
+			});
+			expect(readFileSync(created.taskPath, "utf8")).toBe(taskBefore);
+			expect(readFileSync(created.evidencePath, "utf8")).toBe(evidenceBefore);
+			expect(
+				existsSync(join(created.sessionDir, ".verification-runs.jsonl")),
+			).toBe(false);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("done refusal applies before batch verification without state or evidence", () => {
+		const root = mkRoot("done-test-batch-refusal");
+		try {
+			writeCliProjectContract(root);
+			const created = newWorkstream(root, "done-test-batch-refusal", {
+				tasks: ["first", "second"],
+				noSpecRequiredReason: "fixture",
+			});
+			startTask(root, { session: created.session, taskId: "T-01" });
+			startTask(root, { session: created.session, taskId: "T-02" });
+			const taskBefore = readFileSync(created.taskPath, "utf8");
+			const evidenceBefore = readFileSync(created.evidencePath, "utf8");
+			const proc = runKernel(root, [
+				"done",
+				"--session",
+				created.session,
+				"T-01..T-02",
+				"--test",
+				"true && false",
+				"--json",
+			]);
+
+			expect(proc.status).toBe(2);
+			const payload = parseEnvelope(proc.stdout as string);
+			expect(payload).toMatchObject({
+				schema: "afol.result/v1",
+				ok: false,
+				action: "workbench.done",
+				exit_code: 2,
+			});
+			expect(payload.error).toMatchObject({
+				code: "workbench.invalid_arguments",
+			});
+			expect(payload.data).toMatchObject({
+				task_id: "T-01",
+				task_ids: ["T-01", "T-02"],
+				failed_step: "parse",
+				status: "failed",
+				evidence_ids: [],
+			});
+			expect(readFileSync(created.taskPath, "utf8")).toBe(taskBefore);
+			expect(readFileSync(created.taskPath, "utf8")).toContain(
+				"| T-01 | in_progress |",
+			);
+			expect(readFileSync(created.taskPath, "utf8")).toContain(
+				"| T-02 | in_progress |",
+			);
+			expect(readFileSync(created.evidencePath, "utf8")).toBe(evidenceBefore);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("done executes quoted operators as argv content", () => {
+		const root = mkRoot("done-test-quoted-operator");
+		try {
+			writeCliProjectContract(root);
+			const created = newWorkstream(root, "done-test-quoted-operator");
+			startTask(root, { session: created.session, taskId: "T-01" });
+			const proc = runKernel(root, [
+				"done",
+				"--session",
+				created.session,
+				"--task-id",
+				"T-01",
+				"--test",
+				"bun -e 'console.log(1 | 2)'",
 				"--json",
 			]);
 
