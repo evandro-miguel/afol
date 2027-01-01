@@ -2641,7 +2641,10 @@ export function doneTask(
 				const label = evidenceId ?? "latest evidence";
 				if (evidenceProvenance === "declared") {
 					evidenceRejection = "declared_not_observed";
-					evidenceReason = `${label} is declared, not observed`;
+					const declaredCount = entries.filter(
+						(entry) => entry.provenance === "declared",
+					).length;
+					evidenceReason = `${label} is declared, not observed: ${declaredCount} declared note${declaredCount === 1 ? "" : "s"} found; AFOL has to run the check itself`;
 				} else if (evidenceProvenance !== "observed") {
 					evidenceRejection = "provenance_not_observed";
 					evidenceReason = `${label} has no observed provenance`;
