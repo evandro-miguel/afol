@@ -69,6 +69,8 @@ afol d T-01 -x "test -d .afol"
 afol c
 ```
 
+Close after the last edit, then make one commit with code and `.afol` together.
+
 During work, record only decisions and evidence that another agent needs to continue safely. Keep
 implementation details in code, tests, and focused docs. `afol evidence` is diagnostic, not a
 required step before completion. Do not mark work complete from intention alone; evidence must name
