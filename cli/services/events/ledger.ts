@@ -196,6 +196,41 @@ export function resolveEventLedgerPath(root: string): string {
 	return resolved.value.path;
 }
 
+export type EventLedgerMeasuredUsage = {
+	bytes: number;
+	lines: number;
+	line_count_exact: boolean;
+};
+
+/**
+ * Measure append-limit usage without parsing or validating ledger records.
+ * `requiredLines` lets callers skip the physical line scan when even a file of
+ * one-byte lines could not violate that line reserve.
+ */
+export function measureEventLedgerUsage(
+	root: string,
+	requiredLines = 0,
+): EventLedgerMeasuredUsage {
+	const path = resolveEventLedgerPath(root);
+	const before = assertSafeSourceFile(path, EVENT_LEDGER_LABEL);
+	if (!before) return { bytes: 0, lines: 0, line_count_exact: true };
+	const fd = openSync(path, safeOpenFlags(fsConstants.O_RDONLY));
+	try {
+		const opened = fstatSync(fd);
+		verifyOpenedTarget(path, opened);
+		const bytes = Number(opened.size);
+		const needsLineCount = bytes + requiredLines > EVENT_LEDGER_LIMITS.maxLines;
+		const lines = needsLineCount ? countLfBytes(fd, bytes) : 0;
+		const after = fstatSync(fd);
+		verifyOpenedTarget(path, after);
+		if (!sameSnapshot(opened, after))
+			throw new Error("event ledger target changed during usage measurement");
+		return { bytes, lines, line_count_exact: needsLineCount };
+	} finally {
+		closeSync(fd);
+	}
+}
+
 function verifyOpenedTarget(
 	path: string,
 	opened: ReturnType<typeof fstatSync>,
@@ -214,7 +249,7 @@ function hasLfTail(fd: number, size: number): boolean {
 }
 
 function countLfBytes(fd: number, size: number): number {
-	const chunk = Buffer.allocUnsafe(Math.min(64 * 1024, Math.max(size, 1)));
+	const chunk = Buffer.allocUnsafe(Math.min(1024 * 1024, Math.max(size, 1)));
 	let offset = 0;
 	let lines = 0;
 	while (offset < size) {
@@ -227,8 +262,13 @@ function countLfBytes(fd: number, size: number): number {
 		);
 		if (bytesRead === 0)
 			throw new Error("event ledger changed during append preflight");
-		for (let index = 0; index < bytesRead; index += 1)
-			if (chunk[index] === 10) lines += 1;
+		let search = 0;
+		while (search < bytesRead) {
+			const newline = chunk.indexOf(10, search);
+			if (newline === -1 || newline >= bytesRead) break;
+			lines += 1;
+			search = newline + 1;
+		}
 		offset += bytesRead;
 	}
 	return lines;
