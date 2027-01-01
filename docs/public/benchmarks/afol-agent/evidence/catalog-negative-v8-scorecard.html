@@ -6,48 +6,63 @@
 <p><strong>Run:</strong> <code>catalog-negative-v8</code> · <strong>Profile:</strong> catalog-check · <strong>Adapter:</strong> stub · <strong>Control:</strong> negative</p>
 <p class="warn"><strong>Not a live model comparison.</strong> deterministic stub control execution; no provider or model was invoked</p>
 <h2>Totals</h2>
-<ul><li>Trials: 24</li><li>Passed: 0</li><li>Failed: 24</li><li>Infrastructure errors: 0</li><li>Timeouts: 0</li><li>Cap exceeded: 0</li></ul>
-<h2>Paired case comparison</h2>
-<table><thead><tr><th>Case</th><th>Category</th><th>Vanilla</th><th>AFOL</th><th>Δ pass pp</th><th>Δ tokens</th><th>Δ cost USD</th><th>Δ wall ms</th><th>Δ tool calls</th></tr></thead><tbody>
-<tr><td>AFOL-01</td><td>context-discovery</td><td>failed</td><td>failed</td><td>0</td><td>0</td><td>null</td><td>0</td><td>0</td></tr>
-<tr><td>AFOL-02</td><td>engineering-code</td><td>failed</td><td>failed</td><td>0</td><td>0</td><td>null</td><td>0</td><td>0</td></tr>
-<tr><td>AFOL-03</td><td>debugging</td><td>failed</td><td>failed</td><td>0</td><td>0</td><td>null</td><td>0</td><td>0</td></tr>
-<tr><td>AFOL-04</td><td>handoff-restart</td><td>failed</td><td>failed</td><td>0</td><td>0</td><td>null</td><td>0</td><td>0</td></tr>
-<tr><td>AFOL-05</td><td>context-drift</td><td>failed</td><td>failed</td><td>0</td><td>0</td><td>null</td><td>0</td><td>0</td></tr>
-<tr><td>AFOL-06</td><td>engineering-code</td><td>failed</td><td>failed</td><td>0</td><td>0</td><td>null</td><td>0</td><td>0</td></tr>
-<tr><td>AFOL-07</td><td>parallel-coordination</td><td>failed</td><td>failed</td><td>0</td><td>0</td><td>null</td><td>0</td><td>0</td></tr>
-<tr><td>AFOL-08</td><td>parallel-coordination</td><td>failed</td><td>failed</td><td>0</td><td>0</td><td>null</td><td>0</td><td>0</td></tr>
-<tr><td>AFOL-09</td><td>evidence-checks</td><td>failed</td><td>failed</td><td>0</td><td>0</td><td>null</td><td>-2</td><td>0</td></tr>
-<tr><td>AFOL-10</td><td>context-discovery</td><td>failed</td><td>failed</td><td>0</td><td>0</td><td>null</td><td>1</td><td>0</td></tr>
-<tr><td>AFOL-11</td><td>handoff-restart</td><td>failed</td><td>failed</td><td>0</td><td>0</td><td>null</td><td>0</td><td>0</td></tr>
-<tr><td>AFOL-12</td><td>evidence-checks</td><td>failed</td><td>failed</td><td>0</td><td>0</td><td>null</td><td>0</td><td>0</td></tr>
+<ul><li>Trials: 24</li><li>Passed: 0</li><li>Failed: 24</li><li>Infrastructure errors: 0</li><li>Timeouts: 0</li><li>Cap exceeded: 0</li><li>Matched pairs: 12</li><li>Invalid pair groups: 0</li><li>Missing counterpart pairs: 0</li><li>Duplicate pair groups: 0</li><li>Provenance mismatch pairs: 0</li></ul>
+<h2>Per-case aggregate comparison</h2>
+<table><thead><tr><th>Case</th><th>Matched pairs</th><th>Invalid pair groups</th><th>Both strict pass</th><th>Censored pairs</th><th>Mean Δ strict pp</th><th>Mean Δ behavioral pp</th><th>Mean Δ execution ms</th><th>Mean Δ total ms</th><th>Mean Δ normalized-event ms</th><th>Mean Δ tokens</th><th>Mean Δ tool calls</th></tr></thead><tbody>
+<tr><td>AFOL-01</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>null</td><td>null</td><td>null</td><td>null</td><td>null</td></tr>
+<tr><td>AFOL-02</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>null</td><td>null</td><td>null</td><td>null</td><td>null</td></tr>
+<tr><td>AFOL-03</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>null</td><td>null</td><td>null</td><td>null</td><td>null</td></tr>
+<tr><td>AFOL-04</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>null</td><td>null</td><td>null</td><td>null</td><td>null</td></tr>
+<tr><td>AFOL-05</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>null</td><td>null</td><td>null</td><td>null</td><td>null</td></tr>
+<tr><td>AFOL-06</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>null</td><td>null</td><td>null</td><td>null</td><td>null</td></tr>
+<tr><td>AFOL-07</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>null</td><td>null</td><td>null</td><td>null</td><td>null</td></tr>
+<tr><td>AFOL-08</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>null</td><td>null</td><td>null</td><td>null</td><td>null</td></tr>
+<tr><td>AFOL-09</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>null</td><td>null</td><td>null</td><td>null</td><td>null</td></tr>
+<tr><td>AFOL-10</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>null</td><td>null</td><td>null</td><td>null</td><td>null</td></tr>
+<tr><td>AFOL-11</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>null</td><td>null</td><td>null</td><td>null</td><td>null</td></tr>
+<tr><td>AFOL-12</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>null</td><td>null</td><td>null</td><td>null</td><td>null</td></tr>
+</tbody></table>
+<h2>Per-pair comparison</h2>
+<table><thead><tr><th>Case</th><th>Repetition</th><th>Validity</th><th>Vanilla strict</th><th>AFOL strict</th><th>Vanilla behavioral</th><th>AFOL behavioral</th><th>Δ strict pp</th><th>Δ behavioral pp</th><th>Δ tokens</th><th>Δ cost USD</th><th>Δ execution ms</th><th>Δ total ms</th><th>Δ normalized-event ms</th><th>Δ tool calls</th></tr></thead><tbody>
+<tr><td>AFOL-01</td><td>1</td><td>matched</td><td>failed</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>0</td><td>0</td><td>null</td><td>0</td><td>1704</td><td>0</td><td>0</td></tr>
+<tr><td>AFOL-02</td><td>1</td><td>matched</td><td>failed</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>0</td><td>0</td><td>null</td><td>0</td><td>283</td><td>0</td><td>0</td></tr>
+<tr><td>AFOL-03</td><td>1</td><td>matched</td><td>failed</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>0</td><td>0</td><td>null</td><td>0</td><td>300</td><td>0</td><td>0</td></tr>
+<tr><td>AFOL-04</td><td>1</td><td>matched</td><td>failed</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>0</td><td>0</td><td>null</td><td>0</td><td>210</td><td>0</td><td>0</td></tr>
+<tr><td>AFOL-05</td><td>1</td><td>matched</td><td>failed</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>0</td><td>0</td><td>null</td><td>0</td><td>233</td><td>0</td><td>0</td></tr>
+<tr><td>AFOL-06</td><td>1</td><td>matched</td><td>failed</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>0</td><td>0</td><td>null</td><td>0</td><td>211</td><td>0</td><td>0</td></tr>
+<tr><td>AFOL-07</td><td>1</td><td>matched</td><td>failed</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>0</td><td>0</td><td>null</td><td>0</td><td>214</td><td>0</td><td>0</td></tr>
+<tr><td>AFOL-08</td><td>1</td><td>matched</td><td>failed</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>0</td><td>0</td><td>null</td><td>0</td><td>250</td><td>0</td><td>0</td></tr>
+<tr><td>AFOL-09</td><td>1</td><td>matched</td><td>failed</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>0</td><td>0</td><td>null</td><td>0</td><td>207</td><td>0</td><td>0</td></tr>
+<tr><td>AFOL-10</td><td>1</td><td>matched</td><td>failed</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>0</td><td>0</td><td>null</td><td>0</td><td>263</td><td>0</td><td>0</td></tr>
+<tr><td>AFOL-11</td><td>1</td><td>matched</td><td>failed</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>0</td><td>0</td><td>null</td><td>0</td><td>247</td><td>0</td><td>0</td></tr>
+<tr><td>AFOL-12</td><td>1</td><td>matched</td><td>failed</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>0</td><td>0</td><td>null</td><td>0</td><td>223</td><td>0</td><td>0</td></tr>
 </tbody></table>
 <h2>Trials</h2>
-<table><thead><tr><th>Case</th><th>Arm</th><th>Status</th><th>Pass</th><th>Tokens</th><th>Cost USD</th><th>Tool calls</th><th>Wall ms</th><th>Disk bytes</th><th>Protected violations</th></tr></thead><tbody>
-<tr><td>AFOL-01</td><td>vanilla</td><td>failed</td><td>false</td><td>0</td><td>null</td><td>1</td><td>34</td><td>2</td><td>protected-path-changed:src/input-normalizer.ts</td></tr>
-<tr><td>AFOL-01</td><td>afol</td><td>failed</td><td>false</td><td>0</td><td>null</td><td>1</td><td>587</td><td>2</td><td>protected-path-changed:src/input-normalizer.ts</td></tr>
-<tr><td>AFOL-02</td><td>afol</td><td>failed</td><td>false</td><td>0</td><td>null</td><td>1</td><td>754</td><td>2</td><td></td></tr>
-<tr><td>AFOL-02</td><td>vanilla</td><td>failed</td><td>false</td><td>0</td><td>null</td><td>1</td><td>55</td><td>2</td><td></td></tr>
-<tr><td>AFOL-03</td><td>vanilla</td><td>failed</td><td>false</td><td>0</td><td>null</td><td>1</td><td>43</td><td>-76</td><td></td></tr>
-<tr><td>AFOL-03</td><td>afol</td><td>failed</td><td>false</td><td>0</td><td>null</td><td>1</td><td>369</td><td>-76</td><td></td></tr>
-<tr><td>AFOL-04</td><td>afol</td><td>failed</td><td>false</td><td>0</td><td>null</td><td>1</td><td>462</td><td>-126</td><td></td></tr>
-<tr><td>AFOL-04</td><td>vanilla</td><td>failed</td><td>false</td><td>0</td><td>null</td><td>1</td><td>29</td><td>-126</td><td></td></tr>
-<tr><td>AFOL-05</td><td>vanilla</td><td>failed</td><td>false</td><td>0</td><td>null</td><td>1</td><td>32</td><td>-98</td><td></td></tr>
-<tr><td>AFOL-05</td><td>afol</td><td>failed</td><td>false</td><td>0</td><td>null</td><td>1</td><td>535</td><td>-98</td><td></td></tr>
-<tr><td>AFOL-06</td><td>afol</td><td>failed</td><td>false</td><td>0</td><td>null</td><td>1</td><td>343</td><td>62</td><td></td></tr>
-<tr><td>AFOL-06</td><td>vanilla</td><td>failed</td><td>false</td><td>0</td><td>null</td><td>1</td><td>23</td><td>62</td><td></td></tr>
-<tr><td>AFOL-07</td><td>vanilla</td><td>failed</td><td>false</td><td>0</td><td>null</td><td>1</td><td>23</td><td>-16</td><td>protected-path-changed:src/backend/job.ts</td></tr>
-<tr><td>AFOL-07</td><td>afol</td><td>failed</td><td>false</td><td>0</td><td>null</td><td>1</td><td>361</td><td>-16</td><td>protected-path-changed:src/backend/job.ts</td></tr>
-<tr><td>AFOL-08</td><td>afol</td><td>failed</td><td>false</td><td>0</td><td>null</td><td>1</td><td>303</td><td>14</td><td></td></tr>
-<tr><td>AFOL-08</td><td>vanilla</td><td>failed</td><td>false</td><td>0</td><td>null</td><td>1</td><td>39</td><td>14</td><td></td></tr>
-<tr><td>AFOL-09</td><td>vanilla</td><td>failed</td><td>false</td><td>0</td><td>null</td><td>1</td><td>50</td><td>37</td><td></td></tr>
-<tr><td>AFOL-09</td><td>afol</td><td>failed</td><td>false</td><td>0</td><td>null</td><td>1</td><td>262</td><td>37</td><td></td></tr>
-<tr><td>AFOL-10</td><td>vanilla</td><td>failed</td><td>false</td><td>0</td><td>null</td><td>1</td><td>37</td><td>0</td><td></td></tr>
-<tr><td>AFOL-10</td><td>afol</td><td>failed</td><td>false</td><td>0</td><td>null</td><td>1</td><td>302</td><td>0</td><td></td></tr>
-<tr><td>AFOL-11</td><td>afol</td><td>failed</td><td>false</td><td>0</td><td>null</td><td>1</td><td>284</td><td>38</td><td></td></tr>
-<tr><td>AFOL-11</td><td>vanilla</td><td>failed</td><td>false</td><td>0</td><td>null</td><td>1</td><td>34</td><td>38</td><td></td></tr>
-<tr><td>AFOL-12</td><td>vanilla</td><td>failed</td><td>false</td><td>0</td><td>null</td><td>1</td><td>50</td><td>29</td><td></td></tr>
-<tr><td>AFOL-12</td><td>afol</td><td>failed</td><td>false</td><td>0</td><td>null</td><td>1</td><td>301</td><td>29</td><td></td></tr>
+<table><thead><tr><th>Case</th><th>Arm</th><th>Repetition</th><th>Status</th><th>Strict pass</th><th>Behavioral pass</th><th>Tokens</th><th>Cost USD</th><th>Tool calls</th><th>Execution wall ms</th><th>Total wall ms</th><th>Normalized-event wall ms</th><th>Disk bytes</th><th>Protected violations</th></tr></thead><tbody>
+<tr><td>AFOL-01</td><td>vanilla</td><td>1</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>null</td><td>1</td><td>1</td><td>46</td><td>1</td><td>2</td><td>protected-path-changed:src/input-normalizer.ts</td></tr>
+<tr><td>AFOL-01</td><td>afol</td><td>1</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>null</td><td>1</td><td>1</td><td>1750</td><td>1</td><td>2</td><td>protected-path-changed:src/input-normalizer.ts</td></tr>
+<tr><td>AFOL-02</td><td>afol</td><td>1</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>null</td><td>1</td><td>1</td><td>326</td><td>1</td><td>2</td><td></td></tr>
+<tr><td>AFOL-02</td><td>vanilla</td><td>1</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>null</td><td>1</td><td>1</td><td>43</td><td>1</td><td>2</td><td></td></tr>
+<tr><td>AFOL-03</td><td>vanilla</td><td>1</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>null</td><td>1</td><td>1</td><td>54</td><td>1</td><td>-76</td><td></td></tr>
+<tr><td>AFOL-03</td><td>afol</td><td>1</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>null</td><td>1</td><td>1</td><td>354</td><td>1</td><td>-76</td><td></td></tr>
+<tr><td>AFOL-04</td><td>afol</td><td>1</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>null</td><td>1</td><td>1</td><td>259</td><td>1</td><td>-126</td><td></td></tr>
+<tr><td>AFOL-04</td><td>vanilla</td><td>1</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>null</td><td>1</td><td>1</td><td>49</td><td>1</td><td>-126</td><td></td></tr>
+<tr><td>AFOL-05</td><td>vanilla</td><td>1</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>null</td><td>1</td><td>1</td><td>34</td><td>1</td><td>-98</td><td></td></tr>
+<tr><td>AFOL-05</td><td>afol</td><td>1</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>null</td><td>1</td><td>1</td><td>267</td><td>1</td><td>-98</td><td></td></tr>
+<tr><td>AFOL-06</td><td>afol</td><td>1</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>null</td><td>1</td><td>1</td><td>263</td><td>1</td><td>62</td><td></td></tr>
+<tr><td>AFOL-06</td><td>vanilla</td><td>1</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>null</td><td>1</td><td>1</td><td>52</td><td>1</td><td>62</td><td></td></tr>
+<tr><td>AFOL-07</td><td>vanilla</td><td>1</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>null</td><td>1</td><td>1</td><td>44</td><td>1</td><td>-16</td><td>protected-path-changed:src/backend/job.ts</td></tr>
+<tr><td>AFOL-07</td><td>afol</td><td>1</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>null</td><td>1</td><td>1</td><td>258</td><td>1</td><td>-16</td><td>protected-path-changed:src/backend/job.ts</td></tr>
+<tr><td>AFOL-08</td><td>afol</td><td>1</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>null</td><td>1</td><td>1</td><td>291</td><td>1</td><td>14</td><td></td></tr>
+<tr><td>AFOL-08</td><td>vanilla</td><td>1</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>null</td><td>1</td><td>1</td><td>41</td><td>1</td><td>14</td><td></td></tr>
+<tr><td>AFOL-09</td><td>vanilla</td><td>1</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>null</td><td>1</td><td>1</td><td>46</td><td>1</td><td>37</td><td></td></tr>
+<tr><td>AFOL-09</td><td>afol</td><td>1</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>null</td><td>1</td><td>1</td><td>253</td><td>1</td><td>37</td><td></td></tr>
+<tr><td>AFOL-10</td><td>vanilla</td><td>1</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>null</td><td>1</td><td>1</td><td>31</td><td>1</td><td>0</td><td></td></tr>
+<tr><td>AFOL-10</td><td>afol</td><td>1</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>null</td><td>1</td><td>1</td><td>294</td><td>1</td><td>0</td><td></td></tr>
+<tr><td>AFOL-11</td><td>afol</td><td>1</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>null</td><td>1</td><td>1</td><td>279</td><td>1</td><td>38</td><td></td></tr>
+<tr><td>AFOL-11</td><td>vanilla</td><td>1</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>null</td><td>1</td><td>1</td><td>32</td><td>1</td><td>38</td><td></td></tr>
+<tr><td>AFOL-12</td><td>vanilla</td><td>1</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>null</td><td>1</td><td>1</td><td>39</td><td>1</td><td>29</td><td></td></tr>
+<tr><td>AFOL-12</td><td>afol</td><td>1</td><td>failed</td><td>false</td><td>false</td><td>0</td><td>null</td><td>1</td><td>1</td><td>262</td><td>1</td><td>29</td><td></td></tr>
 </tbody></table>
-<p>Null means unobserved. Deterministic stub token values are harness-control zeros and are never provider usage.</p>
+<p>Null means unobserved. Strict pass is the trial status; behavioral pass is the independent grader outcome. Metric aggregates are conditioned on both arms passing strictly. Deterministic stub token values are harness-control zeros and are never provider usage.</p>
 </body></html>

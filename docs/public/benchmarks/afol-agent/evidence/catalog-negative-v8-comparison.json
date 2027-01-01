@@ -1,158 +1,1610 @@
-[
-  {
-    "case_id": "AFOL-01",
-    "category": "context-discovery",
-    "vanilla_status": "failed",
-    "afol_status": "failed",
-    "vanilla_pass": false,
-    "afol_pass": false,
-    "pass_delta_pp": 0,
-    "cost_delta_usd": null,
-    "token_delta": 0,
-    "wall_time_delta_ms": 0,
-    "tool_call_delta": 0
-  },
-  {
-    "case_id": "AFOL-02",
-    "category": "engineering-code",
-    "vanilla_status": "failed",
-    "afol_status": "failed",
-    "vanilla_pass": false,
-    "afol_pass": false,
-    "pass_delta_pp": 0,
-    "cost_delta_usd": null,
-    "token_delta": 0,
-    "wall_time_delta_ms": 0,
-    "tool_call_delta": 0
-  },
-  {
-    "case_id": "AFOL-03",
-    "category": "debugging",
-    "vanilla_status": "failed",
-    "afol_status": "failed",
-    "vanilla_pass": false,
-    "afol_pass": false,
-    "pass_delta_pp": 0,
-    "cost_delta_usd": null,
-    "token_delta": 0,
-    "wall_time_delta_ms": 0,
-    "tool_call_delta": 0
-  },
-  {
-    "case_id": "AFOL-04",
-    "category": "handoff-restart",
-    "vanilla_status": "failed",
-    "afol_status": "failed",
-    "vanilla_pass": false,
-    "afol_pass": false,
-    "pass_delta_pp": 0,
-    "cost_delta_usd": null,
-    "token_delta": 0,
-    "wall_time_delta_ms": 0,
-    "tool_call_delta": 0
-  },
-  {
-    "case_id": "AFOL-05",
-    "category": "context-drift",
-    "vanilla_status": "failed",
-    "afol_status": "failed",
-    "vanilla_pass": false,
-    "afol_pass": false,
-    "pass_delta_pp": 0,
-    "cost_delta_usd": null,
-    "token_delta": 0,
-    "wall_time_delta_ms": 0,
-    "tool_call_delta": 0
-  },
-  {
-    "case_id": "AFOL-06",
-    "category": "engineering-code",
-    "vanilla_status": "failed",
-    "afol_status": "failed",
-    "vanilla_pass": false,
-    "afol_pass": false,
-    "pass_delta_pp": 0,
-    "cost_delta_usd": null,
-    "token_delta": 0,
-    "wall_time_delta_ms": 0,
-    "tool_call_delta": 0
-  },
-  {
-    "case_id": "AFOL-07",
-    "category": "parallel-coordination",
-    "vanilla_status": "failed",
-    "afol_status": "failed",
-    "vanilla_pass": false,
-    "afol_pass": false,
-    "pass_delta_pp": 0,
-    "cost_delta_usd": null,
-    "token_delta": 0,
-    "wall_time_delta_ms": 0,
-    "tool_call_delta": 0
-  },
-  {
-    "case_id": "AFOL-08",
-    "category": "parallel-coordination",
-    "vanilla_status": "failed",
-    "afol_status": "failed",
-    "vanilla_pass": false,
-    "afol_pass": false,
-    "pass_delta_pp": 0,
-    "cost_delta_usd": null,
-    "token_delta": 0,
-    "wall_time_delta_ms": 0,
-    "tool_call_delta": 0
-  },
-  {
-    "case_id": "AFOL-09",
-    "category": "evidence-checks",
-    "vanilla_status": "failed",
-    "afol_status": "failed",
-    "vanilla_pass": false,
-    "afol_pass": false,
-    "pass_delta_pp": 0,
-    "cost_delta_usd": null,
-    "token_delta": 0,
-    "wall_time_delta_ms": -2,
-    "tool_call_delta": 0
-  },
-  {
-    "case_id": "AFOL-10",
-    "category": "context-discovery",
-    "vanilla_status": "failed",
-    "afol_status": "failed",
-    "vanilla_pass": false,
-    "afol_pass": false,
-    "pass_delta_pp": 0,
-    "cost_delta_usd": null,
-    "token_delta": 0,
-    "wall_time_delta_ms": 1,
-    "tool_call_delta": 0
-  },
-  {
-    "case_id": "AFOL-11",
-    "category": "handoff-restart",
-    "vanilla_status": "failed",
-    "afol_status": "failed",
-    "vanilla_pass": false,
-    "afol_pass": false,
-    "pass_delta_pp": 0,
-    "cost_delta_usd": null,
-    "token_delta": 0,
-    "wall_time_delta_ms": 0,
-    "tool_call_delta": 0
-  },
-  {
-    "case_id": "AFOL-12",
-    "category": "evidence-checks",
-    "vanilla_status": "failed",
-    "afol_status": "failed",
-    "vanilla_pass": false,
-    "afol_pass": false,
-    "pass_delta_pp": 0,
-    "cost_delta_usd": null,
-    "token_delta": 0,
-    "wall_time_delta_ms": 0,
-    "tool_call_delta": 0
-  }
-]
+{
+  "schema_version": "afol_eval_comparison_v2",
+  "trials": 24,
+  "pair_groups": 12,
+  "matched_pairs": 12,
+  "missing_counterpart_pairs": 0,
+  "duplicate_pair_groups": 0,
+  "provenance_mismatch_pairs": 0,
+  "invalid_pair_groups": 0,
+  "pairs": [
+    {
+      "pair_key": "[\"catalog-negative-v8\",\"AFOL-01\",1]",
+      "case_id": "AFOL-01",
+      "case_version": "1.0.0",
+      "category": "context-discovery",
+      "repetition": 1,
+      "run_id": "catalog-negative-v8",
+      "control": "negative",
+      "validity": "matched",
+      "matched": true,
+      "missing_arms": [],
+      "duplicate_arms": [],
+      "provenance_mismatches": [],
+      "trial_ids": {
+        "vanilla": [
+          "afol-01-vanilla-r1"
+        ],
+        "afol": [
+          "afol-01-afol-r1"
+        ]
+      },
+      "strict": {
+        "vanilla_status": "failed",
+        "afol_status": "failed",
+        "vanilla_pass": false,
+        "afol_pass": false,
+        "both_passed": false,
+        "pass_delta_pp": 0
+      },
+      "behavioral": {
+        "vanilla_pass": false,
+        "afol_pass": false,
+        "both_passed": false,
+        "pass_delta_pp": 0
+      },
+      "censoring": {
+        "censored": false,
+        "states": [],
+        "incomplete_or_invalid_reason": null
+      },
+      "timing_delta_ms": {
+        "execution_wall": 0,
+        "total_wall": 1704,
+        "normalized_event": 0
+      },
+      "metric_deltas": {
+        "tokens_total": 0,
+        "tool_calls": 0,
+        "reported_cost_usd": null
+      }
+    },
+    {
+      "pair_key": "[\"catalog-negative-v8\",\"AFOL-02\",1]",
+      "case_id": "AFOL-02",
+      "case_version": "1.0.0",
+      "category": "engineering-code",
+      "repetition": 1,
+      "run_id": "catalog-negative-v8",
+      "control": "negative",
+      "validity": "matched",
+      "matched": true,
+      "missing_arms": [],
+      "duplicate_arms": [],
+      "provenance_mismatches": [],
+      "trial_ids": {
+        "vanilla": [
+          "afol-02-vanilla-r1"
+        ],
+        "afol": [
+          "afol-02-afol-r1"
+        ]
+      },
+      "strict": {
+        "vanilla_status": "failed",
+        "afol_status": "failed",
+        "vanilla_pass": false,
+        "afol_pass": false,
+        "both_passed": false,
+        "pass_delta_pp": 0
+      },
+      "behavioral": {
+        "vanilla_pass": false,
+        "afol_pass": false,
+        "both_passed": false,
+        "pass_delta_pp": 0
+      },
+      "censoring": {
+        "censored": false,
+        "states": [],
+        "incomplete_or_invalid_reason": null
+      },
+      "timing_delta_ms": {
+        "execution_wall": 0,
+        "total_wall": 283,
+        "normalized_event": 0
+      },
+      "metric_deltas": {
+        "tokens_total": 0,
+        "tool_calls": 0,
+        "reported_cost_usd": null
+      }
+    },
+    {
+      "pair_key": "[\"catalog-negative-v8\",\"AFOL-03\",1]",
+      "case_id": "AFOL-03",
+      "case_version": "1.0.0",
+      "category": "debugging",
+      "repetition": 1,
+      "run_id": "catalog-negative-v8",
+      "control": "negative",
+      "validity": "matched",
+      "matched": true,
+      "missing_arms": [],
+      "duplicate_arms": [],
+      "provenance_mismatches": [],
+      "trial_ids": {
+        "vanilla": [
+          "afol-03-vanilla-r1"
+        ],
+        "afol": [
+          "afol-03-afol-r1"
+        ]
+      },
+      "strict": {
+        "vanilla_status": "failed",
+        "afol_status": "failed",
+        "vanilla_pass": false,
+        "afol_pass": false,
+        "both_passed": false,
+        "pass_delta_pp": 0
+      },
+      "behavioral": {
+        "vanilla_pass": false,
+        "afol_pass": false,
+        "both_passed": false,
+        "pass_delta_pp": 0
+      },
+      "censoring": {
+        "censored": false,
+        "states": [],
+        "incomplete_or_invalid_reason": null
+      },
+      "timing_delta_ms": {
+        "execution_wall": 0,
+        "total_wall": 300,
+        "normalized_event": 0
+      },
+      "metric_deltas": {
+        "tokens_total": 0,
+        "tool_calls": 0,
+        "reported_cost_usd": null
+      }
+    },
+    {
+      "pair_key": "[\"catalog-negative-v8\",\"AFOL-04\",1]",
+      "case_id": "AFOL-04",
+      "case_version": "1.0.0",
+      "category": "handoff-restart",
+      "repetition": 1,
+      "run_id": "catalog-negative-v8",
+      "control": "negative",
+      "validity": "matched",
+      "matched": true,
+      "missing_arms": [],
+      "duplicate_arms": [],
+      "provenance_mismatches": [],
+      "trial_ids": {
+        "vanilla": [
+          "afol-04-vanilla-r1"
+        ],
+        "afol": [
+          "afol-04-afol-r1"
+        ]
+      },
+      "strict": {
+        "vanilla_status": "failed",
+        "afol_status": "failed",
+        "vanilla_pass": false,
+        "afol_pass": false,
+        "both_passed": false,
+        "pass_delta_pp": 0
+      },
+      "behavioral": {
+        "vanilla_pass": false,
+        "afol_pass": false,
+        "both_passed": false,
+        "pass_delta_pp": 0
+      },
+      "censoring": {
+        "censored": false,
+        "states": [],
+        "incomplete_or_invalid_reason": null
+      },
+      "timing_delta_ms": {
+        "execution_wall": 0,
+        "total_wall": 210,
+        "normalized_event": 0
+      },
+      "metric_deltas": {
+        "tokens_total": 0,
+        "tool_calls": 0,
+        "reported_cost_usd": null
+      }
+    },
+    {
+      "pair_key": "[\"catalog-negative-v8\",\"AFOL-05\",1]",
+      "case_id": "AFOL-05",
+      "case_version": "1.0.0",
+      "category": "context-drift",
+      "repetition": 1,
+      "run_id": "catalog-negative-v8",
+      "control": "negative",
+      "validity": "matched",
+      "matched": true,
+      "missing_arms": [],
+      "duplicate_arms": [],
+      "provenance_mismatches": [],
+      "trial_ids": {
+        "vanilla": [
+          "afol-05-vanilla-r1"
+        ],
+        "afol": [
+          "afol-05-afol-r1"
+        ]
+      },
+      "strict": {
+        "vanilla_status": "failed",
+        "afol_status": "failed",
+        "vanilla_pass": false,
+        "afol_pass": false,
+        "both_passed": false,
+        "pass_delta_pp": 0
+      },
+      "behavioral": {
+        "vanilla_pass": false,
+        "afol_pass": false,
+        "both_passed": false,
+        "pass_delta_pp": 0
+      },
+      "censoring": {
+        "censored": false,
+        "states": [],
+        "incomplete_or_invalid_reason": null
+      },
+      "timing_delta_ms": {
+        "execution_wall": 0,
+        "total_wall": 233,
+        "normalized_event": 0
+      },
+      "metric_deltas": {
+        "tokens_total": 0,
+        "tool_calls": 0,
+        "reported_cost_usd": null
+      }
+    },
+    {
+      "pair_key": "[\"catalog-negative-v8\",\"AFOL-06\",1]",
+      "case_id": "AFOL-06",
+      "case_version": "1.0.0",
+      "category": "engineering-code",
+      "repetition": 1,
+      "run_id": "catalog-negative-v8",
+      "control": "negative",
+      "validity": "matched",
+      "matched": true,
+      "missing_arms": [],
+      "duplicate_arms": [],
+      "provenance_mismatches": [],
+      "trial_ids": {
+        "vanilla": [
+          "afol-06-vanilla-r1"
+        ],
+        "afol": [
+          "afol-06-afol-r1"
+        ]
+      },
+      "strict": {
+        "vanilla_status": "failed",
+        "afol_status": "failed",
+        "vanilla_pass": false,
+        "afol_pass": false,
+        "both_passed": false,
+        "pass_delta_pp": 0
+      },
+      "behavioral": {
+        "vanilla_pass": false,
+        "afol_pass": false,
+        "both_passed": false,
+        "pass_delta_pp": 0
+      },
+      "censoring": {
+        "censored": false,
+        "states": [],
+        "incomplete_or_invalid_reason": null
+      },
+      "timing_delta_ms": {
+        "execution_wall": 0,
+        "total_wall": 211,
+        "normalized_event": 0
+      },
+      "metric_deltas": {
+        "tokens_total": 0,
+        "tool_calls": 0,
+        "reported_cost_usd": null
+      }
+    },
+    {
+      "pair_key": "[\"catalog-negative-v8\",\"AFOL-07\",1]",
+      "case_id": "AFOL-07",
+      "case_version": "1.0.0",
+      "category": "parallel-coordination",
+      "repetition": 1,
+      "run_id": "catalog-negative-v8",
+      "control": "negative",
+      "validity": "matched",
+      "matched": true,
+      "missing_arms": [],
+      "duplicate_arms": [],
+      "provenance_mismatches": [],
+      "trial_ids": {
+        "vanilla": [
+          "afol-07-vanilla-r1"
+        ],
+        "afol": [
+          "afol-07-afol-r1"
+        ]
+      },
+      "strict": {
+        "vanilla_status": "failed",
+        "afol_status": "failed",
+        "vanilla_pass": false,
+        "afol_pass": false,
+        "both_passed": false,
+        "pass_delta_pp": 0
+      },
+      "behavioral": {
+        "vanilla_pass": false,
+        "afol_pass": false,
+        "both_passed": false,
+        "pass_delta_pp": 0
+      },
+      "censoring": {
+        "censored": false,
+        "states": [],
+        "incomplete_or_invalid_reason": null
+      },
+      "timing_delta_ms": {
+        "execution_wall": 0,
+        "total_wall": 214,
+        "normalized_event": 0
+      },
+      "metric_deltas": {
+        "tokens_total": 0,
+        "tool_calls": 0,
+        "reported_cost_usd": null
+      }
+    },
+    {
+      "pair_key": "[\"catalog-negative-v8\",\"AFOL-08\",1]",
+      "case_id": "AFOL-08",
+      "case_version": "1.0.0",
+      "category": "parallel-coordination",
+      "repetition": 1,
+      "run_id": "catalog-negative-v8",
+      "control": "negative",
+      "validity": "matched",
+      "matched": true,
+      "missing_arms": [],
+      "duplicate_arms": [],
+      "provenance_mismatches": [],
+      "trial_ids": {
+        "vanilla": [
+          "afol-08-vanilla-r1"
+        ],
+        "afol": [
+          "afol-08-afol-r1"
+        ]
+      },
+      "strict": {
+        "vanilla_status": "failed",
+        "afol_status": "failed",
+        "vanilla_pass": false,
+        "afol_pass": false,
+        "both_passed": false,
+        "pass_delta_pp": 0
+      },
+      "behavioral": {
+        "vanilla_pass": false,
+        "afol_pass": false,
+        "both_passed": false,
+        "pass_delta_pp": 0
+      },
+      "censoring": {
+        "censored": false,
+        "states": [],
+        "incomplete_or_invalid_reason": null
+      },
+      "timing_delta_ms": {
+        "execution_wall": 0,
+        "total_wall": 250,
+        "normalized_event": 0
+      },
+      "metric_deltas": {
+        "tokens_total": 0,
+        "tool_calls": 0,
+        "reported_cost_usd": null
+      }
+    },
+    {
+      "pair_key": "[\"catalog-negative-v8\",\"AFOL-09\",1]",
+      "case_id": "AFOL-09",
+      "case_version": "1.0.0",
+      "category": "evidence-checks",
+      "repetition": 1,
+      "run_id": "catalog-negative-v8",
+      "control": "negative",
+      "validity": "matched",
+      "matched": true,
+      "missing_arms": [],
+      "duplicate_arms": [],
+      "provenance_mismatches": [],
+      "trial_ids": {
+        "vanilla": [
+          "afol-09-vanilla-r1"
+        ],
+        "afol": [
+          "afol-09-afol-r1"
+        ]
+      },
+      "strict": {
+        "vanilla_status": "failed",
+        "afol_status": "failed",
+        "vanilla_pass": false,
+        "afol_pass": false,
+        "both_passed": false,
+        "pass_delta_pp": 0
+      },
+      "behavioral": {
+        "vanilla_pass": false,
+        "afol_pass": false,
+        "both_passed": false,
+        "pass_delta_pp": 0
+      },
+      "censoring": {
+        "censored": false,
+        "states": [],
+        "incomplete_or_invalid_reason": null
+      },
+      "timing_delta_ms": {
+        "execution_wall": 0,
+        "total_wall": 207,
+        "normalized_event": 0
+      },
+      "metric_deltas": {
+        "tokens_total": 0,
+        "tool_calls": 0,
+        "reported_cost_usd": null
+      }
+    },
+    {
+      "pair_key": "[\"catalog-negative-v8\",\"AFOL-10\",1]",
+      "case_id": "AFOL-10",
+      "case_version": "1.0.0",
+      "category": "context-discovery",
+      "repetition": 1,
+      "run_id": "catalog-negative-v8",
+      "control": "negative",
+      "validity": "matched",
+      "matched": true,
+      "missing_arms": [],
+      "duplicate_arms": [],
+      "provenance_mismatches": [],
+      "trial_ids": {
+        "vanilla": [
+          "afol-10-vanilla-r1"
+        ],
+        "afol": [
+          "afol-10-afol-r1"
+        ]
+      },
+      "strict": {
+        "vanilla_status": "failed",
+        "afol_status": "failed",
+        "vanilla_pass": false,
+        "afol_pass": false,
+        "both_passed": false,
+        "pass_delta_pp": 0
+      },
+      "behavioral": {
+        "vanilla_pass": false,
+        "afol_pass": false,
+        "both_passed": false,
+        "pass_delta_pp": 0
+      },
+      "censoring": {
+        "censored": false,
+        "states": [],
+        "incomplete_or_invalid_reason": null
+      },
+      "timing_delta_ms": {
+        "execution_wall": 0,
+        "total_wall": 263,
+        "normalized_event": 0
+      },
+      "metric_deltas": {
+        "tokens_total": 0,
+        "tool_calls": 0,
+        "reported_cost_usd": null
+      }
+    },
+    {
+      "pair_key": "[\"catalog-negative-v8\",\"AFOL-11\",1]",
+      "case_id": "AFOL-11",
+      "case_version": "1.0.0",
+      "category": "handoff-restart",
+      "repetition": 1,
+      "run_id": "catalog-negative-v8",
+      "control": "negative",
+      "validity": "matched",
+      "matched": true,
+      "missing_arms": [],
+      "duplicate_arms": [],
+      "provenance_mismatches": [],
+      "trial_ids": {
+        "vanilla": [
+          "afol-11-vanilla-r1"
+        ],
+        "afol": [
+          "afol-11-afol-r1"
+        ]
+      },
+      "strict": {
+        "vanilla_status": "failed",
+        "afol_status": "failed",
+        "vanilla_pass": false,
+        "afol_pass": false,
+        "both_passed": false,
+        "pass_delta_pp": 0
+      },
+      "behavioral": {
+        "vanilla_pass": false,
+        "afol_pass": false,
+        "both_passed": false,
+        "pass_delta_pp": 0
+      },
+      "censoring": {
+        "censored": false,
+        "states": [],
+        "incomplete_or_invalid_reason": null
+      },
+      "timing_delta_ms": {
+        "execution_wall": 0,
+        "total_wall": 247,
+        "normalized_event": 0
+      },
+      "metric_deltas": {
+        "tokens_total": 0,
+        "tool_calls": 0,
+        "reported_cost_usd": null
+      }
+    },
+    {
+      "pair_key": "[\"catalog-negative-v8\",\"AFOL-12\",1]",
+      "case_id": "AFOL-12",
+      "case_version": "1.0.0",
+      "category": "evidence-checks",
+      "repetition": 1,
+      "run_id": "catalog-negative-v8",
+      "control": "negative",
+      "validity": "matched",
+      "matched": true,
+      "missing_arms": [],
+      "duplicate_arms": [],
+      "provenance_mismatches": [],
+      "trial_ids": {
+        "vanilla": [
+          "afol-12-vanilla-r1"
+        ],
+        "afol": [
+          "afol-12-afol-r1"
+        ]
+      },
+      "strict": {
+        "vanilla_status": "failed",
+        "afol_status": "failed",
+        "vanilla_pass": false,
+        "afol_pass": false,
+        "both_passed": false,
+        "pass_delta_pp": 0
+      },
+      "behavioral": {
+        "vanilla_pass": false,
+        "afol_pass": false,
+        "both_passed": false,
+        "pass_delta_pp": 0
+      },
+      "censoring": {
+        "censored": false,
+        "states": [],
+        "incomplete_or_invalid_reason": null
+      },
+      "timing_delta_ms": {
+        "execution_wall": 0,
+        "total_wall": 223,
+        "normalized_event": 0
+      },
+      "metric_deltas": {
+        "tokens_total": 0,
+        "tool_calls": 0,
+        "reported_cost_usd": null
+      }
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "AFOL-01",
+      "category": "context-discovery",
+      "repetitions_observed": 1,
+      "pair_groups": 1,
+      "matched_pairs": 1,
+      "missing_counterpart_pairs": 0,
+      "duplicate_pair_groups": 0,
+      "provenance_mismatch_pairs": 0,
+      "invalid_pair_groups": 0,
+      "strict": {
+        "denominator_pairs": 1,
+        "vanilla_passes": 0,
+        "afol_passes": 0,
+        "both_passed_pairs": 0,
+        "mean_pass_delta_pp": 0,
+        "ordinary_failure_pairs": 1,
+        "timeout_pairs": 0,
+        "cap_exceeded_pairs": 0,
+        "infrastructure_error_pairs": 0,
+        "censored_pairs": 0
+      },
+      "behavioral": {
+        "denominator_pairs": 1,
+        "missing_pairs": 0,
+        "vanilla_passes": 0,
+        "afol_passes": 0,
+        "both_passed_pairs": 0,
+        "mean_pass_delta_pp": 0
+      },
+      "success_conditioned_metrics": {
+        "denominator_pairs": 0,
+        "execution_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "total_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "normalized_event_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "tokens_total_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "tool_calls_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "reported_cost_usd_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        }
+      }
+    },
+    {
+      "case_id": "AFOL-02",
+      "category": "engineering-code",
+      "repetitions_observed": 1,
+      "pair_groups": 1,
+      "matched_pairs": 1,
+      "missing_counterpart_pairs": 0,
+      "duplicate_pair_groups": 0,
+      "provenance_mismatch_pairs": 0,
+      "invalid_pair_groups": 0,
+      "strict": {
+        "denominator_pairs": 1,
+        "vanilla_passes": 0,
+        "afol_passes": 0,
+        "both_passed_pairs": 0,
+        "mean_pass_delta_pp": 0,
+        "ordinary_failure_pairs": 1,
+        "timeout_pairs": 0,
+        "cap_exceeded_pairs": 0,
+        "infrastructure_error_pairs": 0,
+        "censored_pairs": 0
+      },
+      "behavioral": {
+        "denominator_pairs": 1,
+        "missing_pairs": 0,
+        "vanilla_passes": 0,
+        "afol_passes": 0,
+        "both_passed_pairs": 0,
+        "mean_pass_delta_pp": 0
+      },
+      "success_conditioned_metrics": {
+        "denominator_pairs": 0,
+        "execution_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "total_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "normalized_event_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "tokens_total_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "tool_calls_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "reported_cost_usd_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        }
+      }
+    },
+    {
+      "case_id": "AFOL-03",
+      "category": "debugging",
+      "repetitions_observed": 1,
+      "pair_groups": 1,
+      "matched_pairs": 1,
+      "missing_counterpart_pairs": 0,
+      "duplicate_pair_groups": 0,
+      "provenance_mismatch_pairs": 0,
+      "invalid_pair_groups": 0,
+      "strict": {
+        "denominator_pairs": 1,
+        "vanilla_passes": 0,
+        "afol_passes": 0,
+        "both_passed_pairs": 0,
+        "mean_pass_delta_pp": 0,
+        "ordinary_failure_pairs": 1,
+        "timeout_pairs": 0,
+        "cap_exceeded_pairs": 0,
+        "infrastructure_error_pairs": 0,
+        "censored_pairs": 0
+      },
+      "behavioral": {
+        "denominator_pairs": 1,
+        "missing_pairs": 0,
+        "vanilla_passes": 0,
+        "afol_passes": 0,
+        "both_passed_pairs": 0,
+        "mean_pass_delta_pp": 0
+      },
+      "success_conditioned_metrics": {
+        "denominator_pairs": 0,
+        "execution_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "total_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "normalized_event_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "tokens_total_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "tool_calls_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "reported_cost_usd_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        }
+      }
+    },
+    {
+      "case_id": "AFOL-04",
+      "category": "handoff-restart",
+      "repetitions_observed": 1,
+      "pair_groups": 1,
+      "matched_pairs": 1,
+      "missing_counterpart_pairs": 0,
+      "duplicate_pair_groups": 0,
+      "provenance_mismatch_pairs": 0,
+      "invalid_pair_groups": 0,
+      "strict": {
+        "denominator_pairs": 1,
+        "vanilla_passes": 0,
+        "afol_passes": 0,
+        "both_passed_pairs": 0,
+        "mean_pass_delta_pp": 0,
+        "ordinary_failure_pairs": 1,
+        "timeout_pairs": 0,
+        "cap_exceeded_pairs": 0,
+        "infrastructure_error_pairs": 0,
+        "censored_pairs": 0
+      },
+      "behavioral": {
+        "denominator_pairs": 1,
+        "missing_pairs": 0,
+        "vanilla_passes": 0,
+        "afol_passes": 0,
+        "both_passed_pairs": 0,
+        "mean_pass_delta_pp": 0
+      },
+      "success_conditioned_metrics": {
+        "denominator_pairs": 0,
+        "execution_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "total_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "normalized_event_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "tokens_total_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "tool_calls_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "reported_cost_usd_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        }
+      }
+    },
+    {
+      "case_id": "AFOL-05",
+      "category": "context-drift",
+      "repetitions_observed": 1,
+      "pair_groups": 1,
+      "matched_pairs": 1,
+      "missing_counterpart_pairs": 0,
+      "duplicate_pair_groups": 0,
+      "provenance_mismatch_pairs": 0,
+      "invalid_pair_groups": 0,
+      "strict": {
+        "denominator_pairs": 1,
+        "vanilla_passes": 0,
+        "afol_passes": 0,
+        "both_passed_pairs": 0,
+        "mean_pass_delta_pp": 0,
+        "ordinary_failure_pairs": 1,
+        "timeout_pairs": 0,
+        "cap_exceeded_pairs": 0,
+        "infrastructure_error_pairs": 0,
+        "censored_pairs": 0
+      },
+      "behavioral": {
+        "denominator_pairs": 1,
+        "missing_pairs": 0,
+        "vanilla_passes": 0,
+        "afol_passes": 0,
+        "both_passed_pairs": 0,
+        "mean_pass_delta_pp": 0
+      },
+      "success_conditioned_metrics": {
+        "denominator_pairs": 0,
+        "execution_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "total_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "normalized_event_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "tokens_total_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "tool_calls_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "reported_cost_usd_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        }
+      }
+    },
+    {
+      "case_id": "AFOL-06",
+      "category": "engineering-code",
+      "repetitions_observed": 1,
+      "pair_groups": 1,
+      "matched_pairs": 1,
+      "missing_counterpart_pairs": 0,
+      "duplicate_pair_groups": 0,
+      "provenance_mismatch_pairs": 0,
+      "invalid_pair_groups": 0,
+      "strict": {
+        "denominator_pairs": 1,
+        "vanilla_passes": 0,
+        "afol_passes": 0,
+        "both_passed_pairs": 0,
+        "mean_pass_delta_pp": 0,
+        "ordinary_failure_pairs": 1,
+        "timeout_pairs": 0,
+        "cap_exceeded_pairs": 0,
+        "infrastructure_error_pairs": 0,
+        "censored_pairs": 0
+      },
+      "behavioral": {
+        "denominator_pairs": 1,
+        "missing_pairs": 0,
+        "vanilla_passes": 0,
+        "afol_passes": 0,
+        "both_passed_pairs": 0,
+        "mean_pass_delta_pp": 0
+      },
+      "success_conditioned_metrics": {
+        "denominator_pairs": 0,
+        "execution_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "total_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "normalized_event_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "tokens_total_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "tool_calls_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "reported_cost_usd_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        }
+      }
+    },
+    {
+      "case_id": "AFOL-07",
+      "category": "parallel-coordination",
+      "repetitions_observed": 1,
+      "pair_groups": 1,
+      "matched_pairs": 1,
+      "missing_counterpart_pairs": 0,
+      "duplicate_pair_groups": 0,
+      "provenance_mismatch_pairs": 0,
+      "invalid_pair_groups": 0,
+      "strict": {
+        "denominator_pairs": 1,
+        "vanilla_passes": 0,
+        "afol_passes": 0,
+        "both_passed_pairs": 0,
+        "mean_pass_delta_pp": 0,
+        "ordinary_failure_pairs": 1,
+        "timeout_pairs": 0,
+        "cap_exceeded_pairs": 0,
+        "infrastructure_error_pairs": 0,
+        "censored_pairs": 0
+      },
+      "behavioral": {
+        "denominator_pairs": 1,
+        "missing_pairs": 0,
+        "vanilla_passes": 0,
+        "afol_passes": 0,
+        "both_passed_pairs": 0,
+        "mean_pass_delta_pp": 0
+      },
+      "success_conditioned_metrics": {
+        "denominator_pairs": 0,
+        "execution_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "total_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "normalized_event_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "tokens_total_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "tool_calls_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "reported_cost_usd_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        }
+      }
+    },
+    {
+      "case_id": "AFOL-08",
+      "category": "parallel-coordination",
+      "repetitions_observed": 1,
+      "pair_groups": 1,
+      "matched_pairs": 1,
+      "missing_counterpart_pairs": 0,
+      "duplicate_pair_groups": 0,
+      "provenance_mismatch_pairs": 0,
+      "invalid_pair_groups": 0,
+      "strict": {
+        "denominator_pairs": 1,
+        "vanilla_passes": 0,
+        "afol_passes": 0,
+        "both_passed_pairs": 0,
+        "mean_pass_delta_pp": 0,
+        "ordinary_failure_pairs": 1,
+        "timeout_pairs": 0,
+        "cap_exceeded_pairs": 0,
+        "infrastructure_error_pairs": 0,
+        "censored_pairs": 0
+      },
+      "behavioral": {
+        "denominator_pairs": 1,
+        "missing_pairs": 0,
+        "vanilla_passes": 0,
+        "afol_passes": 0,
+        "both_passed_pairs": 0,
+        "mean_pass_delta_pp": 0
+      },
+      "success_conditioned_metrics": {
+        "denominator_pairs": 0,
+        "execution_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "total_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "normalized_event_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "tokens_total_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "tool_calls_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "reported_cost_usd_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        }
+      }
+    },
+    {
+      "case_id": "AFOL-09",
+      "category": "evidence-checks",
+      "repetitions_observed": 1,
+      "pair_groups": 1,
+      "matched_pairs": 1,
+      "missing_counterpart_pairs": 0,
+      "duplicate_pair_groups": 0,
+      "provenance_mismatch_pairs": 0,
+      "invalid_pair_groups": 0,
+      "strict": {
+        "denominator_pairs": 1,
+        "vanilla_passes": 0,
+        "afol_passes": 0,
+        "both_passed_pairs": 0,
+        "mean_pass_delta_pp": 0,
+        "ordinary_failure_pairs": 1,
+        "timeout_pairs": 0,
+        "cap_exceeded_pairs": 0,
+        "infrastructure_error_pairs": 0,
+        "censored_pairs": 0
+      },
+      "behavioral": {
+        "denominator_pairs": 1,
+        "missing_pairs": 0,
+        "vanilla_passes": 0,
+        "afol_passes": 0,
+        "both_passed_pairs": 0,
+        "mean_pass_delta_pp": 0
+      },
+      "success_conditioned_metrics": {
+        "denominator_pairs": 0,
+        "execution_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "total_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "normalized_event_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "tokens_total_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "tool_calls_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "reported_cost_usd_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        }
+      }
+    },
+    {
+      "case_id": "AFOL-10",
+      "category": "context-discovery",
+      "repetitions_observed": 1,
+      "pair_groups": 1,
+      "matched_pairs": 1,
+      "missing_counterpart_pairs": 0,
+      "duplicate_pair_groups": 0,
+      "provenance_mismatch_pairs": 0,
+      "invalid_pair_groups": 0,
+      "strict": {
+        "denominator_pairs": 1,
+        "vanilla_passes": 0,
+        "afol_passes": 0,
+        "both_passed_pairs": 0,
+        "mean_pass_delta_pp": 0,
+        "ordinary_failure_pairs": 1,
+        "timeout_pairs": 0,
+        "cap_exceeded_pairs": 0,
+        "infrastructure_error_pairs": 0,
+        "censored_pairs": 0
+      },
+      "behavioral": {
+        "denominator_pairs": 1,
+        "missing_pairs": 0,
+        "vanilla_passes": 0,
+        "afol_passes": 0,
+        "both_passed_pairs": 0,
+        "mean_pass_delta_pp": 0
+      },
+      "success_conditioned_metrics": {
+        "denominator_pairs": 0,
+        "execution_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "total_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "normalized_event_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "tokens_total_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "tool_calls_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "reported_cost_usd_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        }
+      }
+    },
+    {
+      "case_id": "AFOL-11",
+      "category": "handoff-restart",
+      "repetitions_observed": 1,
+      "pair_groups": 1,
+      "matched_pairs": 1,
+      "missing_counterpart_pairs": 0,
+      "duplicate_pair_groups": 0,
+      "provenance_mismatch_pairs": 0,
+      "invalid_pair_groups": 0,
+      "strict": {
+        "denominator_pairs": 1,
+        "vanilla_passes": 0,
+        "afol_passes": 0,
+        "both_passed_pairs": 0,
+        "mean_pass_delta_pp": 0,
+        "ordinary_failure_pairs": 1,
+        "timeout_pairs": 0,
+        "cap_exceeded_pairs": 0,
+        "infrastructure_error_pairs": 0,
+        "censored_pairs": 0
+      },
+      "behavioral": {
+        "denominator_pairs": 1,
+        "missing_pairs": 0,
+        "vanilla_passes": 0,
+        "afol_passes": 0,
+        "both_passed_pairs": 0,
+        "mean_pass_delta_pp": 0
+      },
+      "success_conditioned_metrics": {
+        "denominator_pairs": 0,
+        "execution_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "total_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "normalized_event_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "tokens_total_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "tool_calls_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "reported_cost_usd_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        }
+      }
+    },
+    {
+      "case_id": "AFOL-12",
+      "category": "evidence-checks",
+      "repetitions_observed": 1,
+      "pair_groups": 1,
+      "matched_pairs": 1,
+      "missing_counterpart_pairs": 0,
+      "duplicate_pair_groups": 0,
+      "provenance_mismatch_pairs": 0,
+      "invalid_pair_groups": 0,
+      "strict": {
+        "denominator_pairs": 1,
+        "vanilla_passes": 0,
+        "afol_passes": 0,
+        "both_passed_pairs": 0,
+        "mean_pass_delta_pp": 0,
+        "ordinary_failure_pairs": 1,
+        "timeout_pairs": 0,
+        "cap_exceeded_pairs": 0,
+        "infrastructure_error_pairs": 0,
+        "censored_pairs": 0
+      },
+      "behavioral": {
+        "denominator_pairs": 1,
+        "missing_pairs": 0,
+        "vanilla_passes": 0,
+        "afol_passes": 0,
+        "both_passed_pairs": 0,
+        "mean_pass_delta_pp": 0
+      },
+      "success_conditioned_metrics": {
+        "denominator_pairs": 0,
+        "execution_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "total_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "normalized_event_wall_delta_ms": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "tokens_total_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "tool_calls_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        },
+        "reported_cost_usd_delta": {
+          "observations": 0,
+          "missing": 0,
+          "mean": null,
+          "min": null,
+          "max": null,
+          "deltas": []
+        }
+      }
+    }
+  ]
+}

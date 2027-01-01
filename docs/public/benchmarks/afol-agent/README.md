@@ -74,7 +74,7 @@ Compact public evidence is under `evidence/`:
 
 - `catalog-plan-20261231.json`: final zero-cost dry-run disclosure.
 - `cli-microbench-20261231.json`: actual zero-model-cost CLI microbenchmark output.
-- `catalog-positive-v8-*` and `catalog-negative-v8-*`: final deterministic control summaries, CSV rows, scorecards, and redacted evidence bundles at harness revision `957a5718d3c3f7336886305c53b9f01933ea186e` with `harness_dirty=false`.
+- `catalog-positive-v8-*` and `catalog-negative-v8-*`: final deterministic control summaries, CSV rows, scorecards, and redacted evidence bundles at harness revision `68925cc5c321095f777e8c60fecc8466b0bb7013` with `harness_dirty=false`.
 - `live-tiny-opencode-nemotron-v12-20261231-*`: sandboxed live diagnostic. One vanilla AFOL-04 trial passed strictly; three trials timed out without complete telemetry. This is partial diagnostic evidence, not a valid paired conclusion.
 - `live-tiny-opencode-nemotron-v9-20261231-*`: superseded pre-sandbox paired diagnostic. It has useful measurements but used the then-current non-isolated OpenCode environment and must not be treated as the final clean-room benchmark.
 - `live-tiny-opencode-deepseek-v7-20261231-*`: superseded early diagnostic evidence; only its completed AFOL-04 paired measurements are useful.
