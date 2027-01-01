@@ -19,6 +19,7 @@ import { EVENT_LEDGER_LIMITS } from "../services/events/ledger";
 const CLI = join(import.meta.dir, "..", "main.ts");
 const ROTATION_ISSUE = "https://github.com/evandro-miguel/afol/issues/83";
 const NEAR_LIMIT_CODE = "EVENT_LEDGER_NEAR_LIMIT";
+const INSUFFICIENT_ROOM_CODE = "EVENT_LEDGER_INSUFFICIENT_ROOM";
 
 type CliResult = {
 	rc: number;
@@ -64,35 +65,21 @@ function fillerRecord(id: string, padLength: number): Record<string, unknown> {
 function fillLedgerToBytes(root: string, targetBytes: number): void {
 	const path = ledgerPath(root);
 	mkdirSync(join(path, ".."), { recursive: true });
-	let size = existsSync(path) ? statSync(path).size : 0;
-	const lines: string[] = [];
-	let sequence = 0;
-	while (size + 220 < targetBytes) {
-		sequence += 1;
-		const line = `${JSON.stringify(fillerRecord(`WSE-fill-${sequence}`, 150))}\n`;
-		lines.push(line);
-		size += Buffer.byteLength(line);
-	}
+	const size = existsSync(path) ? statSync(path).size : 0;
+	const remaining = targetBytes - size;
 	const emptyPad = fillerRecord("WSE-fill-final", 0);
-	const baseLength = Buffer.byteLength(`${JSON.stringify(emptyPad)}\n`);
-	let remaining = targetBytes - size;
-	if (remaining < baseLength) {
-		const removed = lines.pop();
-		if (!removed) throw new Error("cannot fit exact ledger size");
-		size -= Buffer.byteLength(removed);
-		remaining = targetBytes - size;
-	}
+	const baseLength = Buffer.byteLength(`${JSON.stringify(emptyPad)}
+`);
 	const padLength = remaining - baseLength;
 	if (padLength < 0) throw new Error("cannot fit exact ledger final record");
-	const finalLine = `${JSON.stringify(fillerRecord("WSE-fill-final", padLength))}\n`;
+	const finalLine = `${JSON.stringify(fillerRecord("WSE-fill-final", padLength))}
+`;
 	if (Buffer.byteLength(finalLine) !== remaining)
 		throw new Error("final ledger filler length mismatch");
-	lines.push(finalLine);
-	appendFileSync(path, lines.join(""), "utf8");
+	appendFileSync(path, finalLine, "utf8");
 	if (statSync(path).size !== targetBytes)
 		throw new Error("ledger byte target mismatch");
 }
-
 function ledgerLineCount(path: string): number {
 	if (!existsSync(path)) return 0;
 	const text = readFileSync(path, "utf8");
@@ -223,9 +210,17 @@ function commandAtLimit(
 			"--no-spec-required",
 			"--reason",
 			"fixture",
+			"--json",
 		]);
 	if (command === "st")
-		return runCli(root, ["st", "--session", session, "--task-id", "T-01"]);
+		return runCli(root, [
+			"st",
+			"--session",
+			session,
+			"--task-id",
+			"T-01",
+			"--json",
+		]);
 	if (command === "d")
 		return runCli(root, [
 			"d",
@@ -234,9 +229,11 @@ function commandAtLimit(
 			"--task-id",
 			"T-01",
 			"-x",
-			"test -f app.ts",
+			"touch d-marker",
+			"--json",
 		]);
-	if (command === "c") return runCli(root, ["c", "--session", session]);
+	if (command === "c")
+		return runCli(root, ["c", "--session", session, "--json"]);
 	return runCli(root, [
 		"evidence",
 		"--session",
@@ -247,6 +244,7 @@ function commandAtLimit(
 		"test -f app.ts",
 		"--result",
 		"passed",
+		"--json",
 	]);
 }
 
@@ -418,10 +416,7 @@ describe("event ledger near-limit warnings", () => {
 describe("event ledger hard-limit refusal atomicity", () => {
 	for (const command of ["n", "st", "d", "c", "evidence"] as const) {
 		for (const limit of ["bytes", "lines"] as const) {
-			// Known limitation: lifecycle mutations currently precede auxiliary event writes.
-			// Atomic preflight requires holding the ledger lock across command-specific
-			// durable mutations and is larger than this round's small-fix budget.
-			test.failing(`${command} refuses a crossing ${limit} append before changing the tree`, () => {
+			test(`${command} refuses a crossing ${limit} append before changing the tree`, () => {
 				const prepared = prepareLimitProject(
 					`${command}-${limit}`,
 					command,
@@ -435,15 +430,22 @@ describe("event ledger hard-limit refusal atomicity", () => {
 						command,
 					);
 					expect(result.rc).toBe(2);
-					const text = output(result);
-					expect(text).toContain("EVENT_LEDGER_LIMIT_EXCEEDED");
-					expect(text).toContain(
-						limit === "bytes" ? "byte limit" : "line limit",
-					);
-					expect(text).toContain("nothing was changed");
-					expect(text).toContain("tell the owner");
-					expect(text).toContain(ROTATION_ISSUE);
-					expect(text).not.toContain("stack trace");
+					expect(result.stderr).toBe("");
+					const parsed = JSON.parse(result.stdout) as {
+						error?: { code?: string; message?: string };
+					};
+					expect(parsed.error?.code).toBe(INSUFFICIENT_ROOM_CODE);
+					const message = parsed.error?.message ?? "";
+					expect(message).toContain(INSUFFICIENT_ROOM_CODE);
+					expect(message).toContain("bytes");
+					expect(message).toContain("lines");
+					expect(message).toContain("nothing was changed");
+					expect(message).toContain("tell the owner");
+					expect(message).toContain(ROTATION_ISSUE);
+					expect(message).not.toContain(NEAR_LIMIT_CODE);
+					expect(output(result)).not.toContain("stack trace");
+					if (command === "d")
+						expect(existsSync(join(prepared.root, "d-marker"))).toBe(false);
 					expect(hashTree(prepared.root)).toBe(before);
 				} finally {
 					rmSync(prepared.root, { recursive: true, force: true });
@@ -451,6 +453,151 @@ describe("event ledger hard-limit refusal atomicity", () => {
 			});
 		}
 	}
+});
+
+describe("event ledger room reserves", () => {
+	type ReserveCommand = "st" | "evidence";
+	const runReserveCommand = (
+		root: string,
+		session: string,
+		command: ReserveCommand,
+	): CliResult => {
+		if (command === "st")
+			return runCli(root, [
+				"st",
+				"--session",
+				session,
+				"--task-id",
+				"T-01",
+				"--json",
+			]);
+		return runCli(root, [
+			"evidence",
+			"--session",
+			session,
+			"--task-id",
+			"T-01",
+			"--command",
+			"test -f app.ts",
+			"--result",
+			"passed",
+			"--json",
+		]);
+	};
+
+	const expectReserveBoundary = (
+		limit: "bytes" | "lines",
+		kind: "new" | "finish",
+		command: ReserveCommand,
+		reserveBytes: number,
+		reserveLines: number,
+	): void => {
+		for (const [label, free, expectedRc] of [
+			["one before", 1, 0],
+			["one after", -1, 2],
+		] as const) {
+			const root = tempProject(`${kind}-${limit}-reserve-${label}`);
+			try {
+				const session = createSession(root, `${kind} ${limit} reserve`);
+				writeFileSync(join(root, "app.ts"), "export const value = 1;\n");
+				if (kind === "finish") startFixtureTask(root, session);
+				if (limit === "bytes") {
+					fillLedgerToBytes(
+						root,
+						EVENT_LEDGER_LIMITS.maxBytes - reserveBytes - free,
+					);
+				} else {
+					fillLedgerToLines(
+						root,
+						EVENT_LEDGER_LIMITS.maxLines - reserveLines - free,
+					);
+				}
+				const result = runReserveCommand(root, session, command);
+				expect(result.rc).toBe(expectedRc);
+				if (expectedRc === 2) {
+					const parsed = JSON.parse(result.stdout) as {
+						error?: { code?: string; message?: string };
+					};
+					expect(parsed.error?.code).toBe(INSUFFICIENT_ROOM_CODE);
+					expect(parsed.error?.message).toContain("nothing was changed");
+					expect(output(result)).not.toContain(NEAR_LIMIT_CODE);
+				}
+			} finally {
+				rmSync(root, { recursive: true, force: true });
+			}
+		}
+	};
+
+	test("new work byte and line reserves admit one unit before and refuse one unit after", () => {
+		expectReserveBoundary("bytes", "new", "st", 256 * 1024, 1_000);
+		expectReserveBoundary("lines", "new", "st", 256 * 1024, 1_000);
+	}, 60_000);
+
+	test("finishing work byte and line reserves admit one unit before and refuse one unit after", () => {
+		expectReserveBoundary("bytes", "finish", "evidence", 16 * 1024, 64);
+		expectReserveBoundary("lines", "finish", "evidence", 16 * 1024, 64);
+	}, 60_000);
+
+	test("an open session inside the new-work reserve finishes evidence, done and close, then strict passes", () => {
+		const root = tempProject("finish-inside-reserve");
+		try {
+			const session = createSession(root, "finish inside reserve");
+			writeFileSync(join(root, "app.ts"), "export const value = 1;\n");
+			startFixtureTask(root, session);
+			fillLedgerToBytes(root, EVENT_LEDGER_LIMITS.maxBytes - 100_000);
+			const evidence = runCli(root, [
+				"evidence",
+				"--session",
+				session,
+				"--task-id",
+				"T-01",
+				"--command",
+				"test -f app.ts",
+				"--result",
+				"passed",
+			]);
+			expect(evidence.rc).toBe(0);
+			const done = runCli(root, [
+				"d",
+				"--session",
+				session,
+				"--task-id",
+				"T-01",
+				"-x",
+				"test -f app.ts",
+			]);
+			expect(done.rc).toBe(0);
+			const close = runCli(root, ["c", "--session", session]);
+			expect(close.rc).toBe(0);
+			const strict = runCli(root, ["v", "--strict", "--json"]);
+			expect(strict.rc).toBe(0);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	}, 20_000);
+
+	test("missing and empty ledgers still accept lifecycle work", () => {
+		for (const mode of ["missing", "empty"] as const) {
+			const root = tempProject(`${mode}-ledger`);
+			try {
+				const session = createSession(root, `${mode} ledger`);
+				const path = ledgerPath(root);
+				if (mode === "missing") rmSync(path, { force: true });
+				else writeFileSync(path, "", "utf8");
+				const result = runCli(root, [
+					"st",
+					"--session",
+					session,
+					"--task-id",
+					"T-01",
+				]);
+				expect(result.rc).toBe(0);
+				expect(existsSync(path)).toBe(true);
+			} finally {
+				rmSync(root, { recursive: true, force: true });
+			}
+		}
+	});
 });
 
 describe("event ledger warning read cost", () => {
@@ -466,6 +613,7 @@ describe("event ledger warning read cost", () => {
 					"/usr/bin/strace",
 					[
 						"-f",
+						"-yy",
 						"-o",
 						trace,
 						"-e",
@@ -477,24 +625,34 @@ describe("event ledger warning read cost", () => {
 					{ cwd: root, encoding: "utf8" },
 				);
 				const text = readFileSync(trace, "utf8");
-				const validations = (
-					text.match(/events\.jsonl", O_RDONLY\|O_LARGEFILE\|O_NOFOLLOW/g) ?? []
-				).length;
-				let appendScans = 0;
-				const openRe =
-					/openat\(AT_FDCWD, "[^"]*events\.jsonl", O_RDWR\|O_CREAT\|O_APPEND[^=]*= (\d+)/g;
-				for (const match of text.matchAll(openRe)) {
-					const fd = match[1];
-					const segment = text.slice(
-						match.index ?? 0,
-						text.indexOf(`close(${fd})`, match.index ?? 0),
+				const activeEpisodes = new Map<string, number>();
+				const episodesWithData = new Set<number>();
+				let nextEpisode = 0;
+				for (const line of text.split("\n")) {
+					const opened = line.match(
+						/openat\(AT_FDCWD[^\n]*events\.jsonl", [^=]*= (\d+)</,
 					);
-					if (new RegExp(`pread64\\(${fd}, .*?, \\d+, 0\\) =`).test(segment))
-						appendScans += 1;
+					if (opened) {
+						nextEpisode += 1;
+						activeEpisodes.set(opened[1] as string, nextEpisode);
+						continue;
+					}
+					const closed = line.match(/close\((\d+)</);
+					if (closed) {
+						activeEpisodes.delete(closed[1] as string);
+						continue;
+					}
+					const dataRead =
+						line.match(/read\((\d+)<[^>]*events\.jsonl>/) ??
+						line.match(/pread64\((\d+)<[^>]*events\.jsonl>.*?, \d+, 0\)/);
+					if (dataRead) {
+						const episode = activeEpisodes.get(dataRead[1] as string);
+						if (episode !== undefined) episodesWithData.add(episode);
+					}
 				}
 				return {
 					rc: result.status ?? 1,
-					wholeReads: validations + appendScans,
+					wholeReads: episodesWithData.size,
 				};
 			};
 			expect(

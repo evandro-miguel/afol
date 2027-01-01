@@ -4,6 +4,7 @@ import {
 	type OperationContext,
 	requiresApproval,
 } from "../core/operation-context";
+import { assertLedgerRoomInSessionLock } from "../services/events/ledger-room";
 import {
 	formatSessionPendingSpecWarning,
 	getSessionPendingSpecNotice,
@@ -33,6 +34,7 @@ import {
 	doneTask,
 	failVerificationRun,
 	type LifecycleAuxiliaryRuntime,
+	NEW_SESSION_LOCK_SESSION,
 	newWorkstream,
 	prepareVerificationRun,
 	recordClosedTaskReverification,
@@ -139,6 +141,7 @@ export async function runNewCommand(
 	try {
 		assertWorkbenchMutationAllowed(ctx, "workbench.new");
 		const parsed = parseNewArgs(args);
+		assertLedgerRoomInSessionLock(root, NEW_SESSION_LOCK_SESSION, "new");
 		let governance = resolveGovernance(parsed.metadata);
 		if (
 			governance.governanceStatus === "governed" &&
@@ -256,6 +259,7 @@ export async function runStartCommand(
 		const parsed = parseSessionTaskArgs(args, "start", root, {
 			allowAutoTask: true,
 		});
+		assertLedgerRoomInSessionLock(root, parsed.session, "new");
 		if (parsed.taskIds.length > 1 && parsed.brief) {
 			throw new Error("Batch start does not support --brief.");
 		}
@@ -404,6 +408,7 @@ export async function runEvidenceCommand(
 	try {
 		assertWorkbenchMutationAllowed(ctx, "workbench.evidence");
 		const parsed = parseEvidenceArgs(args, root);
+		assertLedgerRoomInSessionLock(root, parsed.session, "finish");
 		const record = recordEvidence(root, {
 			...parsed,
 			provenance: "declared",
@@ -1083,7 +1088,12 @@ function stringifyDoneJsonError(
 ): string {
 	return stringifyEnvelope({
 		...envelopeErr(
-			options.code ?? "workbench.completion_failed",
+			options.code ??
+				(typeof (error as { errorCode?: unknown } | null)?.errorCode ===
+				"string"
+					? (error as { errorCode: string }).errorCode
+					: undefined) ??
+				"workbench.completion_failed",
 			options.message ?? boundDoneDiagnostic(error),
 			{
 				action: "workbench.done",
@@ -1531,6 +1541,7 @@ export async function runDoneCommand(
 		assertWorkbenchMutationAllowed(ctx, "workbench.done");
 		const doneArgs = parseDoneArgs(args, root);
 		parsed = doneArgs;
+		assertLedgerRoomInSessionLock(root, doneArgs.session, "finish");
 		if (doneArgs.taskIds.length > 1) {
 			return await runDoneBatch(root, doneArgs, ctx, output);
 		}

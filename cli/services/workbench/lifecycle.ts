@@ -129,7 +129,7 @@ const BLOCKING_STATES = new Set([
 	"tested_needs_spec_validation",
 	"problem",
 ]);
-const NEW_SESSION_LOCK_SESSION = "__workbench-new-session__";
+export const NEW_SESSION_LOCK_SESSION = "__workbench-new-session__";
 
 export type WorkbenchTaskRef = {
 	session: string;
