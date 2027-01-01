@@ -853,7 +853,7 @@ async function main(): Promise<void> {
 		treatmentOrderSeed,
 		provenance,
 	);
-	writeRunArtifacts(runDir, summary, trials);
+	await writeRunArtifacts(runDir, summary, trials);
 	console.log(
 		JSON.stringify(
 			{

@@ -1,12 +1,18 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { transformOpenCodeEvents } from "../../tools/afol-eval/adapters/opencode";
 import { metricCapViolations } from "../../tools/afol-eval/lib/caps";
 import { runProcessTree } from "../../tools/afol-eval/lib/process";
 import type { RunSummary, TrialRecord } from "../../tools/afol-eval/lib/types";
+import {
+	buildComparison,
+	scorecardHtml,
+	trialsCsv,
+	writeRunArtifacts,
+} from "../../tools/afol-eval/report";
 
 const repoRoot = resolve(import.meta.dir, "..", "..");
 
@@ -182,6 +188,319 @@ describe("afol agent eval runner", () => {
 				"opencode-normalized-events-incomplete:boundaries-missing",
 			),
 		).toBe(true);
+	});
+});
+
+function comparisonTrial(input: {
+	arm: "vanilla" | "afol";
+	repetition: number;
+	status: TrialRecord["status"];
+	behavioralPass: boolean;
+	trialId: string;
+	executionMs: number;
+	totalMs: number;
+	normalizedMs: number | null;
+	tokens: number | null;
+	tools: number | null;
+	effort?: string;
+}): TrialRecord {
+	return {
+		schema_version: "afol_eval_trial_v1",
+		run_id: "comparison-fixture",
+		trial_id: input.trialId,
+		case_id: "C1",
+		case_version: "1",
+		category: "regression",
+		arm: input.arm,
+		repetition: input.repetition,
+		control: "none",
+		adapter: {
+			kind: "stub",
+			model: "test-model",
+			effort: input.effort ?? "low",
+			is_deterministic_stub: true,
+			live_model: false,
+		},
+		prompt_sha256: "prompt",
+		fixture_sha256: "fixture",
+		afol_runtime_sha256: input.arm === "afol" ? "runtime" : null,
+		treatment_sha256: `${input.arm}-treatment`,
+		control_sha256: null,
+		status: input.status,
+		failure_class: input.status === "passed" ? "none" : "agent",
+		timing: {
+			setup_ms: 1,
+			execution_wall_ms: input.executionMs,
+			grading_wall_ms: 2,
+			total_wall_ms: input.totalMs,
+		},
+		resources: {
+			cpu_seconds: 1,
+			max_rss_bytes: 1,
+			disk_bytes_before: 0,
+			disk_bytes_after: 0,
+			disk_bytes_delta: 0,
+			output_bytes: 0,
+			reported_cost_usd: 0,
+		},
+		metrics:
+			input.normalizedMs === null
+				? null
+				: {
+						tokens: { total: input.tokens },
+						timing: { wall_clock_ms: input.normalizedMs },
+						tools: { total_calls: input.tools },
+					},
+		grading: {
+			schema_version: "afol_eval_grade_v1",
+			grader_version: "test",
+			status: input.behavioralPass ? "passed" : "failed",
+			pass: input.behavioralPass,
+			checks: [],
+			protected_violations: [],
+			artifacts: [],
+			notes: [],
+		},
+		protected_violations: [],
+		notes: [],
+		raw_evidence: {
+			events_path: null,
+			events_sha256: null,
+			adapter_stdout_sha256: null,
+			adapter_stderr_sha256: null,
+		},
+	};
+}
+
+function comparisonRows(): TrialRecord[] {
+	return [
+		comparisonTrial({
+			arm: "afol",
+			repetition: 1,
+			status: "passed",
+			behavioralPass: true,
+			trialId: "r1-afol",
+			executionMs: 240,
+			totalMs: 310,
+			normalizedMs: null,
+			tokens: null,
+			tools: null,
+		}),
+		comparisonTrial({
+			arm: "vanilla",
+			repetition: 1,
+			status: "passed",
+			behavioralPass: true,
+			trialId: "r1-vanilla",
+			executionMs: 200,
+			totalMs: 260,
+			normalizedMs: 180,
+			tokens: 200,
+			tools: 3,
+		}),
+		comparisonTrial({
+			arm: "afol",
+			repetition: 2,
+			status: "failed",
+			behavioralPass: false,
+			trialId: "r2-afol",
+			executionMs: 110,
+			totalMs: 165,
+			normalizedMs: 90,
+			tokens: 110,
+			tools: 2,
+			effort: "high",
+		}),
+		comparisonTrial({
+			arm: "vanilla",
+			repetition: 2,
+			status: "timeout",
+			behavioralPass: true,
+			trialId: "r2-vanilla",
+			executionMs: 100,
+			totalMs: 150,
+			normalizedMs: 80,
+			tokens: 100,
+			tools: 1,
+		}),
+		comparisonTrial({
+			arm: "vanilla",
+			repetition: 3,
+			status: "passed",
+			behavioralPass: true,
+			trialId: "r3-vanilla-a",
+			executionMs: 300,
+			totalMs: 350,
+			normalizedMs: 290,
+			tokens: 300,
+			tools: 4,
+		}),
+		comparisonTrial({
+			arm: "vanilla",
+			repetition: 3,
+			status: "failed",
+			behavioralPass: false,
+			trialId: "r3-vanilla-b",
+			executionMs: 301,
+			totalMs: 351,
+			normalizedMs: 291,
+			tokens: 301,
+			tools: 5,
+		}),
+	];
+}
+
+function minimalSummary(): RunSummary {
+	return {
+		schema_version: "afol_eval_run_v1",
+		run_id: "comparison-fixture",
+		created_at: "2026-01-01T00:00:00.000Z",
+		manifest_id: "test",
+		harness_revision: null,
+		harness_dirty: null,
+		opencode_version: null,
+		profile: "test",
+		adapter: "stub",
+		control: "none",
+		treatment_order_seed: null,
+		live_model_comparison: false,
+		live_model_reason: "test fixture",
+		total_trials: 0,
+		passed: 0,
+		failed: 0,
+		infrastructure_errors: 0,
+		cap_exceeded: 0,
+		timeouts: 0,
+		per_arm: {
+			vanilla: {
+				trials: 0,
+				passed: 0,
+				pass_rate: null,
+				tokens_total: null,
+				wall_ms_total: 0,
+			},
+			afol: {
+				trials: 0,
+				passed: 0,
+				pass_rate: null,
+				tokens_total: null,
+				wall_ms_total: 0,
+			},
+		},
+		notes: [],
+	};
+}
+
+describe("afol agent eval comparison reporting", () => {
+	test("matches repetitions deterministically and separates strict, behavioral, and timing outcomes", () => {
+		const rows = comparisonRows();
+		const comparison = buildComparison(rows);
+		expect(comparison.trials).toBe(6);
+		expect(comparison.pair_groups).toBe(3);
+		expect(comparison.matched_pairs).toBe(1);
+		expect(comparison.invalid_pair_groups).toBe(2);
+		expect(comparison.duplicate_pair_groups).toBe(1);
+		expect(comparison.missing_counterpart_pairs).toBe(1);
+		expect(comparison.provenance_mismatch_pairs).toBe(1);
+
+		const first = comparison.pairs.find(
+			(pair) => pair.case_id === "C1" && pair.repetition === 1,
+		);
+		expect(first?.validity).toBe("matched");
+		expect(first?.strict.vanilla_pass).toBe(true);
+		expect(first?.strict.afol_pass).toBe(true);
+		expect(first?.behavioral.vanilla_pass).toBe(true);
+		expect(first?.behavioral.afol_pass).toBe(true);
+		expect(first?.strict.pass_delta_pp).toBe(0);
+		expect(first?.behavioral.pass_delta_pp).toBe(0);
+		expect(first?.timing_delta_ms.execution_wall).toBe(40);
+		expect(first?.timing_delta_ms.total_wall).toBe(50);
+		expect(first?.timing_delta_ms.normalized_event).toBeNull();
+		expect(first?.metric_deltas.tokens_total).toBeNull();
+		expect(first?.censoring.censored).toBe(false);
+
+		const mismatched = comparison.pairs.find((pair) => pair.repetition === 2);
+		expect(mismatched?.validity).toBe("provenance_mismatch");
+		expect(mismatched?.provenance_mismatches).toEqual(["adapter.effort"]);
+		expect(mismatched?.strict.vanilla_pass).toBe(false);
+		expect(mismatched?.behavioral.vanilla_pass).toBe(true);
+		expect(mismatched?.behavioral.afol_pass).toBe(false);
+		expect(mismatched?.timing_delta_ms.execution_wall).toBeNull();
+		expect(mismatched?.censoring.censored).toBe(true);
+
+		const duplicate = comparison.pairs.find((pair) => pair.repetition === 3);
+		expect(duplicate?.validity).toBe("duplicate_trials");
+		expect(duplicate?.duplicate_arms).toEqual(["vanilla"]);
+		expect(duplicate?.missing_arms).toEqual(["afol"]);
+		expect(duplicate?.trial_ids.vanilla).toEqual([
+			"r3-vanilla-a",
+			"r3-vanilla-b",
+		]);
+
+		const aggregate = comparison.cases.find((row) => row.case_id === "C1");
+		expect(aggregate?.matched_pairs).toBe(1);
+		expect(aggregate?.invalid_pair_groups).toBe(2);
+		expect(aggregate?.strict.denominator_pairs).toBe(1);
+		expect(aggregate?.strict.both_passed_pairs).toBe(1);
+		expect(aggregate?.strict.censored_pairs).toBe(0);
+		expect(aggregate?.behavioral.vanilla_passes).toBe(1);
+		expect(aggregate?.behavioral.afol_passes).toBe(1);
+		expect(
+			aggregate?.success_conditioned_metrics.execution_wall_delta_ms,
+		).toMatchObject({ observations: 1, missing: 0, mean: 40, deltas: [40] });
+		expect(
+			aggregate?.success_conditioned_metrics.normalized_event_wall_delta_ms,
+		).toMatchObject({ observations: 0, missing: 1, mean: null, deltas: [] });
+		expect(
+			aggregate?.success_conditioned_metrics.tokens_total_delta.mean,
+		).toBeNull();
+
+		const withoutFirstRepeat = buildComparison(
+			rows.filter((row) => row.repetition !== 1),
+		);
+		const reducedAggregate = withoutFirstRepeat.cases.find(
+			(row) => row.case_id === "C1",
+		);
+		expect(reducedAggregate?.matched_pairs).toBe(0);
+		expect(reducedAggregate?.strict.both_passed_pairs).toBe(0);
+
+		expect(JSON.stringify(buildComparison([...rows].reverse()))).toBe(
+			JSON.stringify(comparison),
+		);
+	});
+
+	test("CSV, JSON, and HTML expose consistent strict and behavioral outcomes", () => {
+		const rows = comparisonRows();
+		const comparison = buildComparison(rows);
+		const timedOut = comparison.pairs.find((pair) => pair.repetition === 2);
+		const csv = trialsCsv(rows);
+		const html = scorecardHtml(minimalSummary(), rows);
+		expect(timedOut?.strict.vanilla_pass).toBe(false);
+		expect(timedOut?.behavioral.vanilla_pass).toBe(true);
+		expect(csv).toContain("strict_pass,behavioral_pass");
+		expect(csv).toContain("timeout,false,true");
+		expect(csv).toContain("normalized_event_wall_ms");
+		expect(html).toContain("Strict pass");
+		expect(html).toContain("Behavioral pass");
+		expect(html).toContain("<td>timeout</td><td>false</td><td>true</td>");
+		expect(html).toContain("duplicate_trials");
+		expect(html).toContain("Mean Δ normalized-event ms");
+	});
+
+	test("artifact writes await CSV/HTML failures and propagate them", async () => {
+		const root = mkdtempSync(join(tmpdir(), "afol-eval-write-"));
+		try {
+			mkdirSync(join(root, "trials.csv"));
+			let error: unknown = null;
+			try {
+				await writeRunArtifacts(root, minimalSummary(), []);
+			} catch (caught) {
+				error = caught;
+			}
+			expect(error).not.toBeNull();
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
 	});
 });
 

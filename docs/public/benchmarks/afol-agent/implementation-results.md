@@ -10,7 +10,7 @@ AFOL runtime bundle used in the final live diagnostic: SHA-256 `c2d5895624bc6165
 
 ## Implemented scope
 
-The branch implements the standalone `tools/afol-eval` Bun runner, twelve custom fixtures, paired vanilla/AFOL treatments, deterministic positive/negative controls, a reproducible manifest, isolated execution outside parent Git checkouts, AFOL scaffold installation in AFOL arms, independent behavioral grading, protected-file checks, process-group caps, normalized telemetry, JSON/CSV/HTML reports, live free-model refusal guards, Bubblewrap filesystem/environment isolation for OpenCode, and compact public evidence bundles.
+The branch implements the standalone `tools/afol-eval` Bun runner, twelve custom fixtures, paired vanilla/AFOL treatments, deterministic positive/negative controls, a reproducible manifest, isolated execution outside parent Git checkouts, AFOL scaffold installation in AFOL arms, independent behavioral grading, protected-file checks, process-group caps, normalized telemetry, repetition-aware comparison JSON/CSV/HTML reports with strict-versus-behavioral outcomes and success-conditioned metric aggregates, live free-model refusal guards, Bubblewrap filesystem/environment isolation for OpenCode, and compact public evidence bundles.
 
 No provider dispatch was added to AFOL core. The existing CLI microbenchmark, schema 2.0.0 runtime-live validator, and telemetry normalization were reused rather than duplicated.
 
@@ -19,7 +19,7 @@ No provider dispatch was added to AFOL core. The existing CLI microbenchmark, sc
 | Verification | Result |
 |---|---:|
 | `bun run typecheck` | pass |
-| `bun test cli/tests/afol-eval.test.ts` | 9 pass, 0 fail, 30 expectations |
+| `bun test cli/tests/afol-eval.test.ts` | 12 pass, 0 fail, 84 expectations |
 | Full unit suite `bun test cli/tests` | 2,768 pass, 4 skip, 0 fail, 17,842 expectations |
 | `bun run version:check` | pass |
 | `bun run manifest:check` | pass |
@@ -106,7 +106,7 @@ Interpretation: this validates that the sandboxed harness can execute a real fre
 
 ## Superseded pre-sandbox diagnostic: Nemotron v9
 
-`live-tiny-opencode-nemotron-v9-20261231-*` is preserved because it contains a complete paired live run, but it used the then-current non-isolated OpenCode environment/global session cache. It must not be represented as the final clean-room benchmark.
+`live-tiny-opencode-nemotron-v9-20261231-*` is preserved because it contains a complete paired live run, but it used the then-current non-isolated OpenCode environment/global session cache. It must not be represented as the final clean-room benchmark. Its embedded comparison/scorecard are historical artifacts in the pre-correction schema; the corrected execution-wall deltas below are derived from the preserved per-trial process measurements without rewriting raw evidence.
 
 | Case | Arm | Trial status | Behavioral grade | Tokens | Tool calls | Execution wall ms | Cost |
 |---|---|---|---:|---:|---:|---:|---:|
@@ -115,7 +115,7 @@ Interpretation: this validates that the sandboxed harness can execute a real fre
 | AFOL-09 | vanilla | cap_exceeded | pass | 284,819 | 26 | 141,730 | $0 |
 | AFOL-09 | afol | cap_exceeded | pass | 471,409 | 40 | 82,701 | $0 |
 
-Paired deltas (`afol - vanilla`): AFOL-04 +214,068 tokens, +11 tool calls, -3,761 ms, behavioral pass delta -100 pp. AFOL-09 +186,590 tokens, +14 tool calls, -58,914 ms, behavioral pass delta 0 pp. Cost delta was $0 in both pairs because the provider reported zero cost. These numbers remain useful diagnostics only.
+Paired execution-wall deltas (`afol - vanilla`): AFOL-04 +214,068 tokens, +11 tool calls, +1 ms, behavioral pass delta -100 pp. AFOL-09 +186,590 tokens, +14 tool calls, -59,029 ms, behavioral pass delta 0 pp. Cost delta was $0 in both pairs because the provider reported zero cost. These numbers remain useful diagnostics only.
 
 ## Superseded early diagnostic: DeepSeek v7
 

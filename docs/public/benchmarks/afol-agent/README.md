@@ -11,7 +11,7 @@
 - Deterministic stub positive and negative controls. Stub results are harness validation only and are never represented as model results.
 - Independent behavioral grading in a fresh grader process, hidden-check execution, artifact hashes, protected-file hash comparison, and explicit failure classification.
 - Process-group timeout, output cap, workspace disk cap, event cap, token/tool metric caps, CPU/RSS sampling, and orphan-process detection.
-- JSON, CSV, comparison JSON, and lightweight HTML scorecards. Null means unobserved, not zero.
+- JSON, CSV, comparison JSON v2, and lightweight HTML scorecards. Comparisons match case plus repetition, expose strict status independently from behavioral grade, mark missing/duplicate/provenance-mismatched pairs invalid, separate execution wall, end-to-end wall, and normalized event timing, and condition aggregate metric deltas on both arms passing strictly. Null means unobserved, not zero.
 - An OpenCode JSONL adapter that transforms observed step/tool events into the repository's existing normalized telemetry path. It does not reuse or duplicate the CLI microbenchmark.
 - Bubblewrap isolation for live OpenCode execution: a cleared environment, no inherited host HOME or secrets, a fresh per-trial OpenCode session state directory, an isolated temporary `/tmp`, read-only system/binary mounts, and workspace-only writable task files. OpenCode package/model caches are shared per output root and hard-capped at 512 MiB to avoid repeating very large runtime downloads; they do not contain per-trial session state.
 
