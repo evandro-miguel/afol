@@ -307,33 +307,34 @@
   ],
   "implementation_verification": {
     "added_time_8mib": {
-      "forward_delta_ms": {
-        "c": 8.266,
-        "d": -70.776,
-        "n": -53.951,
-        "st": -9.569,
-        "st_alone": 19.858,
-        "strict": 1.608
+      "method": "counterbalanced paired comparison in copied identical 8 MiB projects; median of the 10 per-iteration new-minus-base differences; process startup noise dominates individual samples",
+      "paired_median_added_ms": {
+        "n": -9.005,
+        "st": 3.631,
+        "d": 6.302,
+        "c": -41.912,
+        "strict": 8.43,
+        "st_alone": 4.057
       },
-      "method": "median of 10 in same-shape synthetic projects; base is freeze commit a9c80f8; two sequential comparisons, values are noisy because uninstrumented control commands also varied",
-      "reverse_delta_ms": {
-        "c": -128.499,
-        "d": -25.706,
-        "n": -37.763,
-        "st": -8.443,
-        "st_alone": 0.932,
-        "strict": -21.097
+      "base_median_ms": {
+        "n": 303.251,
+        "st": 92.7,
+        "d": 217.108,
+        "c": 805.365,
+        "strict": 289.673,
+        "st_alone": 95.319
       },
-      "worst_observed_positive_delta_ms": {
-        "c": 8.266,
-        "d": 0,
-        "n": 0,
-        "st": 0,
-        "st_alone": 19.858,
-        "strict": 1.608
-      }
+      "new_median_ms": {
+        "n": 300.004,
+        "st": 94.432,
+        "d": 209.965,
+        "c": 777.83,
+        "strict": 320.098,
+        "st_alone": 98.967
+      },
+      "noise_note": "raw paired deltas still ranged widely (for example strict -22.098 to +101.181 ms), so small positive medians should be read as within harness noise rather than precise costs"
     },
-    "after_warning_implementation": "same file exits 0; 16 pass, 0 fail, 63 expect() calls; ten hard-limit atomicity cases are test.failing known limitations",
+    "after_warning_implementation": "same file exits 0; 16 pass, 0 fail, 71 expect() calls; ten hard-limit atomicity passes are test.failing inversions of known limitations, not fixed behavior",
     "freeze_before": "a9c80f8: bun test cli/tests/ledger-limit-warning.test.ts exited 1; 2 pass, 14 fail, 32 expect() calls",
     "read_cost": "strace test passes: st=1, close=6, strict=1 whole-ledger passes; no additional pass"
   },
@@ -809,5 +810,6 @@
     "append_reads": "partly wrong: raw appends count newline bytes but do not validate every record; validated batch appends parse/validate the full ledger",
     "limits": "confirmed: 16 MiB, 100,000 lines, no rotation/compaction",
     "shared_file_and_unbounded_fields": "confirmed"
-  }
+  },
+  "event_content_proposal": "No event content was changed. The only obvious size win is shorter event ids (about 20 bytes per event, roughly 160 bytes or 8.5% per normal loop), but that trades collision/compatibility risk and is not recommended as a trivial change; constant source/type strings are semantic compatibility surface."
 }
