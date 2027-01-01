@@ -600,6 +600,119 @@ describe("event ledger room reserves", () => {
 	});
 });
 
+describe("event ledger batch room scaling", () => {
+	const requiredBatchBytes = (tasks: number) =>
+		Math.max(16 * 1024, tasks * 2 * 1_118);
+	const requiredBatchLines = (tasks: number) => Math.max(64, tasks * 2 * 4);
+
+	const createBatchSession = (root: string, tasks: number): string => {
+		const args = [
+			"n",
+			`batch ${tasks}`,
+			"--no-spec-required",
+			"--reason",
+			"fixture",
+		];
+		for (let index = 1; index <= tasks; index += 1)
+			args.push("-t", `synthetic ${index}`);
+		const created = runCli(root, args);
+		if (created.rc !== 0)
+			throw new Error(`batch new failed: ${output(created)}`);
+		const session = created.stdout.match(/session created: (\S+)/)?.[1];
+		if (!session) throw new Error(`missing batch session: ${created.stdout}`);
+		const started = runCli(root, [
+			"st",
+			"--session",
+			session,
+			"--task-id",
+			`T-01..T-${String(tasks).padStart(2, "0")}`,
+		]);
+		if (started.rc !== 0)
+			throw new Error(`batch start failed: ${output(started)}`);
+		return session;
+	};
+
+	for (const tasks of [2, 10, 100] as const) {
+		for (const limit of ["bytes", "lines"] as const) {
+			test(`batch ${tasks} admits one ${limit} before and refuses one after its scaled reserve`, () => {
+				for (const [label, free, expectedRc] of [
+					["one before", 1, 0],
+					["one after", -1, 2],
+				] as const) {
+					const root = tempProject(`batch-${tasks}-${limit}-${label}`);
+					try {
+						const session = createBatchSession(root, tasks);
+						writeFileSync(join(root, "app.ts"), "export const value = 1;\n");
+						if (limit === "bytes") {
+							fillLedgerToBytes(
+								root,
+								EVENT_LEDGER_LIMITS.maxBytes - requiredBatchBytes(tasks) - free,
+							);
+						} else {
+							fillLedgerToLines(
+								root,
+								EVENT_LEDGER_LIMITS.maxLines - requiredBatchLines(tasks) - free,
+							);
+						}
+						const before = hashTree(root);
+						const result = runCli(root, [
+							"d",
+							"--session",
+							session,
+							"--task-id",
+							`T-01..T-${String(tasks).padStart(2, "0")}`,
+							"-x",
+							"test -f app.ts",
+							"--json",
+						]);
+						expect(result.rc).toBe(expectedRc);
+						if (expectedRc === 2) {
+							const parsed = JSON.parse(result.stdout) as {
+								error?: { code?: string };
+							};
+							expect(parsed.error?.code).toBe(INSUFFICIENT_ROOM_CODE);
+							expect(hashTree(root)).toBe(before);
+						}
+					} finally {
+						rmSync(root, { recursive: true, force: true });
+					}
+				}
+			}, 120_000);
+		}
+	}
+
+	for (const limit of ["bytes", "lines"] as const) {
+		test(`quick-task refuses a full ${limit} ledger before changing the tree`, () => {
+			const root = tempProject(`quick-task-${limit}-limit`);
+			try {
+				writeFileSync(join(root, "app.ts"), "export const value = 1;\n");
+				if (limit === "bytes")
+					fillLedgerToBytes(root, EVENT_LEDGER_LIMITS.maxBytes - 20);
+				else fillLedgerToLines(root, EVENT_LEDGER_LIMITS.maxLines);
+				const before = hashTree(root);
+				const result = runCli(root, [
+					"quick-task",
+					"at limit",
+					"--command",
+					"test -f app.ts",
+					"--no-spec-required",
+					"--reason",
+					"fixture",
+					"--json",
+				]);
+				expect(result.rc).toBe(2);
+				const parsed = JSON.parse(result.stdout) as {
+					error?: { code?: string };
+				};
+				expect(parsed.error?.code).toBe(INSUFFICIENT_ROOM_CODE);
+				expect(hashTree(root)).toBe(before);
+			} finally {
+				rmSync(root, { recursive: true, force: true });
+			}
+		}, 30_000);
+	}
+});
+
 describe("event ledger warning read cost", () => {
 	test("start, close and strict do not add whole-ledger reads", () => {
 		if (!existsSync("/usr/bin/strace")) return;

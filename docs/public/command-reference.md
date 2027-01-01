@@ -57,8 +57,10 @@ afol c -S <session-id>
 
 The shared event ledger refuses lifecycle writes before they half-apply when
 too little room remains: `n`/`st` need 256 KiB and 1,000 lines free, while
-`evidence`/`d`/`c` may finish until only 16 KiB or 64 lines remain. Refusals
-exit nonzero before project mutation and use stable JSON code
+`evidence`/`d`/`c` may finish until only 16 KiB or 64 lines remain. Batch
+`d` multiplies that finishing room by task count: at least twice the measured
+per-task payload (2,236 bytes and 8 lines per task). Refusals exit
+nonzero before project mutation and use stable JSON code
 `EVENT_LEDGER_INSUFFICIENT_ROOM`; near-limit warnings remain advisory. There is
 no rotation command yet: tell the owner and see issue #83.
 

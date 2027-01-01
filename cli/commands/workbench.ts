@@ -1541,7 +1541,12 @@ export async function runDoneCommand(
 		assertWorkbenchMutationAllowed(ctx, "workbench.done");
 		const doneArgs = parseDoneArgs(args, root);
 		parsed = doneArgs;
-		assertLedgerRoomInSessionLock(root, doneArgs.session, "finish");
+		assertLedgerRoomInSessionLock(
+			root,
+			doneArgs.session,
+			"finish",
+			doneArgs.taskIds.length,
+		);
 		if (doneArgs.taskIds.length > 1) {
 			return await runDoneBatch(root, doneArgs, ctx, output);
 		}
