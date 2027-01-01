@@ -3,8 +3,8 @@ import {
 	copyFileSync,
 	existsSync,
 	mkdirSync,
-	readFileSync,
 	readdirSync,
+	readFileSync,
 } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import {
