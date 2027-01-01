@@ -274,6 +274,27 @@ describe("close strict freshness frozen cases", () => {
 		}
 	});
 
+	test("invalid index content is not hidden by close", () => {
+		const root = mkdtempSync(join(tmpdir(), "close-strict-invalid-index-"));
+		try {
+			initStrictProject(root);
+			completeOneTask(root);
+			writeFileSync(
+				join(root, ".afol", "data", "index", "files.json"),
+				"not-json\n",
+			);
+			const before = strict(root);
+			expect(before.status).toBe(1);
+			expect(before.failingIds).toContain("files_local_state_index");
+			expectCli(root, ["c", "--json"]);
+			const after = strict(root);
+			expect(after.status).toBe(1);
+			expect(after.failingIds).toContain("files_local_state_index");
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
 	test("unrelated strict failure remains visible with the same check id", () => {
 		const root = mkdtempSync(join(tmpdir(), "close-strict-unrelated-"));
 		try {

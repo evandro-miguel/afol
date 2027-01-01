@@ -42,27 +42,31 @@ export function captureCloseLocalStateIndexPresence(
 	};
 }
 
+function isStale(result: { ok: boolean; message: string }): boolean {
+	return !result.ok && result.message.startsWith("stale ");
+}
+
 export function refreshCloseLocalStateIndexes(
 	root: string,
 	presentBeforeClose: CloseLocalStateIndexPresence,
 	options: { workbenchOnly?: boolean } = {},
 ): void {
-	if (presentBeforeClose.workbench && !validateWorkBenchIndex(root).ok) {
+	if (presentBeforeClose.workbench && isStale(validateWorkBenchIndex(root))) {
 		rebuildWorkBenchIndex(root);
 	}
 	if (options.workbenchOnly) {
 		return;
 	}
-	if (presentBeforeClose.rules && !validateRulesIndex(root).ok) {
+	if (presentBeforeClose.rules && isStale(validateRulesIndex(root))) {
 		rebuildRulesIndex(root);
 	}
-	if (presentBeforeClose.skills && !validateSkillsIndex(root).ok) {
+	if (presentBeforeClose.skills && isStale(validateSkillsIndex(root))) {
 		rebuildSkillsIndex(root);
 	}
-	if (presentBeforeClose.specs && !validateSpecsIndex(root).ok) {
+	if (presentBeforeClose.specs && isStale(validateSpecsIndex(root))) {
 		rebuildSpecsIndex(root);
 	}
-	if (presentBeforeClose.files && !validateFilesIndex(root).ok) {
+	if (presentBeforeClose.files && isStale(validateFilesIndex(root))) {
 		rebuildFilesIndex(root);
 	}
 }
