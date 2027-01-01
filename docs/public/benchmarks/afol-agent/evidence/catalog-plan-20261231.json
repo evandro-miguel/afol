@@ -5,21 +5,29 @@
   "live_model_comparison": false,
   "live_model_reason": "deterministic stub control execution; no provider or model was invoked",
   "profile": {
-    "id": "smoke",
-    "description": "four owner-prioritized smoke cases, two arms, one repetition",
+    "id": "catalog-check",
+    "description": "all twelve custom cases, two arms, one repetition",
     "repetitions": 1,
     "arms": [
       "vanilla",
       "afol"
     ]
   },
-  "task_count": 4,
-  "trial_count": 8,
+  "task_count": 12,
+  "trial_count": 24,
   "case_ids": [
     "AFOL-01",
+    "AFOL-02",
     "AFOL-03",
     "AFOL-04",
-    "AFOL-09"
+    "AFOL-05",
+    "AFOL-06",
+    "AFOL-07",
+    "AFOL-08",
+    "AFOL-09",
+    "AFOL-10",
+    "AFOL-11",
+    "AFOL-12"
   ],
   "budgets": {
     "trial_timeout_seconds": 240,
@@ -33,6 +41,7 @@
     "budget_usd_requested": null
   },
   "enforcement": {
+    "seeded_treatment_order_randomization": true,
     "fixture_hash_preflight": true,
     "independent_grader_process": true,
     "protected_file_hashes": true,
@@ -45,7 +54,7 @@
   },
   "reproducible_commands": {
     "plan": "bun run tools/afol-eval/runner.ts --plan --profile smoke",
-    "stub_positive": "bun run tools/afol-eval/runner.ts --profile smoke --execute --adapter stub --control positive --run-id <run-id>",
-    "stub_negative": "bun run tools/afol-eval/runner.ts --profile smoke --execute --adapter stub --control negative --run-id <run-id>"
+    "stub_positive": "bun run tools/afol-eval/runner.ts --profile smoke --execute --adapter stub --control positive --run-id <run-id> [--seed <hex>]",
+    "stub_negative": "bun run tools/afol-eval/runner.ts --profile smoke --execute --adapter stub --control negative --run-id <run-id> [--seed <hex>]"
   }
 }

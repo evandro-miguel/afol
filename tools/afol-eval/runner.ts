@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import {
 	copyFileSync,
 	existsSync,
@@ -55,6 +56,7 @@ type Options = {
 	effort: string | null;
 	budgetUsd: number | null;
 	maxTokens: number | null;
+	seed: string | null;
 	allowLiveFreeModel: boolean;
 	json: boolean;
 };
@@ -72,6 +74,7 @@ function parseOptions(args: string[]): Options {
 		effort: null,
 		budgetUsd: null,
 		maxTokens: null,
+		seed: null,
 		allowLiveFreeModel: false,
 		json: true,
 	};
@@ -120,6 +123,9 @@ function parseOptions(args: string[]): Options {
 				break;
 			case "--max-tokens":
 				options.maxTokens = Number.parseInt(take("--max-tokens"), 10);
+				break;
+			case "--seed":
+				options.seed = take("--seed");
 				break;
 			case "--allow-live-free-model":
 				options.allowLiveFreeModel = true;
@@ -201,6 +207,7 @@ function buildPlan(
 			budget_usd_requested: options.budgetUsd,
 		},
 		enforcement: {
+			seeded_treatment_order_randomization: true,
 			fixture_hash_preflight: true,
 			independent_grader_process: true,
 			protected_file_hashes: true,
@@ -221,9 +228,9 @@ function buildPlan(
 		reproducible_commands: {
 			plan: "bun run tools/afol-eval/runner.ts --plan --profile smoke",
 			stub_positive:
-				"bun run tools/afol-eval/runner.ts --profile smoke --execute --adapter stub --control positive --run-id <run-id>",
+				"bun run tools/afol-eval/runner.ts --profile smoke --execute --adapter stub --control positive --run-id <run-id> [--seed <hex>]",
 			stub_negative:
-				"bun run tools/afol-eval/runner.ts --profile smoke --execute --adapter stub --control negative --run-id <run-id>",
+				"bun run tools/afol-eval/runner.ts --profile smoke --execute --adapter stub --control negative --run-id <run-id> [--seed <hex>]",
 		},
 	};
 }
@@ -653,12 +660,27 @@ async function executeTrial(input: {
 	};
 }
 
+function treatmentOrder(
+	seed: string,
+	caseId: string,
+	repetition: number,
+): TreatmentArm[] {
+	const material = `${seed}:${caseId}:${repetition}`;
+	let hash = 2166136261;
+	for (let index = 0; index < material.length; index += 1) {
+		hash ^= material.charCodeAt(index);
+		hash = Math.imul(hash, 16777619);
+	}
+	return hash % 2 === 0 ? ["vanilla", "afol"] : ["afol", "vanilla"];
+}
+
 function summarize(
 	runId: string,
 	profile: EvalProfile,
 	options: Options,
 	trials: TrialRecord[],
 	notes: string[],
+	seed: string,
 	provenance: {
 		harness_revision: string | null;
 		harness_dirty: boolean | null;
@@ -706,6 +728,7 @@ function summarize(
 		profile: profile.id,
 		adapter: options.adapter,
 		control: options.control,
+		treatment_order_seed: seed,
 		live_model_comparison: options.adapter === "opencode",
 		live_model_reason:
 			options.adapter === "opencode"
@@ -789,6 +812,7 @@ async function main(): Promise<void> {
 				: null,
 	};
 	const afolRuntime = await prepareAfolRuntime(runDir);
+	const treatmentOrderSeed = options.seed ?? randomBytes(8).toString("hex");
 	const trials: TrialRecord[] = [];
 	for (const caseId of profile.case_ids) {
 		const caseDef = findCase(manifest, caseId);
@@ -797,10 +821,7 @@ async function main(): Promise<void> {
 			repetition <= profile.repetitions;
 			repetition += 1
 		) {
-			const arms: TreatmentArm[] =
-				(caseId.charCodeAt(caseId.length - 1) + repetition) % 2 === 0
-					? ["vanilla", "afol"]
-					: ["afol", "vanilla"];
+			const arms = treatmentOrder(treatmentOrderSeed, caseId, repetition);
 			for (const arm of arms) {
 				const trial = await executeTrial({
 					runId,
@@ -819,7 +840,15 @@ async function main(): Promise<void> {
 			}
 		}
 	}
-	const summary = summarize(runId, profile, options, trials, notes, provenance);
+	const summary = summarize(
+		runId,
+		profile,
+		options,
+		trials,
+		notes,
+		treatmentOrderSeed,
+		provenance,
+	);
 	writeRunArtifacts(runDir, summary, trials);
 	console.log(
 		JSON.stringify(

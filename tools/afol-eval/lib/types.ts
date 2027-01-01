@@ -174,6 +174,7 @@ export type RunSummary = {
 	profile: string;
 	adapter: AdapterKind;
 	control: ControlKind;
+	treatment_order_seed: string | null;
 	live_model_comparison: boolean;
 	live_model_reason: string;
 	total_trials: number;

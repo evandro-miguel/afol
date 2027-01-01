@@ -68,6 +68,7 @@ describe("afol agent eval runner", () => {
 			expect(positive.status).toBe(0);
 			const positiveRun = readRun(join(root, "positive"));
 			expect(positiveRun.summary.passed).toBe(4);
+			expect(typeof positiveRun.summary.treatment_order_seed).toBe("string");
 			expect(positiveRun.summary.live_model_comparison).toBe(false);
 			expect(
 				positiveRun.trials.every(

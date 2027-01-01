@@ -7,7 +7,7 @@
 - Twelve locked custom cases in `tools/afol-eval/fixtures/`, including owner discovery, edge repair, fresh-context resume, stale evidence, coordination, interrupted work, and derived-state refresh.
 - A reproducible manifest at `tools/afol-eval/manifest.lock.json` covering fixture, treatment, control, grader, prompt, and cap hashes.
 - Fresh isolated workspaces for every trial. Execution happens in a temporary directory outside every Git checkout; the final workspace is copied back as evidence.
-- Paired `vanilla` and `afol` arms. The AFOL arm receives a normal scaffold initialized with the branch's AFOL CLI, the bundled `afol` executable, `AGENTS.md`, and the case continuity note. The vanilla arm receives equivalent task facts in `PROJECT_NOTES.md` without AFOL.
+- Paired `vanilla` and `afol` arms with seeded randomized treatment ordering per case repetition. The seed is recorded as `treatment_order_seed`; `--seed <value>` reproduces ordering. The AFOL arm receives a normal scaffold initialized with the branch's AFOL CLI, the bundled `afol` executable, `AGENTS.md`, and the case continuity note. The vanilla arm receives equivalent task facts in `PROJECT_NOTES.md` without AFOL.
 - Deterministic stub positive and negative controls. Stub results are harness validation only and are never represented as model results.
 - Independent behavioral grading in a fresh grader process, hidden-check execution, artifact hashes, protected-file hash comparison, and explicit failure classification.
 - Process-group timeout, output cap, workspace disk cap, event cap, token/tool metric caps, CPU/RSS sampling, and orphan-process detection.
