@@ -1137,6 +1137,12 @@ function evidenceId(now: Date): string {
 // Re-exported from session-reader for backward compat
 export { loadEvidenceEntries } from "./session-reader";
 
+export function countOpenTasks(root: string, session: string): number {
+	const paths = sessionPaths(root, session);
+	return readTaskRows(paths.taskPath).filter((row) => row.state !== "done")
+		.length;
+}
+
 export function selectSingleOpenTask(root: string, session: string): string {
 	const paths = sessionPaths(root, session);
 	const openRows = readTaskRows(paths.taskPath).filter(

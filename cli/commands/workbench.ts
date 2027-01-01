@@ -32,6 +32,7 @@ import {
 	completeObservedTask,
 	completeObservedTasks,
 	completeVerificationRun,
+	countOpenTasks,
 	DoneEvidenceAuthorizationError,
 	doneTask,
 	failVerificationRun,
@@ -80,6 +81,7 @@ import {
 	parseVerifyArgs,
 	peekDoneTaskIdsFromArgv,
 } from "./workbench/args";
+import { DONE_CLOSE_COMMIT_HINT } from "./workbench/commit-hint";
 import {
 	formatHintLine,
 	nextCommandHint,
@@ -1653,7 +1655,9 @@ async function runDoneBatch(
 				}
 				return 1;
 			}
-			const nextCommand = nextCommandHint("done", { taskId: parsed.taskId });
+			const batchOpenTasks = countOpenTasks(root, parsed.session);
+			const batchCloseHint =
+				batchOpenTasks === 0 ? DONE_CLOSE_COMMIT_HINT : null;
 			if (parsed.json) {
 				output.stdout(
 					stringifyEnvelope(
@@ -1665,7 +1669,14 @@ async function runDoneBatch(
 								evidence_ids: evidenceIds,
 								evidence_count: evidenceIds.length,
 								warnings,
-								next_command: nextCommand,
+								...(batchCloseHint
+									? {
+											next_command: nextCommandHint("done", {
+												taskId: parsed.taskId,
+											}),
+											commit_hint: batchCloseHint,
+										}
+									: {}),
 							},
 							{ action: "workbench.done" },
 						),
@@ -1677,6 +1688,7 @@ async function runDoneBatch(
 						`tasks done: ${parsed.taskIds.length} (${formatTaskSelection(parsed.taskIds)})`,
 						`authorizing evidence: ${evidenceIds.length}`,
 						...warnings.map((warning) => `warning: ${warning}`),
+						...(batchCloseHint ? [formatHintLine(batchCloseHint)] : []),
 					].join("\n"),
 				);
 			}
@@ -1764,7 +1776,10 @@ export async function runDoneCommand(
 			return result.exitCode;
 		}
 		const completionWarnings = result.warnings;
-		const nextCommand = nextCommandHint("done", { taskId: doneArgs.taskId });
+		const closeHint =
+			countOpenTasks(root, doneArgs.session) === 0
+				? DONE_CLOSE_COMMIT_HINT
+				: null;
 		if (doneArgs.json) {
 			output.stdout(
 				stringifyEnvelope(
@@ -1785,7 +1800,14 @@ export async function runDoneCommand(
 										evidence_count: result.evidenceIds?.length ?? 0,
 									}
 								: {}),
-							next_command: nextCommand,
+							...(closeHint
+								? {
+										next_command: nextCommandHint("done", {
+											taskId: doneArgs.taskId,
+										}),
+										commit_hint: closeHint,
+									}
+								: {}),
 							...pendingSpecFields(root, doneArgs.session, doneArgs.taskId),
 						},
 						{ action: "workbench.done" },
@@ -1804,7 +1826,7 @@ export async function runDoneCommand(
 			}
 			lines.push(...completionWarnings.map((warning) => `warning: ${warning}`));
 			appendPendingSpecWarning(lines, root, doneArgs.session, doneArgs.taskId);
-			lines.push(formatHintLine(nextCommand));
+			if (closeHint) lines.push(formatHintLine(closeHint));
 			output.stdout(lines.join("\n"));
 		}
 		return 0;

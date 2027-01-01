@@ -22,6 +22,10 @@ import {
 	observeLedgerNearLimitWarnings,
 } from "./ledger-limit-warning";
 import { hasJsonFlag, parseCloseArgs } from "./workbench/args";
+import {
+	closeCommitHintLine,
+	countCloseChangedTrackedFiles,
+} from "./workbench/commit-hint";
 import { writeJsonError } from "./workbench/shared";
 
 function assertCloseAllowed(ctx: OperationContext): void {
@@ -99,6 +103,7 @@ export async function runCloseCommand(
 				);
 			}
 		}
+		const trackedFilesChanged = countCloseChangedTrackedFiles(root);
 		if (parsed.json) {
 			console.log(
 				stringifyEnvelope(
@@ -114,6 +119,12 @@ export async function runCloseCommand(
 							evidence_freshness_reason:
 								closeWarnings.evidence_freshness_reason,
 							...warningCodeFields,
+							...(trackedFilesChanged
+								? {
+										tracked_files_changed: trackedFilesChanged,
+										commit_hint: closeCommitHintLine(trackedFilesChanged),
+									}
+								: {}),
 						},
 						{
 							action: "workbench.close",
@@ -126,6 +137,9 @@ export async function runCloseCommand(
 			console.log(`session closed: ${parsed.session}`);
 			if (closeWarnings.continuation) {
 				console.log(`continuation created: ${closeWarnings.continuation}`);
+			}
+			if (trackedFilesChanged) {
+				console.log(closeCommitHintLine(trackedFilesChanged));
 			}
 			for (const warning of closeWarnings) console.warn(`warning: ${warning}`);
 		}
