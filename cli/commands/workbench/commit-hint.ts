@@ -30,3 +30,25 @@ export function countCloseChangedTrackedFiles(root: string): number | null {
 	}
 	return tracked === 0 ? null : tracked;
 }
+
+export const CLOSE_NO_COMMIT_FRESHNESS_LINE =
+	"evidence freshness unverifiable: no commit yet; changes after the proof can't be checked until the first commit";
+
+export function hasAnyCommit(root: string): boolean {
+	const head = spawnSync("git", ["-C", root, "rev-parse", "--verify", "HEAD"], {
+		encoding: "utf8",
+		stdio: ["ignore", "pipe", "ignore"],
+	});
+	return head.status === 0;
+}
+
+/** True only inside a git worktree whose first commit does not exist yet. */
+export function isUnbornGitRepo(root: string): boolean {
+	const inside = spawnSync(
+		"git",
+		["-C", root, "rev-parse", "--is-inside-work-tree"],
+		{ encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+	);
+	if (inside.status !== 0) return false;
+	return !hasAnyCommit(root);
+}

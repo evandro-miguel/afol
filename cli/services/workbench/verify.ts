@@ -1296,3 +1296,46 @@ export function verifyAllSessions(
 
 	return results;
 }
+
+const ZERO_TEST_MARKERS: readonly RegExp[] = [
+	/matched 0 tests/, // bun filter mismatch
+	/No test files found/, // vitest include/filter mismatch
+	/No tests found/, // jest filter mismatch
+	/testing: warning: no tests to run/, // go test -run mismatch
+	/(?:^|\n)ℹ tests 0/, // node --test empty run
+	/(?:^|\n)# tests 0/, // node --test older TAP summary
+];
+
+const TESTS_RAN_MARKERS: readonly RegExp[] = [
+	/(?:^|\n)\s*[1-9]\d* pass/, // bun summary
+	/Ran [1-9]\d* test/, // bun summary
+	/\b[1-9]\d* passed/, // vitest/jest summary
+	/(?:^|\n)ℹ pass [1-9]/, // node --test
+	/(?:^|\n)# pass [1-9]/, // node --test older TAP
+	/(?:^|\n)--- PASS:/, // go test
+	/(?:^|\n)ok\s+\S/, // go test package line
+	/Tests:\s+[1-9]\d* passed/, // jest summary
+	/(?:^|\n)\(pass\)/, // bun per-test line
+];
+
+/**
+ * True only when the runner output explicitly says zero tests ran and nothing
+ * in it says one or more ran. A missed warning is better than a false one.
+ */
+export function detectZeroTestRun(output: string): boolean {
+	if (!output) return false;
+	if (!ZERO_TEST_MARKERS.some((marker) => marker.test(output))) return false;
+	return !TESTS_RAN_MARKERS.some((marker) => marker.test(output));
+}
+
+/** Fixed-text warning; carries the class only, never child output. */
+export function zeroTestWarning(command: string): string {
+	const prefix = 'verification ran zero tests: "';
+	const suffix = '"; check the filter.';
+	const fixedBytes = Buffer.byteLength(prefix + suffix, "utf8");
+	const truncated = truncateUtf8(
+		command.replace(/\s+/g, " ").trim(),
+		200 - fixedBytes,
+	);
+	return `${prefix}${truncated}${suffix}`;
+}

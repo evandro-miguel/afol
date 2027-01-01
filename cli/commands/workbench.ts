@@ -64,6 +64,7 @@ import {
 	evidenceStrengthWarning,
 	formatVerifyReport,
 	verifyWorkbenchTasks,
+	zeroTestWarning,
 } from "../services/workbench/verify";
 import { type FlagDef, parseFlagSpec } from "./flag-spec";
 import {
@@ -1048,6 +1049,18 @@ function truncateUtf8(value: string, maxBytes: number): string {
 	return `${output}...`;
 }
 
+function donePassedWarnings(
+	strengthWarning: string | null,
+	verification: { status: ObservedVerificationStatus; zeroTestsRun?: boolean },
+	command: string,
+): string[] {
+	if (verification.status !== "passed") return [];
+	const warnings: string[] = [];
+	if (strengthWarning) warnings.push(strengthWarning);
+	if (verification.zeroTestsRun) warnings.push(zeroTestWarning(command));
+	return warnings;
+}
+
 function doneVerificationFacts(
 	root: string,
 	route: "--test" | "--test-shell",
@@ -1299,10 +1312,14 @@ async function executeDoneLocked(
 						durationMs: verification.durationMs,
 						...(parsed.artifact ? { artifact: parsed.artifact } : {}),
 						...(parsed.note ? { note: parsed.note } : {}),
-						...(strengthWarning &&
-						index + 1 === prepared.run.step_count &&
-						verification.status === "passed"
-							? { warnings: [strengthWarning] }
+						...(index + 1 === prepared.run.step_count
+							? {
+									warnings: donePassedWarnings(
+										strengthWarning,
+										verification,
+										commands[index] ?? "",
+									),
+								}
 							: {}),
 					},
 					{ fencingCheck: lease.assertOwned },
@@ -1407,9 +1424,9 @@ async function executeDoneLocked(
 				...(verification.signal ? { signal: verification.signal } : {}),
 				...(parsed.artifact ? { artifact: parsed.artifact } : {}),
 				...(parsed.note ? { note: parsed.note } : {}),
-				...(strengthWarning && verification.status === "passed"
-					? { warnings: [strengthWarning] }
-					: {}),
+				...{
+					warnings: donePassedWarnings(strengthWarning, verification, command),
+				},
 			},
 			{ fencingCheck: lease.assertOwned },
 		);
@@ -1455,9 +1472,13 @@ async function executeDoneLocked(
 				...(verification.signal ? { signal: verification.signal } : {}),
 				...(parsed.artifact ? { artifact: parsed.artifact } : {}),
 				...(parsed.note ? { note: parsed.note } : {}),
-				...(strengthWarning && verification.status === "passed"
-					? { warnings: [strengthWarning] }
-					: {}),
+				...{
+					warnings: donePassedWarnings(
+						strengthWarning,
+						verification,
+						parsed.testShellCommand,
+					),
+				},
 			},
 			{ fencingCheck: lease.assertOwned },
 		);
@@ -1604,9 +1625,9 @@ async function runDoneBatch(
 					...(observed.signal ? { signal: observed.signal } : {}),
 					...(parsed.artifact ? { artifact: parsed.artifact } : {}),
 					...(parsed.note ? { note: parsed.note } : {}),
-					...(strengthWarning && observed.status === "passed"
-						? { warnings: [strengthWarning] }
-						: {}),
+					...{
+						warnings: donePassedWarnings(strengthWarning, observed, command),
+					},
 				},
 				{ fencingCheck: assertOwned },
 			);

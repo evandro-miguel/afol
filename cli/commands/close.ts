@@ -26,8 +26,10 @@ import {
 } from "./ledger-limit-warning";
 import { hasJsonFlag, parseCloseArgs } from "./workbench/args";
 import {
+	CLOSE_NO_COMMIT_FRESHNESS_LINE,
 	closeCommitHintLine,
 	countCloseChangedTrackedFiles,
+	isUnbornGitRepo,
 } from "./workbench/commit-hint";
 import { writeJsonError } from "./workbench/shared";
 
@@ -105,6 +107,12 @@ export async function runCloseCommand(
 					`local-state refresh failed after durable commit: ${(error as Error).message}; run ${CLOSE_LOCAL_STATE_REPAIR_COMMAND}`,
 				);
 			}
+		}
+		if (
+			closeWarnings.evidence_freshness === "unknown" &&
+			isUnbornGitRepo(root)
+		) {
+			closeWarnings.push(CLOSE_NO_COMMIT_FRESHNESS_LINE);
 		}
 		const trackedFilesChanged = countCloseChangedTrackedFiles(root);
 		const projectionRepair = evolutionProjectionRepairFields(closeWarnings);
