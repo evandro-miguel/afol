@@ -31,8 +31,9 @@ afol c
 agent-facing default: argv-only verification plus observed evidence, no shell
 parsing. Unquoted shell operators (`&&`, `||`, `|`, `;`, `>`, `<`) and leading
 `cd`, `export`, or `source` are refused before execution; repeat `-x` once per
-ordered step. Operators inside quotes remain argv content. `true`, `:`, and
-other shell no-ops cannot authorize done. Missing `-x` is rejected.
+ordered step. Operators inside quotes remain argv content. Weak probe or
+existence-only checks warn but never block. `true`, `:`, and other shell
+no-ops cannot authorize done. Missing `-x` is rejected.
 `done --test-shell` is local-operator-only; never use it for agent or
 remote/provider execution.
 
