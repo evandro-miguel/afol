@@ -1297,6 +1297,7 @@ export function verifyAllSessions(
 	return results;
 }
 
+// biome-ignore lint/suspicious/noControlCharactersInRegex: stripping ANSI colour codes requires the escape control character
 const ANSI_ESCAPE = /\x1b\[[0-9;]*m/g;
 
 // Every zero marker matches one whole summary line, anchored. A phrase in the
