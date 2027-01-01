@@ -1,0 +1,335 @@
+{
+	"schema_version": "root_help_loop_measurement_v1",
+	"synthetic_only": true,
+	"claims": "Deterministic page-content and CLI execution measurement only; it does not show that a live agent will read or follow root help.",
+	"fixture": {
+		"path": "cli/tests/fixtures/help-questions.json",
+		"frozen_counts": {
+			"in_scope": 34,
+			"out_of_scope": 4,
+			"unknown": 1,
+			"total": 39
+		}
+	},
+	"method": {
+		"coverage": "An in-scope fixture question is solved when every frozen required string appears in the real root help output.",
+		"waived_session_bytes": "Read root help first. Open help new/start/done/close only when root lacks the frozen strings needed for that lifecycle step; sum real output bytes without double-counting a page.",
+		"noun_hints": "Capture afol X, afol X --help, and afol help X for exactly the four frozen nouns."
+	},
+	"before": {
+		"root_result": {
+			"args": ["--help"],
+			"exit_code": 0,
+			"stdout": "Usage: afol [command] [options]\n\nAgent fast path (active session)\n  afol qt <theme> -t \"<task>\" -c \"<check>\"\n  afol st T-01 -> afol d T-01 -x \"<check>\" -> afol c\n  s/status  n/new  qt/quick-task  st/start  d/done  c/close  v/validate\n\nFull catalog: afol help --for execution|planning|maintenance\n  afol help <command> documents one command\n\nFlags\n  -j, --json  JSON\n  --for <intent>  planning|execution|maintenance\n  --verbose  details\n  help --verbose|<command>\n  a=afol\nSide effects\n  read=none; generated=derived; append=rows; write=state\n",
+			"stderr": "",
+			"stdout_bytes": 542,
+			"stderr_bytes": 0
+		},
+		"coverage": {
+			"in_scope": 34,
+			"solved": 8,
+			"unsolved_commands": [
+				"help",
+				"help new",
+				"help evidence",
+				"--help",
+				"evidence --help",
+				"help done",
+				"help done --verbose",
+				"help --for execution",
+				"help new",
+				"d --help",
+				"--help",
+				"help n",
+				"wb --help",
+				"-h",
+				"help n",
+				"help d",
+				"help evidence",
+				"help --for execution",
+				"help session-open",
+				"help open",
+				"help n",
+				"new --help",
+				"evidence --help",
+				"done --help",
+				"evidence --help",
+				"new --help"
+			],
+			"ratio": 0.23529411764705882
+		},
+		"waived_session_help": {
+			"root_bytes": 542,
+			"additional_pages": [
+				{
+					"command": "new",
+					"question": "create waived session",
+					"bytes": 727
+				},
+				{
+					"command": "done",
+					"question": "done with shell chain",
+					"bytes": 1154
+				}
+			],
+			"total_bytes": 2423
+		},
+		"noun_results": {
+			"task": [
+				{
+					"args": ["task"],
+					"exit_code": 2,
+					"stdout": "",
+					"stderr": "err unknown-command command=task hint=\"run afol -h\"\n",
+					"stdout_bytes": 0,
+					"stderr_bytes": 52
+				},
+				{
+					"args": ["task", "--help"],
+					"exit_code": 2,
+					"stdout": "",
+					"stderr": "err unknown-command command=task hint=\"run afol -h\"\n",
+					"stdout_bytes": 0,
+					"stderr_bytes": 52
+				},
+				{
+					"args": ["help", "task"],
+					"exit_code": 2,
+					"stdout": "",
+					"stderr": "err unknown-command command=task hint=\"run afol -h\"\n",
+					"stdout_bytes": 0,
+					"stderr_bytes": 52
+				}
+			],
+			"wb": [
+				{
+					"args": ["wb"],
+					"exit_code": 2,
+					"stdout": "",
+					"stderr": "err unknown-command command=wb hint=\"run afol -h\"\n",
+					"stdout_bytes": 0,
+					"stderr_bytes": 50
+				},
+				{
+					"args": ["wb", "--help"],
+					"exit_code": 2,
+					"stdout": "",
+					"stderr": "err unknown-command command=wb hint=\"run afol -h\"\n",
+					"stdout_bytes": 0,
+					"stderr_bytes": 50
+				},
+				{
+					"args": ["help", "wb"],
+					"exit_code": 2,
+					"stdout": "",
+					"stderr": "err unknown-command command=wb hint=\"run afol -h\"\n",
+					"stdout_bytes": 0,
+					"stderr_bytes": 50
+				}
+			],
+			"open": [
+				{
+					"args": ["open"],
+					"exit_code": 2,
+					"stdout": "",
+					"stderr": "err unknown-command command=open hint=\"run afol -h\"\n",
+					"stdout_bytes": 0,
+					"stderr_bytes": 52
+				},
+				{
+					"args": ["open", "--help"],
+					"exit_code": 2,
+					"stdout": "",
+					"stderr": "err unknown-command command=open hint=\"run afol -h\"\n",
+					"stdout_bytes": 0,
+					"stderr_bytes": 52
+				},
+				{
+					"args": ["help", "open"],
+					"exit_code": 2,
+					"stdout": "",
+					"stderr": "err unknown-command command=open hint=\"run afol -h\"\n",
+					"stdout_bytes": 0,
+					"stderr_bytes": 52
+				}
+			],
+			"session-open": [
+				{
+					"args": ["session-open"],
+					"exit_code": 2,
+					"stdout": "",
+					"stderr": "err unknown-command command=session-open hint=\"run afol -h\" did_you_mean=session\n",
+					"stdout_bytes": 0,
+					"stderr_bytes": 81
+				},
+				{
+					"args": ["session-open", "--help"],
+					"exit_code": 2,
+					"stdout": "",
+					"stderr": "err unknown-command command=session-open hint=\"run afol -h\" did_you_mean=session\n",
+					"stdout_bytes": 0,
+					"stderr_bytes": 81
+				},
+				{
+					"args": ["help", "session-open"],
+					"exit_code": 2,
+					"stdout": "",
+					"stderr": "err unknown-command command=session-open hint=\"run afol -h\"\n",
+					"stdout_bytes": 0,
+					"stderr_bytes": 60
+				}
+			]
+		}
+	},
+	"after": {
+		"root_result": {
+			"args": ["--help"],
+			"exit_code": 0,
+			"stdout": "Usage: afol [command] [options]\n\nAgent fast path\n  afol n <theme> -F <F-id> -P <spec-id> -t \"<task>\"\n  afol n <theme> -t \"<task>\" --no-spec-required --reason \"<reason>\"\n  afol st T-01\n  afol d T-01 -x \"<check>\"\n  afol d T-01 --test-shell \"<shell-check>\"\n  afol c\n  done records evidence; evidence is diagnostic.\n  afol qt <theme> -t \"<task>\" -c \"<check>\"\n  s/status  n/new  qt/quick-task  st/start  d/done  c/close  v/validate\n\nFull catalog: afol help --for execution|planning|maintenance\n  afol help <command> documents one command\n\nFlags\n  -j, --json  JSON\n  --for <intent>  planning|execution|maintenance\n  --verbose  details\n  help --verbose|<command>\n  a=afol\nSide effects\n  read=none; generated=derived; append=rows; write=state\n",
+			"stderr": "",
+			"stdout_bytes": 735,
+			"stderr_bytes": 0
+		},
+		"coverage": {
+			"in_scope": 34,
+			"solved": 34,
+			"unsolved_commands": [],
+			"ratio": 1.0
+		},
+		"waived_session_help": {
+			"root_bytes": 735,
+			"additional_pages": [],
+			"total_bytes": 735
+		},
+		"noun_results": {
+			"task": [
+				{
+					"args": ["task"],
+					"exit_code": 2,
+					"stdout": "",
+					"stderr": "err unknown-command command=task hint=\"use afol st T-01\"\n",
+					"stdout_bytes": 0,
+					"stderr_bytes": 57
+				},
+				{
+					"args": ["task", "--help"],
+					"exit_code": 2,
+					"stdout": "",
+					"stderr": "err unknown-command command=task hint=\"use afol st T-01\"\n",
+					"stdout_bytes": 0,
+					"stderr_bytes": 57
+				},
+				{
+					"args": ["help", "task"],
+					"exit_code": 2,
+					"stdout": "",
+					"stderr": "err unknown-command command=task hint=\"use afol st T-01\"\n",
+					"stdout_bytes": 0,
+					"stderr_bytes": 57
+				}
+			],
+			"wb": [
+				{
+					"args": ["wb"],
+					"exit_code": 2,
+					"stdout": "",
+					"stderr": "err unknown-command command=wb hint=\"use afol n <theme>\"\n",
+					"stdout_bytes": 0,
+					"stderr_bytes": 57
+				},
+				{
+					"args": ["wb", "--help"],
+					"exit_code": 2,
+					"stdout": "",
+					"stderr": "err unknown-command command=wb hint=\"use afol n <theme>\"\n",
+					"stdout_bytes": 0,
+					"stderr_bytes": 57
+				},
+				{
+					"args": ["help", "wb"],
+					"exit_code": 2,
+					"stdout": "",
+					"stderr": "err unknown-command command=wb hint=\"use afol n <theme>\"\n",
+					"stdout_bytes": 0,
+					"stderr_bytes": 57
+				}
+			],
+			"open": [
+				{
+					"args": ["open"],
+					"exit_code": 2,
+					"stdout": "",
+					"stderr": "err unknown-command command=open hint=\"use afol n <theme>\"\n",
+					"stdout_bytes": 0,
+					"stderr_bytes": 59
+				},
+				{
+					"args": ["open", "--help"],
+					"exit_code": 2,
+					"stdout": "",
+					"stderr": "err unknown-command command=open hint=\"use afol n <theme>\"\n",
+					"stdout_bytes": 0,
+					"stderr_bytes": 59
+				},
+				{
+					"args": ["help", "open"],
+					"exit_code": 2,
+					"stdout": "",
+					"stderr": "err unknown-command command=open hint=\"use afol n <theme>\"\n",
+					"stdout_bytes": 0,
+					"stderr_bytes": 59
+				}
+			],
+			"session-open": [
+				{
+					"args": ["session-open"],
+					"exit_code": 2,
+					"stdout": "",
+					"stderr": "err unknown-command command=session-open hint=\"use afol n <theme>\" did_you_mean=session\n",
+					"stdout_bytes": 0,
+					"stderr_bytes": 88
+				},
+				{
+					"args": ["session-open", "--help"],
+					"exit_code": 2,
+					"stdout": "",
+					"stderr": "err unknown-command command=session-open hint=\"use afol n <theme>\" did_you_mean=session\n",
+					"stdout_bytes": 0,
+					"stderr_bytes": 88
+				},
+				{
+					"args": ["help", "session-open"],
+					"exit_code": 2,
+					"stdout": "",
+					"stderr": "err unknown-command command=session-open hint=\"use afol n <theme>\" did_you_mean=session\n",
+					"stdout_bytes": 0,
+					"stderr_bytes": 88
+				}
+			]
+		}
+	},
+	"comparison": {
+		"root_byte_delta": 193,
+		"coverage_delta": 26,
+		"waived_session_byte_delta": -1688,
+		"waived_session_byte_reduction_pct": 69.66570367313248
+	},
+	"measured_heads": {
+		"before": "badcf5d028bad94506f4d85c872ef7dbd9a90455",
+		"after": "ab80dd41cae65506046243ce47b9e6808d81214e"
+	},
+	"fact_check": {
+		"root_help_uses_ROOT_FAST_PATH_LINES": "confirmed",
+		"router_unknown_has_did_you_mean_when_available": "confirmed",
+		"help_unknown_previously_bypassed_router_hint_for_session-open": "confirmed_extra_finding",
+		"help_and_template_budget_pins": "confirmed",
+		"template_evidence_required_contradiction": "confirmed",
+		"root_help_before_bytes": 542
+	},
+	"reading_assessment": {
+		"binding_flags_and_waiver_missing": "correct",
+		"template_evidence_contradiction": "correct",
+		"done_help_recurrence_caused_by_shell_chains": "plausible_but_not_proven; root did omit --test-shell",
+		"noun_errors_do_not_name_right_command": "mostly correct; direct session-open already had did_you_mean=session, while help session-open did not"
+	}
+}
