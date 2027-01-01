@@ -26,7 +26,7 @@ No provider dispatch was added to AFOL core. The existing CLI microbenchmark, sc
 | `bun run lint:biome` | pass |
 | `bun run lint:oxlint` | pass |
 | Public-content audit on a copy excluding local `.afol` state | pass |
-| Hosted CI at pre-follow-up revision `3717aaacd5f6fd8d9e790ebcf298be3e224110d8` | quality, tests, core-smoke, deep-validation, CodeQL, CodeRabbit all passed |
+| Hosted CI at native-validation revision `a57400c2db43a8c8be901019811da7295c1c215c` | quality, tests, core-smoke, deep-validation, CodeQL, CodeRabbit all passed; branch code-scanning open alerts `[]` |
 
 The focused suite includes the deterministic six-row/three-pair-group comparison regression: mixed strict/behavioral outcomes, a provenance-mismatched counterpart, reversed input order, duplicate same-arm rows, missing telemetry, timed-out behavioral pass, repeat-sensitive aggregates, shuffle invariance, separate timing fields, CSV/JSON/HTML consistency, and injected CSV write failure propagation.
 
