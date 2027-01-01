@@ -1,0 +1,732 @@
+{
+  "concurrency_measurement": {
+    "half_change_runs": 1,
+    "half_changes": 1,
+    "interpretation": "49 runs serialized into one success and one clean preflight refusal; 1 run interleaved after both preflights and produced one durable evidence row without its event. That race is frozen in cli/tests/ledger-preflight-race.test.ts and intentionally not fixed.",
+    "outcome_counts": {
+      "refusals": 49,
+      "reported": 51,
+      "warnings": 1
+    },
+    "runs": 50,
+    "shape": "50 runs; two concurrent evidence writers, free room 17,000 bytes, large synthetic command text so both payloads cannot fit after one wins"
+  },
+  "focused_tests": {
+    "ledger-limit-warning": "20 pass/0 fail/215 expectations, exit 0",
+    "ledger-preflight-race": "1 test.failing inversion reported as pass; underlying desired assertion still fails as a frozen race limitation"
+  },
+  "generated_at": "2027-01-01T13:40:00Z",
+  "hard_limit_atomicity": {
+    "after_fix": "10/10 byte and line cases exit 2 with stable EVENT_LEDGER_INSUFFICIENT_ROOM and unchanged whole-project tree hashes, including .afol; no lock files excluded",
+    "before_fix": "normal tests first exited rc1: 0 pass/10 fail; every command still exited 0 instead of refusing",
+    "d_marker": "the observed command touch d-marker did not run at either hard limit"
+  },
+  "implementation_review": {
+    "independent_review": "manual reviewer checklist pass; no P0/P1 product finding in scoped five-command implementation",
+    "known_boundary": "quick-task and other auxiliary lifecycle writers are outside the five-command preflight surface; post-check races remain swallowed-warning behavior",
+    "followup": "Independent review found the frozen race fixture originally failed before reaching its intended assertion because it read the wrong session path and reused filler event ids. The fixture was corrected and verified to fail specifically because the raced evidence event is absent; the inverted frozen test still passes."
+  },
+  "line_scan_measurement": {
+    "direct_preflight_medians_ms": {
+      "0.1 MiB": 0.469,
+      "15.5 MiB": 3.3,
+      "8 MiB": 2.065
+    },
+    "direct_preflight_samples_ms": {
+      "0.1 MiB": {
+        "median_ms": 0.469,
+        "samples": [
+          0.38,
+          0.394,
+          0.399,
+          0.403,
+          0.411,
+          0.417,
+          0.424,
+          0.44,
+          0.449,
+          0.455,
+          0.469,
+          0.484,
+          0.499,
+          0.499,
+          0.543,
+          0.571,
+          0.58,
+          1.968,
+          2.115,
+          2.221
+        ]
+      },
+      "15.5 MiB": {
+        "median_ms": 3.3,
+        "samples": [
+          2.57,
+          2.605,
+          2.605,
+          2.953,
+          2.979,
+          3.024,
+          3.075,
+          3.083,
+          3.091,
+          3.137,
+          3.3,
+          3.406,
+          3.543,
+          3.654,
+          4.025,
+          4.085,
+          4.4,
+          4.903,
+          4.955,
+          8.989
+        ]
+      },
+      "8 MiB": {
+        "median_ms": 2.065,
+        "samples": [
+          1.66,
+          1.663,
+          1.667,
+          1.675,
+          1.704,
+          1.705,
+          1.753,
+          1.786,
+          1.849,
+          2.061,
+          2.065,
+          2.067,
+          2.073,
+          2.118,
+          2.199,
+          2.609,
+          2.943,
+          3.129,
+          3.882,
+          4.066
+        ]
+      }
+    },
+    "scan_cutoffs": {
+      "finish_reserve": "scan when bytes > 99,936",
+      "new_reserve": "scan when bytes > 99,000"
+    },
+    "scan_rule": "physical LF count is scanned only when bytes + required reserve lines can exceed 100,000 lines; smaller files cannot violate that reserve even with one-byte lines"
+  },
+  "local_gates": {
+    "typecheck": {
+      "exit_code": 0,
+      "ci1_exit_code": 0
+    },
+    "template_check": {
+      "exit_code": 0,
+      "ci1_exit_code": 0,
+      "pass": 27,
+      "fail": 0
+    },
+    "toolchain": {
+      "exit_code": 0,
+      "ci1_exit_code": 0
+    },
+    "public_audit": {
+      "exit_code": 0,
+      "ci1_exit_code": 0,
+      "note": "run alone after removing the untracked node_modules symlink; symlink restored"
+    },
+    "testci": {
+      "exit_code": 0,
+      "pass": 2835,
+      "skip": 5,
+      "fail": 0,
+      "expectations": 18439,
+      "tests": 2840
+    },
+    "ci1": {
+      "typecheck_exit_code": 0,
+      "template_check_exit_code": 0,
+      "toolchain_exit_code": 0,
+      "public_audit_exit_code": 0,
+      "testci": {
+        "exit_code": 0,
+        "pass": 2835,
+        "skip": 5,
+        "fail": 0,
+        "expectations": 18439,
+        "tests": 2840
+      }
+    }
+  },
+  "merge_rehearsal": {
+    "results": [
+      "75 clean",
+      "77 clean",
+      "78 clean",
+      "81 clean",
+      "79 clean",
+      "82 conflict in cli/generated/template.ts regenerated cleanly",
+      "84 conflict in cli/commands/close.ts resolved by preserving evidence freshness and near-limit fields",
+      "this PR merged cleanly"
+    ],
+    "testci": {
+      "exit_code": 0,
+      "pass": 2870,
+      "skip": 5,
+      "fail": 0,
+      "expectations": 18954,
+      "tests": 2875,
+      "note": "full rehearsal run after implementation and race-fixture correction; final docs/receipt-only commits do not change runtime tests"
+    }
+  },
+  "owner_decisions": [
+    "whether batch done needs payload-aware room checks because batch-100 writes 107,404 bytes/400 lines",
+    "whether rotation (#83) should now outrank reducing close repeated ledger reads",
+    "whether quick-task should receive composite preflight in a later round"
+  ],
+  "payload_measurement": {
+    "batch_payloads": [
+      {
+        "bytes": 2132,
+        "lines": 8,
+        "sid": "270101_1316_batch2",
+        "tasks": 2
+      },
+      {
+        "bytes": 10700,
+        "lines": 40,
+        "sid": "270101_1316_batch10",
+        "tasks": 10
+      },
+      {
+        "bytes": 107404,
+        "lines": 400,
+        "sid": "270101_1316_batch100",
+        "tasks": 100
+      }
+    ],
+    "largest_normal_single_task": {
+      "bytes": 1118,
+      "command": "d observed",
+      "four_times": {
+        "bytes": 4472,
+        "lines": 16
+      },
+      "lines": 4
+    },
+    "normal_single_task_loop": [
+      {
+        "bytes": 479,
+        "command": "n",
+        "lines": 2
+      },
+      {
+        "bytes": 211,
+        "command": "st",
+        "lines": 1
+      },
+      {
+        "bytes": 339,
+        "command": "evidence",
+        "lines": 1
+      },
+      {
+        "bytes": 1118,
+        "command": "d observed",
+        "lines": 4
+      },
+      {
+        "bytes": 190,
+        "command": "c",
+        "lines": 1
+      }
+    ],
+    "reserve_decision": "The specified 16 KiB/64-line finish reserve is more than 4x the normal single-task maximum. Batch-100 observed completion is 107,404 bytes/400 lines, so a payload-aware batch reserve is an owner decision rather than silently changing the specified two-level design."
+  },
+  "reserve_tests": {
+    "finishing_work": "evidence admitted at reserve+1 and refused at reserve-1 by bytes and by lines",
+    "inside_reserve_close": "an open session filled inside the new-work reserve completed evidence, d and c, then strict validation exited 0",
+    "missing_empty": "missing and empty ledgers retained existing accepted lifecycle behavior",
+    "near_warning": "EVENT_LEDGER_NEAR_LIMIT does not appear with refusal output",
+    "new_work": "st admitted at reserve+1 and refused at reserve-1 by bytes and by lines"
+  },
+  "schema_version": 1,
+  "scope": "AFOL lab round 9 ledger room preflight; deterministic synthetic measurement only",
+  "timing_measurement": {
+    "budget_check": {
+      "0.1 MiB": "passes numerically; largest positive paired median +9.668 ms",
+      "15.5 MiB": "misses numerically: evidence +30.676 ms versus 25 ms budget; d +24.530 ms within budget",
+      "8 MiB": "misses numerically: d +17.459 ms and c +47.430 ms versus 10 ms budget"
+    },
+    "method": "paired counterbalanced process wall times, 20 runs per command and size, round-8 head 061307c versus this branch; includes process startup and lifecycle noise",
+    "noise_note": "paired deltas have large sign-changing outliers; direct preflight medians are 0.469/2.065/3.300 ms, so process-level misses are noise-dominated rather than evidence of a scan cost near those medians",
+    "sizes": [
+      {
+        "base_median_ms": {
+          "c": 217.025,
+          "d": 109.159,
+          "evidence": 118.802,
+          "n": 130.808,
+          "st": 74.301
+        },
+        "bytes": 104857,
+        "new_median_ms": {
+          "c": 207.231,
+          "d": 129.486,
+          "evidence": 112.644,
+          "n": 131.21,
+          "st": 78.805
+        },
+        "paired_mean_added_ms": {
+          "c": 2.5,
+          "d": 5.574,
+          "evidence": -0.752,
+          "n": 2.821,
+          "st": 2.396
+        },
+        "paired_median_added_ms": {
+          "c": 3.39,
+          "d": 9.668,
+          "evidence": -4.084,
+          "n": 2.138,
+          "st": 0.628
+        },
+        "raw_paired_deltas_ms": {
+          "c": [
+            3.793,
+            15.45,
+            9.055,
+            -23.058,
+            2.987,
+            -12.358,
+            -25.711,
+            -54.722,
+            70.391,
+            -17.533,
+            22.716,
+            -23.222,
+            29.617,
+            45.337,
+            26.155,
+            -11.608,
+            -43.454,
+            8.233,
+            -19.538,
+            47.472
+          ],
+          "d": [
+            -19.944,
+            -19.635,
+            10.942,
+            11.815,
+            16.556,
+            18.392,
+            26.205,
+            -39.555,
+            4.095,
+            32.9,
+            9.949,
+            3.116,
+            -14.905,
+            3.197,
+            9.388,
+            21.842,
+            1.72,
+            18.889,
+            3.451,
+            13.063
+          ],
+          "evidence": [
+            -5.071,
+            27.876,
+            9.576,
+            -11.738,
+            -14.821,
+            -11.063,
+            -3.097,
+            -38.919,
+            -17.557,
+            -21.372,
+            -27.376,
+            -23.713,
+            -2.032,
+            -30.729,
+            29.039,
+            10.314,
+            10.693,
+            1.658,
+            8.519,
+            94.772
+          ],
+          "n": [
+            3.458,
+            4.473,
+            -8.138,
+            -81.705,
+            41.744,
+            -16.019,
+            0.817,
+            41.072,
+            -56.824,
+            78.424,
+            -61.241,
+            16.357,
+            -8.733,
+            -36.939,
+            -23.017,
+            31.928,
+            83.085,
+            24.242,
+            -0.069,
+            23.495
+          ],
+          "st": [
+            -0.57,
+            -5.262,
+            -37.992,
+            45.032,
+            2.468,
+            -10.773,
+            4.495,
+            -6.077,
+            -3.271,
+            -5.724,
+            7.294,
+            23.461,
+            -16.187,
+            0.369,
+            15.009,
+            8.124,
+            11.985,
+            0.887,
+            -4.185,
+            18.842
+          ]
+        }
+      },
+      {
+        "base_median_ms": {
+          "c": 742.722,
+          "d": 220.085,
+          "evidence": 249.683,
+          "n": 338.594,
+          "st": 90.963
+        },
+        "bytes": 8388608,
+        "new_median_ms": {
+          "c": 802.016,
+          "d": 237.725,
+          "evidence": 249.314,
+          "n": 307.655,
+          "st": 92.997
+        },
+        "paired_mean_added_ms": {
+          "c": 35.422,
+          "d": 12.084,
+          "evidence": -4.596,
+          "n": -18.063,
+          "st": 0.137
+        },
+        "paired_median_added_ms": {
+          "c": 47.43,
+          "d": 17.459,
+          "evidence": -1.354,
+          "n": -25.543,
+          "st": -2.823
+        },
+        "raw_paired_deltas_ms": {
+          "c": [
+            81.658,
+            35.429,
+            136.222,
+            107.779,
+            100.548,
+            46.089,
+            -98.874,
+            166.834,
+            48.771,
+            197.262,
+            212.542,
+            -156.287,
+            -72.602,
+            41.941,
+            86.17,
+            -105.764,
+            -226.249,
+            -20.836,
+            166.923,
+            -39.114
+          ],
+          "d": [
+            39.012,
+            -46.622,
+            37.977,
+            48.417,
+            29.299,
+            -39.056,
+            14.193,
+            20.513,
+            112.629,
+            -33.409,
+            37.326,
+            19.451,
+            -53.764,
+            -64.516,
+            68.785,
+            -27.48,
+            -11.302,
+            15.467,
+            64.76,
+            10.002
+          ],
+          "evidence": [
+            18.842,
+            -23.914,
+            8.961,
+            -35.68,
+            -20.681,
+            38.613,
+            -11.293,
+            -4.566,
+            -26.514,
+            7.534,
+            33.627,
+            25.415,
+            1.858,
+            -133.865,
+            -39.75,
+            24.127,
+            32.546,
+            44.006,
+            -19.062,
+            -12.134
+          ],
+          "n": [
+            -37.812,
+            -25.407,
+            -57.523,
+            -25.678,
+            0.239,
+            -5.745,
+            -26.077,
+            -44.846,
+            54.252,
+            -91.72,
+            -72.497,
+            -19.016,
+            55.502,
+            -76.253,
+            -63.941,
+            56.471,
+            -15.542,
+            91.17,
+            -38.743,
+            -18.095
+          ],
+          "st": [
+            -48.078,
+            -2.632,
+            -6.441,
+            -3.014,
+            -14.996,
+            9.95,
+            48.252,
+            -5.396,
+            8.163,
+            2.166,
+            -10.513,
+            -24.023,
+            -14.173,
+            5.004,
+            -9.885,
+            -5.049,
+            29.847,
+            26.013,
+            19.768,
+            -2.234
+          ]
+        }
+      },
+      {
+        "base_median_ms": {
+          "c": 1278.756,
+          "d": 274.01,
+          "evidence": 418.62,
+          "n": 452.092,
+          "st": 109.604
+        },
+        "bytes": 16252928,
+        "new_median_ms": {
+          "c": 1282.057,
+          "d": 306.535,
+          "evidence": 420.481,
+          "n": 424.044,
+          "st": 102.118
+        },
+        "paired_mean_added_ms": {
+          "c": -21.757,
+          "d": 28.801,
+          "evidence": 42.908,
+          "n": -26.035,
+          "st": -6.382
+        },
+        "paired_median_added_ms": {
+          "c": -43.879,
+          "d": 24.53,
+          "evidence": 30.676,
+          "n": -22.597,
+          "st": -4.242
+        },
+        "raw_paired_deltas_ms": {
+          "c": [
+            170.732,
+            -53.159,
+            6.926,
+            44.455,
+            -71.818,
+            -133.946,
+            97.629,
+            -104.126,
+            -280.374,
+            -160.662,
+            -412.132,
+            -192.918,
+            80.238,
+            -54.122,
+            -154.589,
+            36.15,
+            100.247,
+            -34.598,
+            260.982,
+            419.937
+          ],
+          "d": [
+            -10.619,
+            24.859,
+            6.193,
+            211.482,
+            -7.313,
+            -120.675,
+            66.173,
+            5.659,
+            24.201,
+            29.814,
+            114.571,
+            23.136,
+            43.373,
+            -98.326,
+            -15.754,
+            49.877,
+            176.224,
+            26.249,
+            91.085,
+            -64.199
+          ],
+          "evidence": [
+            -1.923,
+            111.058,
+            -48.592,
+            -6.18,
+            38.727,
+            61.973,
+            -25.57,
+            -40.436,
+            -51.976,
+            -36.649,
+            287.546,
+            -25.794,
+            68.65,
+            101.877,
+            65.992,
+            22.624,
+            -33.718,
+            91.902,
+            45.234,
+            233.412
+          ],
+          "n": [
+            54.451,
+            -51.519,
+            -57.517,
+            -26.972,
+            6.931,
+            -64.848,
+            -174.612,
+            -12.508,
+            -18.223,
+            5.451,
+            72.735,
+            -91.792,
+            60.241,
+            -181.201,
+            -39.298,
+            -56.301,
+            -64.874,
+            84.378,
+            12.731,
+            22.038
+          ],
+          "st": [
+            -15.334,
+            -9.903,
+            -14.233,
+            2.447,
+            4.914,
+            16.039,
+            1.776,
+            -28.929,
+            29.04,
+            -17.891,
+            -10.712,
+            0.24,
+            -8.739,
+            8.133,
+            8.661,
+            -48.994,
+            -1.961,
+            -6.522,
+            16.946,
+            -52.608
+          ]
+        }
+      }
+    ]
+  },
+  "tree_hash_lock_exclusions": [],
+  "unverified": [
+    "live agent behavior",
+    "real project ledgers",
+    "non-normal arbitrary-length payload shapes",
+    "quick-task and lifecycle writers outside the five named commands"
+  ],
+  "wiki_fact_check": {
+    "confirmed": [
+      "project files are written before ledger appends for n, st, evidence, d and c",
+      "withSessionLock serializes lifecycle operations and append takes its own resource lock with assertAppendWithinLimits",
+      "auxiliaryWarning and commitDeferredEventRecordsWithWarning swallow post-commit event append failures",
+      "write functions are newWorkstream, startTasks, recordEvidence, completeObservedTask(s)/doneTask and closeSession"
+    ],
+    "wrong_or_corrected": []
+  },
+  "write_order": [
+    "n: create session directory, plan, tasks, log, evidence file and active pointer; then append new/session-start events.",
+    "st: atomically rewrite task state; then append start event and refresh derived state.",
+    "evidence: append/fsync .evidence.jsonl; then append record_evidence event, telemetry when applicable, and refresh derived state.",
+    "d observed: run verification before lifecycle completion; write evidence and verification records, mutate task state, then commit deferred events.",
+    "c: validate/close durable metadata and report state; then commit deferred close event, unbind context, and refresh derived state.",
+    "Round 9 preflight is before these writes; for observed d it is before verification execution."
+  ],
+  "close_whole_ledger_read_notes": {
+    "scope": "out of scope for round 9; locations noticed while testing, not a complete refactor map",
+    "observed_fixture": "the successful close fixture shows two full ledger data reads before the close event append and four after it; the validated close append itself uses only the fast-path tail read in this fixture",
+    "locations": [
+      "cli/services/workbench/lifecycle.ts assertValidEventLedger before an open close",
+      "cli/services/workbench/lifecycle.ts closeDiagnosticState scans records for already-closed sessions",
+      "cli/services/events/ledger.ts appendValidatedEventLedgerRecords validates the ledger in the slow path or reads its tail in the fast path",
+      "cli/services/local-state/workbench-index.ts rebuildWorkBenchIndex assertValidEventLedger",
+      "cli/services/local-state/workbench-index.ts validateWorkBenchIndex inspectEventLedger",
+      "cli/services/local-state/workbench-index.ts detectSessionHealth inspectEventLedger and collectSessionLifecycleEvents",
+      "cli/services/workbench/session-archive-state.ts readArchivedSessionState readEventLedgerRecords"
+    ]
+  }
+}
