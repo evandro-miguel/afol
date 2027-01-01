@@ -11,7 +11,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 const repoRoot = join(import.meta.dir, "..", "..");
 const cliPath = join(repoRoot, "cli", "main.ts");
@@ -84,11 +84,21 @@ function runGit(cwd: string, args: string[]): void {
 	});
 }
 
-function initProject(root: string): void {
+function initProject(root: string, cli = cliPath): void {
 	runGit(root, ["init", "-q"]);
 	runGit(root, ["config", "user.email", "trim@example.invalid"]);
 	runGit(root, ["config", "user.name", "trim"]);
-	expectCli(root, ["init"]);
+	const env = { ...process.env, AFOL_TEST: "1" };
+	const result = spawnSync(process.execPath, [cli, "init"], {
+		cwd: root,
+		env,
+		stdio: ["ignore", "pipe", "pipe"],
+	});
+	expect({
+		status: result.status,
+		stdout: String(result.stdout),
+		stderr: String(result.stderr),
+	}).toMatchObject({ status: 0 });
 }
 
 function withProject(fn: (root: string) => void): void {
@@ -101,27 +111,32 @@ function withProject(fn: (root: string) => void): void {
 	}
 }
 
-function oldTemplateBytes(path: string): Buffer {
-	const result = spawnSync(
+function exportOldCli(root: string): string {
+	mkdirSync(root, { recursive: true });
+	const archive = join(root, "old.tar");
+	const archiveResult = spawnSync(
 		"git",
-		["show", `${oldTemplateCommit}:src/project-template/${path}`],
+		["archive", "-o", archive, oldTemplateCommit],
 		{ cwd: repoRoot, stdio: ["ignore", "pipe", "pipe"] },
 	);
-	expect(result.status).toBe(0);
-	return result.stdout as Buffer;
+	expect(archiveResult.status).toBe(0);
+	const extractResult = spawnSync("tar", ["-xf", archive, "-C", root], {
+		stdio: ["ignore", "pipe", "pipe"],
+	});
+	expect(extractResult.status).toBe(0);
+	rmSync(archive, { force: true });
+	return join(root, "cli", "main.ts");
 }
 
-function installLegacyRetiredFiles(root: string, edited: boolean): void {
-	for (const path of retiredPaths) {
-		const target = join(root, path);
-		mkdirSync(dirname(target), { recursive: true });
-		const content = oldTemplateBytes(path);
-		writeFileSync(
-			target,
-			edited && (path === retiredPaths[0] || path === "docs/templates/plan.md")
-				? Buffer.concat([content, Buffer.from("\nlocal edit\n")])
-				: content,
-		);
+function withLegacyProject(fn: (root: string) => void): void {
+	const root = mkdtempSync(join(tmpdir(), "scaffold-trim-legacy-"));
+	const oldRoot = mkdtempSync(join(tmpdir(), "scaffold-trim-oldcli-"));
+	try {
+		initProject(root, exportOldCli(oldRoot));
+		fn(root);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+		rmSync(oldRoot, { recursive: true, force: true });
 	}
 }
 
@@ -209,8 +224,13 @@ describe("scaffold trim retired template paths", () => {
 	});
 
 	test("update keeps untouched and edited retired files byte for byte", () => {
-		withProject((root) => {
-			installLegacyRetiredFiles(root, true);
+		withLegacyProject((root) => {
+			for (const path of [retiredPaths[0], "docs/templates/plan.md"]) {
+				writeFileSync(
+					join(root, path),
+					`${readFileSync(join(root, path), "utf8")}\nlocal edit\n`,
+				);
+			}
 			const before = retiredHashes(root);
 			const data = updateApply(root);
 			expectNoWritableRetiredOperations(data);
@@ -221,8 +241,7 @@ describe("scaffold trim retired template paths", () => {
 	});
 
 	test("second update has no writable operations", () => {
-		withProject((root) => {
-			installLegacyRetiredFiles(root, false);
+		withLegacyProject((root) => {
 			updateApply(root);
 			const before = retiredHashes(root);
 			const second = updateApply(root);
