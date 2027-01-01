@@ -18,6 +18,7 @@ import {
 } from "../services/workbench/session-context";
 import { hasJsonFlag, parseCloseArgs } from "./workbench/args";
 import { writeJsonError } from "./workbench/shared";
+import { observeLedgerNearLimitWarnings } from "./ledger-limit-warning";
 
 function assertCloseAllowed(ctx: OperationContext): void {
 	if (!requiresApproval(ctx)) return;
@@ -36,31 +37,38 @@ export async function runCloseCommand(
 		const parsed = parseCloseArgs(args, root);
 		const localStatePresence = captureCloseLocalStateIndexPresence(root);
 		let continuationBinding: SessionBinding | null = null;
-		const closeWarnings = closeSession(root, parsed.session, {
-			allowNoReport: parsed.allowNoReport,
-			carryOpen: parsed.carryOpen,
-			reason: parsed.reason,
-			summary: parsed.summary,
-			admitLegacyBaseline: parsed.admitLegacyBaseline,
-			...(parsed.carryOpen
-				? {
-						onContinuationCreated: (continuation: string) => {
-							continuationBinding = bindCurrentContextSession(
-								root,
-								continuation,
-							);
-						},
-						onContinuationRollback: () => {
-							if (continuationBinding) {
-								compensateCarriedContinuationBinding(root, {
-									sourceSession: parsed.session,
-									continuation: continuationBinding,
-								});
-							}
-						},
-					}
-				: {}),
-		});
+		const ledgerWarnings: string[] = [];
+		const closeWarnings = closeSession(
+			root,
+			parsed.session,
+			{
+				allowNoReport: parsed.allowNoReport,
+				carryOpen: parsed.carryOpen,
+				reason: parsed.reason,
+				summary: parsed.summary,
+				admitLegacyBaseline: parsed.admitLegacyBaseline,
+				...(parsed.carryOpen
+					? {
+							onContinuationCreated: (continuation: string) => {
+								continuationBinding = bindCurrentContextSession(
+									root,
+									continuation,
+								);
+							},
+							onContinuationRollback: () => {
+								if (continuationBinding) {
+									compensateCarriedContinuationBinding(root, {
+										sourceSession: parsed.session,
+										continuation: continuationBinding,
+									});
+								}
+							},
+						}
+					: {}),
+			},
+			observeLedgerNearLimitWarnings(root, {}, ledgerWarnings),
+		);
+		closeWarnings.push(...ledgerWarnings);
 		try {
 			removeBinding(root, parsed.session);
 		} catch {

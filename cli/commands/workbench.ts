@@ -47,6 +47,7 @@ import {
 	VerificationRunConflictError,
 } from "../services/workbench/lifecycle";
 import { bindCurrentContextSession } from "../services/workbench/session-context";
+import { observeLedgerNearLimitWarnings } from "./ledger-limit-warning";
 import {
 	type briefingUnavailable,
 	briefingUnavailableFor,
@@ -255,14 +256,21 @@ export async function runStartCommand(
 		if (parsed.taskIds.length > 1 && parsed.brief) {
 			throw new Error("Batch start does not support --brief.");
 		}
-		const warnings =
+		const ledgerWarnings: string[] = [];
+		const observedRuntime = observeLedgerNearLimitWarnings(
+			root,
+			runtime,
+			ledgerWarnings,
+		);
+		const lifecycleWarnings =
 			parsed.taskIds.length === 1
-				? startTask(root, parsed, runtime)
+				? startTask(root, parsed, observedRuntime)
 				: startTasks(
 						root,
 						{ session: parsed.session, taskIds: parsed.taskIds },
-						runtime,
+						observedRuntime,
 					);
+		const warnings = [...lifecycleWarnings, ...ledgerWarnings];
 		const startedLabel =
 			parsed.taskIds.length === 1
 				? `task started: ${parsed.taskId}`

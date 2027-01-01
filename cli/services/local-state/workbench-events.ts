@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { appendEventLedgerRecord } from "../events/ledger";
+import {
+	appendEventLedgerRecord,
+	type DurableJsonlIo,
+} from "../events/ledger";
 import { withSessionLock } from "../io/session-lock";
 import { resolveProjectPaths } from "../project/paths";
 import { resolveProjectWritePath } from "../project/root";
@@ -53,6 +56,7 @@ export function appendWorkbenchEvent(
 		detail?: Record<string, unknown>;
 	},
 	deferredRecords?: Record<string, unknown>[],
+	ledgerIo: DurableJsonlIo = {},
 ): WorkbenchEvent {
 	return withSessionLock(root, event.session, () => {
 		const now = new Date();
@@ -65,7 +69,7 @@ export function appendWorkbenchEvent(
 		if (deferredRecords) {
 			deferredRecords.push(fullEvent as unknown as Record<string, unknown>);
 		} else {
-			appendEventLedgerRecord(root, fullEvent);
+			appendEventLedgerRecord(root, fullEvent, ledgerIo);
 		}
 		return fullEvent;
 	});

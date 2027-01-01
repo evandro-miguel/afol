@@ -12,6 +12,10 @@ import {
 	formatEventLedgerValidation,
 	inspectEventLedger,
 } from "../events/ledger";
+import {
+	EVENT_LEDGER_NEAR_LIMIT_CODE,
+	formatEventLedgerNearLimitWarning,
+} from "../events/ledger-usage";
 import { validateEvolutionConfigExtension } from "../evolution";
 import { listOpenPendingSpecs } from "../governance/pending-specs";
 import {
@@ -60,6 +64,7 @@ export type ProjectValidationCheck = {
 		| "toolchain_claims";
 	ok: boolean;
 	message: string;
+	code?: string;
 };
 
 export type ProjectValidationOptions = {
@@ -254,6 +259,30 @@ function validateAgentsPayloadClean(
 		ok: true,
 		message: "ok .agents contains provider-safe static payload only",
 	};
+}
+
+
+function withEventLedgerNearLimitWarning(
+	projectRoot: string,
+	projectPaths: ReturnType<typeof resolveProjectPaths>,
+	check: ProjectValidationCheck,
+	recordCount: number,
+): ProjectValidationCheck {
+	if (!check.ok) return check;
+	try {
+		const warning = formatEventLedgerNearLimitWarning(projectRoot, {
+			bytes: statSync(projectPaths.abs.eventsFile).size,
+			lines: recordCount,
+		});
+		if (!warning) return check;
+		return {
+			...check,
+			code: EVENT_LEDGER_NEAR_LIMIT_CODE,
+			message: `${check.message}; warning: ${warning}`,
+		};
+	} catch {
+		return check;
+	}
 }
 
 function validateSharedEventLedger(
@@ -575,7 +604,12 @@ export async function validateProjectStructure(
 		},
 		validateAgentsPayloadClean(projectRoot),
 		validateAdapterConsistency(projectRoot),
-		validateSharedEventLedger(eventLedger),
+		withEventLedgerNearLimitWarning(
+			projectRoot,
+			projectPaths,
+			validateSharedEventLedger(eventLedger),
+			eventLedger.record_count,
+		),
 		{
 			id: "wb_local_state_index",
 			ok: workbenchIndex.ok,

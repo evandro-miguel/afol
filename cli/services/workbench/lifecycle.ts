@@ -15,6 +15,7 @@ import {
 	appendEventLedgerRecords,
 	appendValidatedEventLedgerRecords,
 	assertValidEventLedger,
+	type DurableJsonlIo,
 	readEventLedgerRecords,
 } from "../events/ledger";
 import { appendTelemetryEvent, firstToken } from "../events/telemetry";
@@ -350,6 +351,7 @@ export type CloseSessionResult = string[] & {
 
 export type LifecycleAuxiliaryRuntime = {
 	beforeAuxiliary?: (label: string) => void;
+	eventLedgerIo?: DurableJsonlIo;
 	fencingCheck?: () => void;
 	afterActiveSessionWrite?: (session: string) => void;
 	deferNewSessionAuxiliary?: boolean;
@@ -676,9 +678,10 @@ function refreshWorkbenchLocalState(
 function commitDeferredEventRecords(
 	root: string,
 	records: readonly Record<string, unknown>[],
+	io: DurableJsonlIo = {},
 ): void {
 	if (records.length > 0) {
-		appendValidatedEventLedgerRecords(root, records);
+		appendValidatedEventLedgerRecords(root, records, io);
 	}
 }
 
@@ -693,7 +696,7 @@ function commitDeferredEventRecordsWithWarning(
 ): void {
 	try {
 		runtime.beforeAuxiliary?.("workbench event commit");
-		commitDeferredEventRecords(root, records);
+		commitDeferredEventRecords(root, records, runtime.eventLedgerIo);
 	} catch {
 		warnings.push(EVENT_COMMIT_RECOVERY_WARNING);
 	}
@@ -1416,11 +1419,16 @@ export function startTasks(
 				warnings,
 				"workbench start event",
 				() =>
-					appendWorkbenchEvent(root, {
-						type: "workbench.start_task",
-						session: input.session,
-						taskId,
-					}),
+					appendWorkbenchEvent(
+						root,
+						{
+							type: "workbench.start_task",
+							session: input.session,
+							taskId,
+						},
+						undefined,
+						runtime.eventLedgerIo,
+					),
 				runtime,
 			);
 		}

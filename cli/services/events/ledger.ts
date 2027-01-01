@@ -90,8 +90,14 @@ type FilteredRecordCollection = {
 	limitExceeded: boolean;
 };
 
+export type EventLedgerAppendUsage = {
+	bytes: number;
+	lines: number;
+};
+
 export type DurableJsonlIo = {
 	afterValidation?: () => void;
+	afterAppendUsage?: (usage: EventLedgerAppendUsage) => void;
 	writeBytes?: (fd: number, value: Buffer) => number;
 	syncFile?: (fd: number) => void;
 	truncateFile?: (fd: number, size: number) => void;
@@ -249,7 +255,7 @@ function assertAppendWithinLimits(
 	payloadSize: number,
 	payloadLines: number,
 	validatedExistingLines?: number,
-): void {
+): number {
 	if (
 		!Number.isSafeInteger(originalSize) ||
 		originalSize < 0 ||
@@ -266,6 +272,7 @@ function assertAppendWithinLimits(
 		existingLines > EVENT_LEDGER_LIMITS.maxCandidates - payloadLines
 	)
 		throw new EventLedgerValidationError(limitExceededValidation());
+	return existingLines;
 }
 
 function writeAll(
@@ -380,6 +387,7 @@ export function appendEventLedgerRecords<T extends Record<string, unknown>>(
 		const closeFile = io.closeFile ?? closeSync;
 		const syncDirectory = io.syncDirectory ?? syncParentDirectory;
 		let originalSize = 0;
+		let existingLines = 0;
 		let appendAttempted = false;
 		let primaryError: unknown;
 		let rollbackError: unknown;
@@ -408,7 +416,7 @@ export function appendEventLedgerRecords<T extends Record<string, unknown>>(
 					],
 					omitted_issue_count: 0,
 				});
-			assertAppendWithinLimits(
+			existingLines = assertAppendWithinLimits(
 				fd,
 				originalSize,
 				payload.byteLength,
@@ -461,6 +469,10 @@ export function appendEventLedgerRecords<T extends Record<string, unknown>>(
 			throw primaryError;
 		}
 		if (closeError !== undefined) throw closeError;
+		io.afterAppendUsage?.({
+			bytes: originalSize + payload.byteLength,
+			lines: existingLines + records.length,
+		});
 		return [...records];
 	});
 }
