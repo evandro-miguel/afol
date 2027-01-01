@@ -7,10 +7,15 @@ export function writeJsonError(
 	data?: Record<string, unknown>,
 ): void {
 	const message = error instanceof Error ? error.message : String(error);
-	const envelope = envelopeErr("workbench.error", message, {
-		action,
-		exitCode,
-	});
+	const errorCode = (error as { errorCode?: unknown } | null)?.errorCode;
+	const envelope = envelopeErr(
+		typeof errorCode === "string" ? errorCode : "workbench.error",
+		message,
+		{
+			action,
+			exitCode,
+		},
+	);
 	console.log(
 		stringifyEnvelope(data === undefined ? envelope : { ...envelope, data }),
 	);

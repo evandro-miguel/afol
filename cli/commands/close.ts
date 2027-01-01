@@ -4,6 +4,7 @@ import {
 	type OperationContext,
 	requiresApproval,
 } from "../core/operation-context";
+import { assertLedgerRoomInSessionLock } from "../services/events/ledger-room";
 import {
 	CLOSE_LOCAL_STATE_REPAIR_COMMAND,
 	captureCloseLocalStateIndexPresence,
@@ -38,6 +39,7 @@ export async function runCloseCommand(
 	try {
 		assertCloseAllowed(ctx);
 		const parsed = parseCloseArgs(args, root);
+		assertLedgerRoomInSessionLock(root, parsed.session, "finish");
 		const localStatePresence = captureCloseLocalStateIndexPresence(root);
 		let continuationBinding: SessionBinding | null = null;
 		const ledgerWarnings: string[] = [];
