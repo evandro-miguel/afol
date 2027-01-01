@@ -1252,8 +1252,16 @@ export function formatUpdateCheck(
 			(operation) => operation.kind === "conflict",
 		).length;
 		if (conflictCount > 0) {
+			const conflictPaths = result.operations
+				.filter((operation) => operation.kind === "conflict")
+				.map((operation) => operation.path);
+			const shown = conflictPaths.slice(0, 10).join(", ");
+			const more =
+				conflictPaths.length > 10
+					? ` and ${conflictPaths.length - 10} more`
+					: "";
 			lines.push(
-				"next step: nothing was written; no resolve command exists yet, so compare each conflict with afol update preview --verbose and resolve it by hand (docs/public/troubleshooting.md: Update conflict)",
+				`next step: nothing was written; no resolve command exists yet. Conflicts: ${shown}${more}. Compare each one with afol update preview --verbose, then edit the file at its project path by hand: keep the project version or copy the incoming template content, and rerun afol update apply.`,
 			);
 		}
 	}
