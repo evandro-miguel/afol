@@ -1,0 +1,259 @@
+{
+  "schema_version": "afol_close_strict_freshness_measurement_v1",
+  "created_utc": "2027-01-01T06:29:00Z",
+  "base_sha": "d0e99e7a73bb5d42bc2f7c2132a4aa1f73e204bf",
+  "branch": "lab/close-strict-fresh",
+  "fixture_commit": "35983e990ff40b89291677b9414a022f9ec9447c",
+  "implementation_commits": [
+    "b4be3486f72ceb2906d987af62353762de659451",
+    "39c2be85a4fd6c008b0396074717f3d503915443"
+  ],
+  "measurement_type": "deterministic synthetic temp-project measurement; not evidence about live model behavior",
+  "step1_reproduction": {
+    "strict_after_new": {
+      "exit_code": 0,
+      "failing_checks": []
+    },
+    "strict_after_done": {
+      "exit_code": 1,
+      "failing_checks": [
+        {
+          "id": "wb_local_state_index",
+          "message": "stale workbench index snapshot: <temp>/.afol/data/index/workbench.json"
+        },
+        {
+          "id": "files_local_state_index",
+          "message": "stale files index snapshot: <temp>/.afol/data/index/files.json"
+        }
+      ]
+    },
+    "close": {
+      "exit_code": 0,
+      "ok": true
+    },
+    "strict_after_close": {
+      "exit_code": 1,
+      "failing_checks": [
+        {
+          "id": "wb_local_state_index",
+          "message": "stale workbench index snapshot: <temp>/.afol/data/index/workbench.json"
+        },
+        {
+          "id": "files_local_state_index",
+          "message": "stale files index snapshot: <temp>/.afol/data/index/files.json"
+        }
+      ]
+    },
+    "cause_note": "strict already failed after done, so close was not the only cause; session-context unbinding after close could also re-stale the workbench index",
+    "observer_evolution_warning_observed": false
+  },
+  "command_measurement": {
+    "definition": "AFOL commands after close needed to reach strict exit 0; the strict validation attempts are counted separately from repair commands",
+    "before": {
+      "close_exit": 0,
+      "first_strict_exit": 1,
+      "final_strict_exit": 0,
+      "repair_commands_between_close_and_green_strict": 1,
+      "afol_commands_after_close_to_green_strict": 3
+    },
+    "after": {
+      "close_exit": 0,
+      "first_strict_exit": 0,
+      "final_strict_exit": 0,
+      "repair_commands_between_close_and_green_strict": 0,
+      "afol_commands_after_close_to_green_strict": 1
+    }
+  },
+  "performance_measurement": {
+    "tracked_files": 3983,
+    "runs": 10,
+    "before": {
+      "tracked_files": 3983,
+      "runs": 10,
+      "close_ms": [
+        112.53,
+        117.07,
+        116.34,
+        115.02,
+        139.02,
+        113.75,
+        114.42,
+        120.18,
+        114.0,
+        115.01
+      ],
+      "median_close_ms": 115.01,
+      "close_exits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "strict_exits_after_close": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "after": {
+      "tracked_files": 3983,
+      "runs": 10,
+      "close_ms": [
+        252.79,
+        274.58,
+        269.55,
+        319.58,
+        328.48,
+        266.28,
+        323.49,
+        302.66,
+        432.14,
+        528.78
+      ],
+      "median_close_ms": 311.12,
+      "close_exits": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "strict_exits_after_close": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "added_median_close_ms": 196.11,
+    "added_median_close_seconds": 0.19611,
+    "limit_seconds": 1.5,
+    "within_limit": true
+  },
+  "git_status_path_comparison": {
+    "definition": "path sets from git status --porcelain after close, with timestamp portions normalized; ordering ignored because untracked directory enumeration order is not a path difference",
+    "normal": true,
+    "untracked": true,
+    "carry_open": true,
+    "raw": {
+      "normal": {
+        "before": {
+          "close_exit": 0,
+          "status": " M .afol/data/index/workbench.json\n M app.ts\n?? .afol/data/events/events.jsonl\n?? .afol/wb/<ts>_status-case/\n?? .afol/wb/session-context.json\n"
+        },
+        "after": {
+          "close_exit": 0,
+          "status": " M .afol/data/index/workbench.json\n M app.ts\n?? .afol/data/events/events.jsonl\n?? .afol/wb/<ts>_status-case/\n?? .afol/wb/session-context.json\n"
+        },
+        "same_paths": true
+      },
+      "untracked": {
+        "before": {
+          "close_exit": 0,
+          "status": " M .afol/data/index/workbench.json\n M app.ts\n?? .afol/data/events/events.jsonl\n?? .afol/wb/<ts>_status-case/\n?? .afol/wb/session-context.json\n?? untracked-note.txt\n"
+        },
+        "after": {
+          "close_exit": 0,
+          "status": " M .afol/data/index/workbench.json\n M app.ts\n?? .afol/data/events/events.jsonl\n?? .afol/wb/<ts>_status-case/\n?? .afol/wb/session-context.json\n?? untracked-note.txt\n"
+        },
+        "same_paths": true
+      },
+      "carry": {
+        "before": {
+          "close_exit": 0,
+          "status": " M .afol/data/index/workbench.json\n M app.ts\n?? .afol/data/events/events.jsonl\n?? .afol/wb/.active_session\n?? .afol/wb/<ts>_status-case/\n?? .afol/wb/<ts>_status-case-continuation/\n?? .afol/wb/session-context.json\n"
+        },
+        "after": {
+          "close_exit": 0,
+          "status": " M .afol/data/index/workbench.json\n M app.ts\n?? .afol/data/events/events.jsonl\n?? .afol/wb/.active_session\n?? .afol/wb/<ts>_status-case-continuation/\n?? .afol/wb/<ts>_status-case/\n?? .afol/wb/session-context.json\n"
+        },
+        "same_paths": true
+      }
+    }
+  },
+  "frozen_cases": {
+    "test_file": "cli/tests/close-strict-freshness.test.ts",
+    "preimplementation_result": "exit 1: 2 pass, 6 fail across the original 8 frozen tests",
+    "final_result": "exit 0: 9 pass, 0 fail, 115 expectations",
+    "required_cases": [
+      "normal close",
+      "new untracked file",
+      "carry-open continuation",
+      "missing indexes stay missing",
+      "refresh failure warning and close durability",
+      "unrelated strict failure remains visible",
+      "quick-task close"
+    ],
+    "additional_review_case": "invalid index content is not hidden by close"
+  },
+  "local_validation": {
+    "focused_tests": {
+      "command": "bun test cli/tests/close-strict-freshness.test.ts cli/tests/workbench-lifecycle.test.ts cli/tests/freshness.test.ts cli/tests/local-state-indexes.test.ts cli/tests/validate-command.test.ts",
+      "exit_code": 0,
+      "pass": 274,
+      "fail": 0,
+      "expectations": 1592
+    },
+    "typecheck": {
+      "command": "bun run typecheck",
+      "exit_code": 0
+    },
+    "template_check": {
+      "command": "bun run template:check",
+      "exit_code": 0,
+      "pass": 27,
+      "fail": 0,
+      "expectations": 265
+    },
+    "toolchain": {
+      "command": "bun run validate:toolchain",
+      "exit_code": 0
+    },
+    "public_audit": {
+      "command": "bun run public:audit -- .",
+      "exit_code": 0,
+      "run_alone": true
+    },
+    "test_ci": {
+      "command": "bun run test:ci",
+      "exit_code": 0,
+      "pass": 2814,
+      "skip": 5,
+      "fail": 0,
+      "expectations": 18222,
+      "files": 170
+    }
+  },
+  "wiki_fact_check": {
+    "runCloseCommand_location": "partly wrong: implementation is cli/commands/close.ts; cli/commands/workbench.ts re-exports it",
+    "closeSession_durable_close": "confirmed",
+    "refreshWorkbenchLocalState_only_workbench": "confirmed",
+    "strict_checks_five_local_indexes_and_pstr_only_with_drift": "confirmed",
+    "auxiliary_failure_warnings_do_not_roll_back_close": "confirmed"
+  },
+  "private_project_content": "none; all fixture and measurement names are synthetic"
+}
