@@ -61,6 +61,8 @@ import {
 } from "../services/workbench/start-briefing";
 import type { CompletionPolicy } from "../services/workbench/verify";
 import {
+	declaredEvidenceCompletionNote,
+	evidenceResultIsSuccess,
 	evidenceStrengthWarning,
 	formatVerifyReport,
 	verifyWorkbenchTasks,
@@ -217,7 +219,7 @@ export async function runNewCommand(
 			if (governance.pendingSpec) {
 				lines.push(
 					`warning: pending_spec missing=${governance.missing.join(",")}`,
-					`hint: ${governance.resolutionHint.replace("<session>", created.session)}`,
+					`hint: ${governance.resolutionHint.replace("<session>", created.session)}; next time waive in one step: afol n <theme> --no-spec-required --reason "<reason>"`,
 				);
 			}
 			lines.push(formatHintLine(nextCommand));
@@ -420,6 +422,9 @@ export async function runEvidenceCommand(
 			provenance: "declared",
 			approvalContext: ctx,
 		});
+		const declaredNote = evidenceResultIsSuccess(record.result)
+			? declaredEvidenceCompletionNote(parsed.session, parsed.taskId)
+			: null;
 		const nextCommand = nextCommandHint("evidence", { taskId: parsed.taskId });
 		if (parsed.json) {
 			console.log(
@@ -433,7 +438,10 @@ export async function runEvidenceCommand(
 							status: record.warnings?.length
 								? "committed_with_warnings"
 								: "committed",
-							warnings: record.warnings ?? [],
+							warnings: [
+								...(record.warnings ?? []),
+								...(declaredNote ? [declaredNote] : []),
+							],
 							next_command: nextCommand,
 							...pendingSpecFields(root, parsed.session, parsed.taskId),
 						},
@@ -446,6 +454,7 @@ export async function runEvidenceCommand(
 			lines.push(
 				...(record.warnings ?? []).map((warning) => `warning: ${warning}`),
 			);
+			if (declaredNote) lines.push(`warning: ${declaredNote}`);
 			appendPendingSpecWarning(lines, root, parsed.session, parsed.taskId);
 			lines.push(formatHintLine(nextCommand));
 			console.log(lines.join("\n"));
@@ -523,23 +532,42 @@ async function runEvidenceReverifyCommand(
 			...(observed.signal ? { signal: observed.signal } : {}),
 			approvalContext: ctx,
 		});
-		if (hasJsonFlag(args))
-			console.log(
-				stringifyEnvelope(
-					envelopeOk(
-						{
-							session,
-							task: taskId,
-							evidence_id: evidence.id,
-							provenance: "observed",
-							status: observed.status,
-						},
-						{ action: "workbench.evidence.reverify" },
+		const processExit = observed.status === "passed" ? 0 : 1;
+		const data = {
+			session,
+			task: taskId,
+			evidence_id: evidence.id,
+			provenance: "observed" as const,
+			status: observed.status,
+			check_exit_code: observed.exitCode,
+		};
+		if (hasJsonFlag(args)) {
+			if (observed.status === "passed") {
+				console.log(
+					stringifyEnvelope(
+						envelopeOk(data, {
+							action: "workbench.evidence.reverify",
+							exitCode: processExit,
+						}),
 					),
-				),
-			);
-		else console.log(`evidence reverified: ${evidence.id}`);
-		return observed.status === "passed" ? 0 : 1;
+				);
+			} else {
+				const failure = envelopeErr(
+					"workbench.check_failed",
+					`the check failed with exit ${observed.exitCode}`,
+					{
+						action: "workbench.evidence.reverify",
+						exitCode: processExit,
+					},
+				);
+				console.log(stringifyEnvelope({ ...failure, data } as typeof failure));
+			}
+		} else {
+			console.log(`evidence reverified: ${evidence.id}`);
+			if (observed.status !== "passed")
+				console.log(`the check failed with exit ${observed.exitCode}`);
+		}
+		return processExit;
 	} catch (error) {
 		if (hasJsonFlag(args)) writeJsonError("workbench.evidence.reverify", error);
 		else console.error((error as Error).message);

@@ -118,6 +118,7 @@ import {
 	assertArtifactCurrent,
 	type CompletionPolicy,
 	completionPolicyFromNotes,
+	declaredEvidenceCompletionCommand,
 	evidenceCompletionAuthorization,
 	evidenceCompletionStatus,
 	evidenceResultIsFailure,
@@ -157,7 +158,10 @@ export class DoneEvidenceAuthorizationError extends Error {
 		evidenceRejection: string;
 		evidenceReason: string;
 	}) {
-		const recoveryCommand = `afol d -S ${input.session} ${input.taskId} -x "<cmd>"`;
+		const recoveryCommand = declaredEvidenceCompletionCommand(
+			input.session,
+			input.taskId,
+		);
 		super(
 			`Task ${input.taskId} requires passed evidence; authorization must be observed with exit_code 0: ${input.evidenceReason}.
 Next: ${recoveryCommand} (replace <cmd> with the real check).`,

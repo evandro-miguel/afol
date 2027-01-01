@@ -1339,3 +1339,22 @@ export function zeroTestWarning(command: string): string {
 	);
 	return `${prefix}${truncated}${suffix}`;
 }
+
+/** The one command form both the declared-evidence warning and the done refusal name. */
+export function declaredEvidenceCompletionCommand(
+	session: string,
+	taskId: string,
+): string {
+	return `afol d -S ${session} ${taskId} -x "<cmd>"`;
+}
+
+/**
+ * One line telling the agent that declared evidence cannot complete the task.
+ * Shared by the evidence-recording warning and the done refusal.
+ */
+export function declaredEvidenceCompletionNote(
+	session: string,
+	taskId: string,
+): string {
+	return `evidence is declared, not observed: it does not complete ${taskId}; AFOL must run the check itself: ${declaredEvidenceCompletionCommand(session, taskId)}`;
+}
