@@ -15,7 +15,13 @@ export function observeLedgerNearLimitWarnings(
 		afterAppendUsage: (usage) => {
 			runtime.eventLedgerIo?.afterAppendUsage?.(usage);
 			const warning = formatEventLedgerNearLimitWarning(root, usage);
-			if (warning && !warnings.includes(warning)) warnings.push(warning);
+			if (
+				warning &&
+				!warnings.some((existing) =>
+					existing.startsWith(`${EVENT_LEDGER_NEAR_LIMIT_CODE}:`),
+				)
+			)
+				warnings.push(warning);
 		},
 	};
 	return { ...runtime, eventLedgerIo: ledgerIo };

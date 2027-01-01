@@ -252,6 +252,9 @@ function commandAtLimit(
 
 function assertNearWarning(text: string): void {
 	expect(text).toContain(NEAR_LIMIT_CODE);
+	expect(
+		text.split("\n").filter((line) => line.includes(NEAR_LIMIT_CODE)),
+	).toHaveLength(1);
 	expect(text).toContain(".afol/data/events/events.jsonl");
 	expect(text).toContain("tell the owner");
 	expect(text).toContain("docs/public/event-ledger-rotation-design.md");
