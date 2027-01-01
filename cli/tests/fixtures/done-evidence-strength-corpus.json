@@ -1,0 +1,668 @@
+{
+	"schema_version": "done_evidence_strength_corpus_v1",
+	"purpose": "Frozen synthetic corpus for advisory done evidence-strength warnings. Labels were fixed before classifier implementation; do not relabel to make implementation pass.",
+	"weak_cases": [
+		{
+			"id": "probe-python-version",
+			"commands": [
+				"python3 --version"
+			],
+			"expected_classification": "environment_probe",
+			"expected_warning": true,
+			"note": "version query only"
+		},
+		{
+			"id": "probe-bun-version",
+			"commands": [
+				"bun --version"
+			],
+			"expected_classification": "environment_probe",
+			"expected_warning": true,
+			"note": "version query only"
+		},
+		{
+			"id": "probe-node-version",
+			"commands": [
+				"node --version"
+			],
+			"expected_classification": "environment_probe",
+			"expected_warning": true,
+			"note": "version query only"
+		},
+		{
+			"id": "probe-git-version",
+			"commands": [
+				"git --version"
+			],
+			"expected_classification": "environment_probe",
+			"expected_warning": true,
+			"note": "version query only"
+		},
+		{
+			"id": "probe-pytest-version",
+			"commands": [
+				"pytest --version"
+			],
+			"expected_classification": "environment_probe",
+			"expected_warning": true,
+			"note": "version query only"
+		},
+		{
+			"id": "probe-cargo-version",
+			"commands": [
+				"cargo --version"
+			],
+			"expected_classification": "environment_probe",
+			"expected_warning": true,
+			"note": "version query only"
+		},
+		{
+			"id": "probe-go-version",
+			"commands": [
+				"go version"
+			],
+			"expected_classification": "environment_probe",
+			"expected_warning": true,
+			"note": "version subcommand only"
+		},
+		{
+			"id": "probe-which",
+			"commands": [
+				"which python3"
+			],
+			"expected_classification": "environment_probe",
+			"expected_warning": true,
+			"note": "lookup only"
+		},
+		{
+			"id": "probe-command-v",
+			"commands": [
+				"command -v bun"
+			],
+			"expected_classification": "environment_probe",
+			"expected_warning": true,
+			"note": "shell lookup only"
+		},
+		{
+			"id": "probe-pwd",
+			"commands": [
+				"pwd"
+			],
+			"expected_classification": "environment_probe",
+			"expected_warning": true,
+			"note": "environment print only"
+		},
+		{
+			"id": "probe-uname",
+			"commands": [
+				"uname -a"
+			],
+			"expected_classification": "environment_probe",
+			"expected_warning": true,
+			"note": "environment print only"
+		},
+		{
+			"id": "probe-whoami",
+			"commands": [
+				"whoami"
+			],
+			"expected_classification": "environment_probe",
+			"expected_warning": true,
+			"note": "identity print only"
+		},
+		{
+			"id": "probe-echo",
+			"commands": [
+				"echo synthetic-ready"
+			],
+			"expected_classification": "environment_probe",
+			"expected_warning": true,
+			"note": "print only"
+		},
+		{
+			"id": "probe-env-wrapper",
+			"commands": [
+				"env python3 --version"
+			],
+			"expected_classification": "environment_probe",
+			"expected_warning": true,
+			"note": "env wrapper around version query"
+		},
+		{
+			"id": "probe-bash-wrapper",
+			"commands": [
+				"bash -c 'python3 --version'"
+			],
+			"expected_classification": "environment_probe",
+			"expected_warning": true,
+			"note": "shell wrapper around version query"
+		},
+		{
+			"id": "probe-sh-command-v",
+			"commands": [
+				"sh -c 'command -v python3'"
+			],
+			"expected_classification": "environment_probe",
+			"expected_warning": true,
+			"note": "shell wrapper around lookup"
+		},
+		{
+			"id": "exists-test-e",
+			"commands": [
+				"test -e dist/app.js"
+			],
+			"expected_classification": "existence_only",
+			"expected_warning": true,
+			"note": "file existence only"
+		},
+		{
+			"id": "exists-test-f",
+			"commands": [
+				"test -f package.json"
+			],
+			"expected_classification": "existence_only",
+			"expected_warning": true,
+			"note": "regular-file check only"
+		},
+		{
+			"id": "exists-test-s",
+			"commands": [
+				"test -s receipts/release.md"
+			],
+			"expected_classification": "existence_only",
+			"expected_warning": true,
+			"note": "nonempty-file check only"
+		},
+		{
+			"id": "exists-test-d",
+			"commands": [
+				"test -d src"
+			],
+			"expected_classification": "existence_only",
+			"expected_warning": true,
+			"note": "directory check only"
+		},
+		{
+			"id": "exists-bracket",
+			"commands": [
+				"[ -s receipts/release.md ]"
+			],
+			"expected_classification": "existence_only",
+			"expected_warning": true,
+			"note": "bracket nonempty-file check only"
+		},
+		{
+			"id": "exists-ls",
+			"commands": [
+				"ls dist/app.js"
+			],
+			"expected_classification": "existence_only",
+			"expected_warning": true,
+			"note": "directory listing only"
+		},
+		{
+			"id": "exists-stat",
+			"commands": [
+				"stat -c %s receipts/release.md"
+			],
+			"expected_classification": "existence_only",
+			"expected_warning": true,
+			"note": "metadata read only"
+		},
+		{
+			"id": "exists-bash-wrapper",
+			"commands": [
+				"bash -c 'test -s receipts/release.md'"
+			],
+			"expected_classification": "existence_only",
+			"expected_warning": true,
+			"note": "shell wrapper around nonempty-file check"
+		},
+		{
+			"id": "exists-mixed-probe",
+			"commands": [
+				"python3 --version",
+				"test -s receipts/release.md"
+			],
+			"expected_classification": "existence_only",
+			"expected_warning": true,
+			"note": "probe plus nonempty-file check"
+		}
+	],
+	"good_cases": [
+		{
+			"id": "good-bun-test",
+			"commands": [
+				"bun test scripts/release-gate.test.ts"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "test runner"
+		},
+		{
+			"id": "good-vitest",
+			"commands": [
+				"bunx vitest run tests/smoke.test.ts"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "test runner"
+		},
+		{
+			"id": "good-eslint",
+			"commands": [
+				"bunx eslint src tests"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "static analysis"
+		},
+		{
+			"id": "good-typecheck-script",
+			"commands": [
+				"bun run typecheck"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "typecheck script"
+		},
+		{
+			"id": "good-version-script",
+			"commands": [
+				"bun run version:check"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "version in script name, not a probe"
+		},
+		{
+			"id": "good-python-static",
+			"commands": [
+				"python3 tools/static_check.py"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "project check script"
+		},
+		{
+			"id": "good-python-version-file",
+			"commands": [
+				"python3 tools/check_version.py"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "version in script file name, not a probe"
+		},
+		{
+			"id": "good-pytest",
+			"commands": [
+				"pytest tests/test_contract.py"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "test runner"
+		},
+		{
+			"id": "good-python-m-pytest",
+			"commands": [
+				"python3 -m pytest tests/unit"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "module test runner"
+		},
+		{
+			"id": "good-cargo-test",
+			"commands": [
+				"cargo test --workspace"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "Rust tests"
+		},
+		{
+			"id": "good-cargo-check",
+			"commands": [
+				"cargo check --locked"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "Rust check"
+		},
+		{
+			"id": "good-go-test",
+			"commands": [
+				"go test ./..."
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "Go tests"
+		},
+		{
+			"id": "good-go-vet",
+			"commands": [
+				"go vet ./..."
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "Go vet"
+		},
+		{
+			"id": "good-eslint-bin",
+			"commands": [
+				"eslint src --max-warnings 0"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "static analysis"
+		},
+		{
+			"id": "good-tsc",
+			"commands": [
+				"tsc --noEmit -p tsconfig.json"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "TypeScript compiler"
+		},
+		{
+			"id": "good-git-diff-check",
+			"commands": [
+				"git diff --check"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "patch whitespace validation"
+		},
+		{
+			"id": "good-git-status",
+			"commands": [
+				"git status --short"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "not classified as proof, but not an environment probe"
+		},
+		{
+			"id": "good-bash-chain",
+			"commands": [
+				"bash -c 'git diff --check && bun test scripts/smoke.test.ts'"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "shell chain with real checks"
+		},
+		{
+			"id": "good-bash-cd-chain",
+			"commands": [
+				"bash -c 'cd apps/web && bunx vitest run tests/smoke.test.ts'"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "shell cd chain with real tests"
+		},
+		{
+			"id": "good-sh-pytest",
+			"commands": [
+				"sh -c 'pytest tests/test_contract.py -q'"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "shell wrapper around real tests"
+		},
+		{
+			"id": "good-python-heredoc",
+			"commands": [
+				"python3 - <<'PY'\nfrom pathlib import Path\ntext = Path('docs/example.md').read_text()\nassert 'acceptance' in text\nPY"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "Python heredoc asserting document content"
+		},
+		{
+			"id": "good-bash-two-python",
+			"commands": [
+				"bash -c 'python3 tools/first.py && python3 tools/second.py'"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "two project checks"
+		},
+		{
+			"id": "good-repeated-python",
+			"commands": [
+				"python3 tools/first_pass.py",
+				"python3 tools/second_fail.py"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "repeated argv steps"
+		},
+		{
+			"id": "good-repeated-bun",
+			"commands": [
+				"bun test scripts/a.test.ts",
+				"bun run typecheck"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "repeated ordered steps"
+		},
+		{
+			"id": "good-exists-then-test",
+			"commands": [
+				"test -s receipts/release.md && bun test scripts/receipt.test.ts"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "existence check plus real test"
+		},
+		{
+			"id": "good-ls-then-eslint",
+			"commands": [
+				"ls dist && bunx eslint src"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "existence-like step plus static analysis"
+		},
+		{
+			"id": "good-stat-then-test",
+			"commands": [
+				"stat dist/app.js && bun test scripts/app.test.ts"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "metadata step plus real test"
+		},
+		{
+			"id": "good-version-ts-file",
+			"commands": [
+				"bun scripts/version-check.ts"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "version in script name, not a probe"
+		},
+		{
+			"id": "good-version-tool-path",
+			"commands": [
+				"bun run tools/check-version.ts"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "version in tool path, not a probe"
+		},
+		{
+			"id": "good-version-py-file",
+			"commands": [
+				"python3 tools/version_check.py"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "version in Python file name, not a probe"
+		},
+		{
+			"id": "good-bash-exists-typecheck",
+			"commands": [
+				"bash -c 'test -s dist/app.js && bun run typecheck'"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "existence check plus typecheck"
+		},
+		{
+			"id": "good-bunx-tsc",
+			"commands": [
+				"bunx tsc --noEmit"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "TypeScript compiler through bunx"
+		},
+		{
+			"id": "good-bun-test-timeout",
+			"commands": [
+				"bun test tests/search.test.ts --timeout 10000"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "test runner with option"
+		},
+		{
+			"id": "good-npm-test",
+			"commands": [
+				"npm test -- --runInBand"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "npm test"
+		},
+		{
+			"id": "good-pnpm-test",
+			"commands": [
+				"pnpm test --filter web"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "pnpm test"
+		},
+		{
+			"id": "good-yarn-test",
+			"commands": [
+				"yarn test unit"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "yarn test"
+		},
+		{
+			"id": "good-make-test",
+			"commands": [
+				"make test"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "make target"
+		},
+		{
+			"id": "good-script-exec",
+			"commands": [
+				"./scripts/check.sh"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "project executable check"
+		},
+		{
+			"id": "good-bash-script",
+			"commands": [
+				"bash scripts/validate.sh"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "project shell validation script"
+		},
+		{
+			"id": "good-python-doc-assert",
+			"commands": [
+				"python3 scripts/assert_docs.py docs/example.md"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "content assertion script"
+		},
+		{
+			"id": "good-rg-export",
+			"commands": [
+				"rg 'export function' src"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "source content search"
+		},
+		{
+			"id": "good-grep-todo",
+			"commands": [
+				"grep -R TODO src"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "source content search"
+		},
+		{
+			"id": "good-jq-result",
+			"commands": [
+				"jq '.ok' receipts/result.json"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "structured receipt assertion input"
+		},
+		{
+			"id": "good-echo-then-test",
+			"commands": [
+				"bash -c 'echo build-start && bun test tests/smoke.test.ts'"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "echo plus real test"
+		},
+		{
+			"id": "good-env-test",
+			"commands": [
+				"env CI=true bun test tests/smoke.test.ts"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "env wrapper around real test"
+		},
+		{
+			"id": "good-command-test",
+			"commands": [
+				"command bun test tests/smoke.test.ts"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "command wrapper around real test"
+		},
+		{
+			"id": "good-exec-test",
+			"commands": [
+				"exec bun test tests/smoke.test.ts"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "exec wrapper around real test"
+		},
+		{
+			"id": "good-which-then-pytest",
+			"commands": [
+				"bash -c 'which python3 && pytest tests/test_contract.py'"
+			],
+			"expected_classification": "unclassified",
+			"expected_warning": false,
+			"note": "probe plus real test"
+		}
+	]
+}
