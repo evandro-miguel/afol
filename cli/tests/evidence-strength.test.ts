@@ -66,9 +66,16 @@ function writeCliProjectContract(root: string): void {
 }
 
 function runKernel(cwd: string, args: string[]): ReturnType<typeof spawnSync> {
-	return spawnSync("bun", [cliPath, ...args], {
+	const env = { ...process.env };
+	for (const key of Object.keys(env)) {
+		if (key === "CI" || key.startsWith("AFOL_") || key.startsWith("GIT_")) {
+			delete env[key];
+		}
+	}
+	return spawnSync(process.execPath, [cliPath, ...args], {
 		cwd,
 		encoding: "utf8",
+		env,
 		stdio: ["ignore", "pipe", "pipe"],
 	});
 }
