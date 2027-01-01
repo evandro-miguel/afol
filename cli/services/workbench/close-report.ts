@@ -69,6 +69,7 @@ export function renderCloseReport(
 	taskRows: TaskRow[],
 	evidence: EvidenceEntry[],
 	summary: string,
+	freshnessLines: readonly string[] = [],
 ): string {
 	const authorizingEvidenceIds = new Set<string>();
 	for (const row of taskRows) {
@@ -97,6 +98,7 @@ export function renderCloseReport(
 			(entry) =>
 				`- ${entry.task_id} attempt=${entry.attempt ?? 0} evidence_id=${entry.id}${authorizingEvidenceIds.has(entry.id) ? " authorizing" : ""}: ${entry.provenance === "observed" ? "" : "declared "}${closeMarkdownText(entry.result)} (${closeMarkdownText(entry.command)}; exit_code=${entry.exit_code ?? "n/a"})`,
 		),
+		...freshnessLines.map((line) => `- ${line}`),
 	];
 	return `${lines.join("\n").replace(/\n+$/g, "")}\n`;
 }

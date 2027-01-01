@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
-	existsSync,
 	mkdirSync,
 	mkdtempSync,
-	readFileSync,
 	readdirSync,
+	readFileSync,
 	rmSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -76,8 +76,9 @@ function sessionId(root: string): string {
 		withFileTypes: true,
 	})
 		.filter(
-		(entry) => entry.isDirectory() && !["_archive", ".locks"].includes(entry.name),
-	)
+			(entry) =>
+				entry.isDirectory() && !["_archive", ".locks"].includes(entry.name),
+		)
 		.map((entry) => entry.name);
 	expect(ids.length).toBe(1);
 	return ids[0] as string;
@@ -128,7 +129,9 @@ type CloseResult = {
 
 function close(root: string): CloseResult {
 	const result = expectCli(root, ["c", "--json"]);
-	const payload = JSON.parse((result.stdout as string).trim()) as CloseResult["payload"];
+	const payload = JSON.parse(
+		(result.stdout as string).trim(),
+	) as CloseResult["payload"];
 	const reportPath = payload.data?.report?.path;
 	const report = reportPath ? readFileSync(join(root, reportPath), "utf8") : "";
 	return { payload, report, warnings: payload.warnings ?? [] };
@@ -143,13 +146,16 @@ function expectStale(root: string, task = "T-01", path?: string): CloseResult {
 	expect(warning).toBeDefined();
 	expect(warning?.length ?? 999).toBeLessThanOrEqual(240);
 	expect(warning).toContain("afol evidence reverify -S ");
-	expect(warning).toContain(`-T ${task} -x \"<your check>\"`);
+	expect(warning).toContain(`-T ${task} -x "<your check>"`);
 	if (path) expect(warning).toContain(path);
 	expect(result.report).toContain(`evidence stale: task=${task}`);
 	return result;
 }
 
-function expectQuiet(root: string, freshness: "fresh" | "unknown"): CloseResult {
+function expectQuiet(
+	root: string,
+	freshness: "fresh" | "unknown",
+): CloseResult {
 	const result = close(root);
 	expect(result.payload.data?.evidence_freshness).toBe(freshness);
 	expect(
@@ -190,7 +196,10 @@ describe("close evidence freshness frozen cases", () => {
 	test("stale: new untracked source file", () => {
 		withProject((root) => {
 			prove(root);
-			writeFileSync(join(root, "new-source.ts"), "export const added = true;\n");
+			writeFileSync(
+				join(root, "new-source.ts"),
+				"export const added = true;\n",
+			);
 			expectStale(root, "T-01", "new-source.ts");
 		});
 	});
@@ -211,13 +220,28 @@ describe("close evidence freshness frozen cases", () => {
 		});
 	});
 
+	test("stale: symlink target changed", () => {
+		withProject((root) => {
+			writeFileSync(join(root, "one.txt"), "one\n");
+			writeFileSync(join(root, "two.txt"), "two\n");
+			symlinkSync("one.txt", join(root, "link.ts"));
+			commitAll(root, "add symlink");
+			prove(root);
+			rmSync(join(root, "link.ts"));
+			symlinkSync("two.txt", join(root, "link.ts"));
+			expectStale(root, "T-01", "link.ts");
+		});
+	});
+
 	test("stale: merge brings in other code", () => {
 		withProject((root) => {
 			prove(root);
-			const branch = (spawnSync("git", ["branch", "--show-current"], {
-				cwd: root,
-				encoding: "utf8",
-			}).stdout as string).trim();
+			const branch = (
+				spawnSync("git", ["branch", "--show-current"], {
+					cwd: root,
+					encoding: "utf8",
+				}).stdout as string
+			).trim();
 			runGit(root, ["checkout", "-qb", "side-proof"]);
 			writeFileSync(join(root, "merged.ts"), "export const merged = true;\n");
 			commitAll(root, "side code");
@@ -239,6 +263,15 @@ describe("close evidence freshness frozen cases", () => {
 		});
 	});
 
+	test("stale: newline in path stays one warning line", () => {
+		withProject((root) => {
+			prove(root);
+			writeFileSync(join(root, "line\nbreak.ts"), "export const br = 1;\n");
+			const result = expectStale(root, "T-01", "line?break.ts");
+			expect(result.warnings.every((line) => !line.includes("\n"))).toBe(true);
+		});
+	});
+
 	test("stale: two tasks where only the first is stale", () => {
 		withProject((root) => {
 			startSession(root, ["first", "second"]);
@@ -249,7 +282,9 @@ describe("close evidence freshness frozen cases", () => {
 			expectCli(root, ["d", "T-02", "-x", "test -f app.ts"]);
 			const result = expectStale(root, "T-01", "app.ts");
 			expect(
-				result.warnings.some((line) => line.includes("evidence stale: task=T-02")),
+				result.warnings.some((line) =>
+					line.includes("evidence stale: task=T-02"),
+				),
 			).toBe(false);
 		});
 	});
@@ -378,7 +413,10 @@ describe("close evidence freshness frozen cases", () => {
 	test("unknown: unreachable head", () => {
 		withProject((root) => {
 			prove(root);
-			writeFileSync(join(root, "replacement.ts"), "export const replacement = 1;\n");
+			writeFileSync(
+				join(root, "replacement.ts"),
+				"export const replacement = 1;\n",
+			);
 			runGit(root, ["add", "replacement.ts"]);
 			runGit(root, ["commit", "-q", "--amend", "--no-edit"]);
 			runGit(root, ["reflog", "expire", "--expire=now", "--all"]);
