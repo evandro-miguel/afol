@@ -61,6 +61,10 @@ import {
 } from "../services/workbench/verify";
 import { type FlagDef, parseFlagSpec } from "./flag-spec";
 import {
+	eventLedgerNearLimitWarningCodes,
+	observeLedgerNearLimitWarnings,
+} from "./ledger-limit-warning";
+import {
 	DoneArgumentError,
 	hasJsonFlag,
 	parseDoneArgs,
@@ -255,14 +259,24 @@ export async function runStartCommand(
 		if (parsed.taskIds.length > 1 && parsed.brief) {
 			throw new Error("Batch start does not support --brief.");
 		}
-		const warnings =
+		const ledgerWarnings: string[] = [];
+		const observedRuntime = observeLedgerNearLimitWarnings(
+			root,
+			runtime,
+			ledgerWarnings,
+		);
+		const lifecycleWarnings =
 			parsed.taskIds.length === 1
-				? startTask(root, parsed, runtime)
+				? startTask(root, parsed, observedRuntime)
 				: startTasks(
 						root,
 						{ session: parsed.session, taskIds: parsed.taskIds },
-						runtime,
+						observedRuntime,
 					);
+		const warnings = [...lifecycleWarnings, ...ledgerWarnings];
+		const warningCodes = eventLedgerNearLimitWarningCodes(warnings);
+		const warningCodeFields =
+			warningCodes.length > 0 ? { warning_codes: warningCodes } : {};
 		const startedLabel =
 			parsed.taskIds.length === 1
 				? `task started: ${parsed.taskId}`
@@ -310,6 +324,7 @@ export async function runStartCommand(
 								tasks: parsed.taskIds,
 								status: "in_progress",
 								warnings,
+								...warningCodeFields,
 								next_command: nextCommand,
 								...pendingSpecFields(root, parsed.session, parsed.taskId),
 							},
@@ -338,6 +353,7 @@ export async function runStartCommand(
 							task: parsed.taskId,
 							status: "in_progress",
 							warnings,
+							...warningCodeFields,
 							briefing,
 							next_command: nextCommand,
 							...pendingSpecFields(root, parsed.session, parsed.taskId),
