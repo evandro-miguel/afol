@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { createPatch } from "diff";
 import { matchesTemplateForbiddenPattern } from "../../schemas/template-policy";
 import type { TemplateFileMap } from "../template/payload";
+import knownTemplateHashes from "./known-template-hashes.json";
 
 export type ManagedOwnership =
 	| "managed"
@@ -44,10 +45,30 @@ export type BootstrapPlan = {
 
 const LEGACY_SPECS_INDEX_PATH = ".afol/adm/specs/INDEX.md";
 export const COMPLETION_LOCK_GITIGNORE_RULE = ".afol/wb/.locks/";
-// This is the untouched index shipped before the specs-index validation schema
-// was introduced. Only this exact scaffold payload is safe to migrate.
-const LEGACY_SPECS_INDEX_SHA256 =
-	"cbbc5c7bd9e882a44c2fc12a020e671fd2250ffd841ebe87fee4c5e4d736e808";
+
+type KnownTemplateHashes = {
+	version: number;
+	paths: Record<string, Record<string, string>>;
+};
+
+const KNOWN_TEMPLATE_HASHES = (knownTemplateHashes as KnownTemplateHashes)
+	.paths;
+
+/**
+ * Exact-bytes match against every version this path had in AFOL's published
+ * and predecessor git history. Only hashes ship, never old contents.
+ */
+export function isKnownLegacyTemplateHash(path: string, hash: string): boolean {
+	return Boolean(KNOWN_TEMPLATE_HASHES[path]?.[hash]);
+}
+
+/** The old AFOL commit a known legacy byte version first appeared in. */
+export function knownLegacyTemplateCommit(
+	path: string,
+	hash: string,
+): string | undefined {
+	return KNOWN_TEMPLATE_HASHES[path]?.[hash];
+}
 
 function sha256Hex(value: string): string {
 	return createHash("sha256").update(value).digest("hex");
@@ -56,7 +77,7 @@ function sha256Hex(value: string): string {
 function isLegacySpecsIndex(path: string, content: string): boolean {
 	return (
 		path === LEGACY_SPECS_INDEX_PATH &&
-		sha256Hex(content) === LEGACY_SPECS_INDEX_SHA256
+		isKnownLegacyTemplateHash(path, sha256Hex(content))
 	);
 }
 
@@ -268,6 +289,20 @@ export function planBootstrapOperations(
 					path,
 					"managed-hash-matches-manifest",
 					manifestEntry.owner,
+					currentContent,
+					templateContent,
+				),
+			);
+			continue;
+		}
+
+		if (!manifestEntry?.hash && isKnownLegacyTemplateHash(path, currentHash)) {
+			operations.push(
+				buildOperationWithPatch(
+					"update-managed",
+					path,
+					`known-legacy-template-hash@${knownLegacyTemplateCommit(path, currentHash)}`,
+					owner === "managed" ? "generated" : owner,
 					currentContent,
 					templateContent,
 				),

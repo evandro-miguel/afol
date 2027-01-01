@@ -26,7 +26,7 @@
 		"manifest:generate": "bun run cli/dev/generate-manifest.ts",
 		"manifest:check": "bun run cli/dev/generate-manifest.ts --check",
 		"template:generate": "bun run cli/dev/generate-template.ts",
-		"template:check": "bun run cli/dev/generate-template.ts --check && bun test cli/tests/template-policy.test.ts cli/tests/bootstrap-template-cleanliness.test.ts",
+		"template:check": "bun run cli/dev/generate-template.ts --check && bun run cli/dev/generate-known-template-hashes.ts --check && bun test cli/tests/template-policy.test.ts cli/tests/bootstrap-template-cleanliness.test.ts",
 		"typecheck": "tsc --noEmit -p tsconfig.json",
 		"lint:biome": "biome check cli --line-ending=lf",
 		"lint:oxlint": "oxlint cli",

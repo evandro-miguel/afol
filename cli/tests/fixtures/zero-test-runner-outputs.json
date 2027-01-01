@@ -326,13 +326,15 @@
 		"category": "zero",
 		"runner": "node",
 		"accepted": true,
-		"output": "\u2714 empty.test.js (50.828512ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 70.02\n"
+		"output": "\u2714 empty.test.js (50.828512ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 70.02\n",
+		"acceptedReason": "accepted miss: an empty test file is a real file node ran; byte-identical to the filter case above."
 	},
 	"zero-node-filter-no-match": {
 		"sha256": "11ce95bf36feeda3e4a063128f199bf7d2bedd0f5c30eec80267c0d091b4e601",
 		"category": "zero",
 		"runner": "node",
 		"accepted": true,
-		"output": "\u2714 math.test.js (84.516506ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 98.319033\n"
+		"output": "\u2714 math.test.js (84.516506ms)\n\u2139 tests 1\n\u2139 suites 0\n\u2139 pass 1\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 98.319033\n",
+		"acceptedReason": "accepted miss: node --test counts the file itself as one passed test, so a non-matching --test-name-pattern prints byte-identical spec/TAP output to a file with no subtests that runs real asserts (same summary lines, same counts); nothing in the output separates the two, and warning would false-fire on honest empty-of-subtests files."
 	}
 }

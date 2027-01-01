@@ -42,8 +42,14 @@ export function nextCommandHint(
 			return `afol st${session} ${taskId(ctx)}`;
 		case "start":
 			return `afol d${session} ${taskId(ctx)} -x "<cmd>"`;
-		case "evidence":
-			return `afol d ${taskId(ctx)} -x "<cmd>"`;
+		case "evidence": {
+			const command = ctx.command?.trim();
+			if (command) {
+				const escaped = command.replace(/(["\\$`])/g, "\\$1");
+				return `afol d ${taskId(ctx)} -x "${escaped}"`;
+			}
+			return `afol d ${taskId(ctx)} -x "<cmd>" (replace <cmd> with the real check)`;
+		}
 		case "done":
 			return "afol c";
 		case "close":

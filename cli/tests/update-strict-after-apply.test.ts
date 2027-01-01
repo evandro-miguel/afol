@@ -114,7 +114,6 @@ describe("strict validation right after update apply", () => {
 		// make the index stale with a task write, then dry-run
 		const dry = runKernel(root, ["update", "apply", "--dry-run"]);
 		expect(dry.status).toBeLessThan(2);
-		const strict = runKernel(root, ["v", "--strict", "--json"]);
 		// a dry run must not repair anything: whatever state the index was in
 		// before the dry run is unchanged; in particular it must not print the
 		// rebuild line.
