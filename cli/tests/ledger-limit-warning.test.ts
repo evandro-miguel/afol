@@ -236,7 +236,7 @@ function commandAtLimit(
 			"-x",
 			"test -f app.ts",
 		]);
-	if (command === "c") return runCli(root, ["c"]);
+	if (command === "c") return runCli(root, ["c", "--session", session]);
 	return runCli(root, [
 		"evidence",
 		"--session",
@@ -312,7 +312,7 @@ describe("event ledger near-limit warnings", () => {
 				]);
 				expect(done.rc).toBe(0);
 				fillLedgerToLines(root, target);
-				const result = runCli(root, ["c"]);
+				const result = runCli(root, ["c", "--session", session]);
 				expect(result.rc).toBe(0);
 				if (shouldWarn) assertNearWarning(output(result));
 				else expect(output(result)).not.toContain(NEAR_LIMIT_CODE);
@@ -405,7 +405,7 @@ describe("event ledger near-limit warnings", () => {
 				"test -f app.ts",
 			]);
 			expect(done.rc).toBe(0);
-			const close = runCli(root, ["c", "--json"]);
+			const close = runCli(root, ["c", "--session", session, "--json"]);
 			expect(close.rc).toBe(0);
 			expect(close.stdout).toContain(`"${NEAR_LIMIT_CODE}`);
 			expect(close.stdout).toContain(`"warning_codes":["${NEAR_LIMIT_CODE}"]`);
@@ -511,7 +511,10 @@ describe("event ledger warning read cost", () => {
 					"test -f app.ts",
 				]).rc,
 			).toBe(0);
-			expect(countReads(["c"])).toEqual({ rc: 0, wholeReads: 6 });
+			expect(countReads(["c", "--session", session])).toEqual({
+				rc: 0,
+				wholeReads: 6,
+			});
 			expect(countReads(["v", "--strict", "--json"])).toEqual({
 				rc: 0,
 				wholeReads: 1,
