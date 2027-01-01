@@ -56,6 +56,7 @@ import {
 } from "../services/workbench/start-briefing";
 import type { CompletionPolicy } from "../services/workbench/verify";
 import {
+	evidenceStrengthWarning,
 	formatVerifyReport,
 	verifyWorkbenchTasks,
 } from "../services/workbench/verify";
@@ -958,6 +959,21 @@ function formatVerificationCommand(spec: VerificationSpec): string {
 		: spec.command;
 }
 
+function doneVerificationCommands(parsed: DoneArgs): string[] {
+	if (parsed.testShellCommand) return [parsed.testShellCommand];
+	if (parsed.testCommands.length > 0) return parsed.testCommands;
+	const verification = parsed.verifications[0];
+	return verification ? [formatVerificationCommand(verification)] : [];
+}
+
+function doneEvidenceStrengthWarning(parsed: DoneArgs): string | null {
+	return evidenceStrengthWarning(
+		doneVerificationCommands(parsed).map((command) =>
+			sanitizeEvidenceText(command),
+		),
+	);
+}
+
 type DoneLockedSuccess = {
 	ok: true;
 	done: ReturnType<typeof doneTask>;
@@ -1100,6 +1116,8 @@ async function executeDoneLocked(
 		}
 	}
 
+	const strengthWarning = doneEvidenceStrengthWarning(parsed);
+
 	if (parsed.testCommands.length >= 2) {
 		const snapshot = taskAttemptSnapshot(root, parsed);
 		const commands = parsed.verifications.map(
@@ -1120,7 +1138,12 @@ async function executeDoneLocked(
 			return {
 				ok: true,
 				done: prepared.completion.done,
-				warnings: prepared.completion.warnings,
+				warnings: [
+					...new Set([
+						...prepared.completion.warnings,
+						...(strengthWarning ? [strengthWarning] : []),
+					]),
+				],
 				runId: prepared.completion.runId,
 				evidenceIds: prepared.completion.evidenceIds,
 				stepCount: prepared.completion.evidenceIds.length,
@@ -1162,6 +1185,11 @@ async function executeDoneLocked(
 						durationMs: verification.durationMs,
 						...(parsed.artifact ? { artifact: parsed.artifact } : {}),
 						...(parsed.note ? { note: parsed.note } : {}),
+						...(strengthWarning &&
+						index + 1 === prepared.run.step_count &&
+						verification.status === "passed"
+							? { warnings: [strengthWarning] }
+							: {}),
 					},
 					{ fencingCheck: lease.assertOwned },
 				);
@@ -1222,7 +1250,12 @@ async function executeDoneLocked(
 		return {
 			ok: true,
 			done: completion.done,
-			warnings: completion.warnings,
+			warnings: [
+				...new Set([
+					...completion.warnings,
+					...(strengthWarning ? [strengthWarning] : []),
+				]),
+			],
 			runId: completion.runId,
 			evidenceIds: completion.evidenceIds,
 			stepCount: prepared.run.step_count,
@@ -1251,6 +1284,9 @@ async function executeDoneLocked(
 				...(verification.signal ? { signal: verification.signal } : {}),
 				...(parsed.artifact ? { artifact: parsed.artifact } : {}),
 				...(parsed.note ? { note: parsed.note } : {}),
+				...(strengthWarning && verification.status === "passed"
+					? { warnings: [strengthWarning] }
+					: {}),
 			},
 			{ fencingCheck: lease.assertOwned },
 		);
@@ -1287,6 +1323,9 @@ async function executeDoneLocked(
 				...(verification.signal ? { signal: verification.signal } : {}),
 				...(parsed.artifact ? { artifact: parsed.artifact } : {}),
 				...(parsed.note ? { note: parsed.note } : {}),
+				...(strengthWarning && verification.status === "passed"
+					? { warnings: [strengthWarning] }
+					: {}),
 			},
 			{ fencingCheck: lease.assertOwned },
 		);
@@ -1369,6 +1408,7 @@ async function runDoneBatch(
 	const verification: VerificationSpec | undefined = parsed.testShellCommand
 		? { mode: "shell", command: parsed.testShellCommand }
 		: parsed.verifications[0];
+	const strengthWarning = doneEvidenceStrengthWarning(parsed);
 	if (!verification) {
 		throw new Error(
 			"Batch done requires one observed --test, --test-shell, or positional verification.",
@@ -1423,6 +1463,9 @@ async function runDoneBatch(
 					...(observed.signal ? { signal: observed.signal } : {}),
 					...(parsed.artifact ? { artifact: parsed.artifact } : {}),
 					...(parsed.note ? { note: parsed.note } : {}),
+					...(strengthWarning && observed.status === "passed"
+						? { warnings: [strengthWarning] }
+						: {}),
 				},
 				{ fencingCheck: assertOwned },
 			);

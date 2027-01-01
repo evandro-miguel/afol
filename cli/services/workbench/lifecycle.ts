@@ -137,6 +137,7 @@ export type RecordEvidenceInput = WorkbenchTaskRef & {
 	signal?: string;
 	artifact?: string;
 	note?: string;
+	warnings?: string[];
 	provenance?: EvidenceProvenance;
 	approvalContext?: OperationContext;
 	verification?: {
@@ -1796,6 +1797,15 @@ export function recordEvidence(
 		);
 		const taskState = taskRow.state;
 		const completionPolicy = completionPolicyFromNotes(taskRow.notes);
+		const inputWarnings = [
+			...new Set(
+				(input.warnings ?? [])
+					.map((warning) =>
+						sanitizeEvidenceText(warning).replace(/\s+/g, " ").trim(),
+					)
+					.filter((warning) => warning.length > 0),
+			),
+		];
 		const evidence: EvidenceEntry = {
 			id: evidenceId(now),
 			task_id: input.taskId,
@@ -1809,6 +1819,7 @@ export function recordEvidence(
 			purpose: "completion",
 			authorization_type: completionPolicy,
 			attempt: taskRow.attempt,
+			...(inputWarnings.length > 0 ? { warnings: inputWarnings } : {}),
 			...(input.verification
 				? {
 						verification_run_id: input.verification.runId,
@@ -1907,7 +1918,7 @@ export function recordEvidence(
 		if (primaryError !== undefined) throw primaryError;
 		if (closeError !== undefined) throw closeError;
 		countHotPathOperation("workbench.canonical_write");
-		const warnings: string[] = [];
+		const warnings: string[] = [...inputWarnings];
 		auxiliaryWarning(
 			warnings,
 			"workbench evidence event",
@@ -2301,6 +2312,7 @@ export function recordVerificationRunStep(
 		signal?: string;
 		artifact?: string;
 		note?: string;
+		warnings?: string[];
 	},
 	runtime: VerificationRunRuntime,
 ): EvidenceEntry {
@@ -2370,6 +2382,7 @@ export function recordVerificationRunStep(
 				},
 				...(input.artifact ? { artifact: input.artifact } : {}),
 				...(input.note ? { note: input.note } : {}),
+				...(input.warnings ? { warnings: input.warnings } : {}),
 			},
 			{
 				...runtime,
