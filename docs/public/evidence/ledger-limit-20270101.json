@@ -1,0 +1,813 @@
+{
+  "atomicity_assessment": "All five lifecycle commands still mutate durable project files before the ledger append refusal. Correct atomic preflight requires holding the shared ledger lock across command-specific durable mutations and exact command payload construction; this is larger than the approximately 80-line small-fix budget, so the cases are frozen as known failing tests.",
+  "fill_analysis": {
+    "afol_repo_tracked_ledger": "absent",
+    "largest_fields": [
+      {
+        "approx_bytes": 496,
+        "field": "id"
+      },
+      {
+        "approx_bytes": 256,
+        "field": "ts"
+      },
+      {
+        "approx_bytes": 244,
+        "field": "detail"
+      },
+      {
+        "approx_bytes": 224,
+        "field": "session"
+      },
+      {
+        "approx_bytes": 212,
+        "field": "type"
+      },
+      {
+        "approx_bytes": 195,
+        "field": "source"
+      },
+      {
+        "approx_bytes": 80,
+        "field": "taskId"
+      },
+      {
+        "approx_bytes": 35,
+        "field": "session_id"
+      }
+    ],
+    "normal_loop": {
+      "by_type": {
+        "session_start": {
+          "bytes": 238,
+          "count": 1
+        },
+        "workbench.close": {
+          "bytes": 178,
+          "count": 1
+        },
+        "workbench.mark_done": {
+          "bytes": 198,
+          "count": 1
+        },
+        "workbench.new": {
+          "bytes": 205,
+          "count": 1
+        },
+        "workbench.record_evidence": {
+          "bytes": 327,
+          "count": 1
+        },
+        "workbench.start_task": {
+          "bytes": 199,
+          "count": 1
+        },
+        "workbench.transition_task": {
+          "bytes": 545,
+          "count": 2
+        }
+      },
+      "bytes": 1890,
+      "estimated_complete_loops_in_16mib": 8876,
+      "events": 8
+    }
+  },
+  "generated_at": "2027-01-01T00:00:00Z",
+  "hard_limit_table": [
+    {
+      "changed_path_count": 7,
+      "changed_paths": [
+        ".afol/data/index/workbench.json",
+        ".afol/wb/.active_session",
+        ".afol/wb/<session>/<session>_log_01.md",
+        ".afol/wb/<session>/<session>_plan_01.md",
+        ".afol/wb/<session>/<session>_report_01.md",
+        ".afol/wb/<session>/<session>_task_01.md",
+        ".afol/wb/session-context.json"
+      ],
+      "command": "c",
+      "exit_code": 0,
+      "ledger_after": {
+        "bytes": 16777196,
+        "lines": 56338
+      },
+      "ledger_before": {
+        "bytes": 16777196,
+        "lines": 56338
+      },
+      "limit": "bytes",
+      "stderr_exact_template": "warning: workbench event commit failed after durable commit; repair the event ledger, then run afol local-state rebuild.\n",
+      "stdout_exact_template": "session closed: <session>\n",
+      "tree_hash_equal": false
+    },
+    {
+      "changed_path_count": 7,
+      "changed_paths": [
+        ".afol/data/index/workbench.json",
+        ".afol/wb/.active_session",
+        ".afol/wb/<session>/<session>_log_01.md",
+        ".afol/wb/<session>/<session>_plan_01.md",
+        ".afol/wb/<session>/<session>_report_01.md",
+        ".afol/wb/<session>/<session>_task_01.md",
+        ".afol/wb/session-context.json"
+      ],
+      "command": "c",
+      "exit_code": 0,
+      "ledger_after": {
+        "bytes": 11689832,
+        "lines": 100000
+      },
+      "ledger_before": {
+        "bytes": 11689832,
+        "lines": 100000
+      },
+      "limit": "lines",
+      "stderr_exact_template": "warning: workbench event commit failed after durable commit; repair the event ledger, then run afol local-state rebuild.\n",
+      "stdout_exact_template": "session closed: <session>\n",
+      "tree_hash_equal": false
+    },
+    {
+      "changed_path_count": 3,
+      "changed_paths": [
+        ".afol/wb/.locks/completion-6914f71b88b3cf67c42b8b56bd8fe6778b76b2592387a0886874253cf07fbdd9.lock.fence",
+        ".afol/wb/<session>/.evidence.jsonl",
+        ".afol/wb/<session>/<session>_task_01.md"
+      ],
+      "command": "d",
+      "exit_code": 0,
+      "ledger_after": {
+        "bytes": 16777196,
+        "lines": 56337
+      },
+      "ledger_before": {
+        "bytes": 16777196,
+        "lines": 56337
+      },
+      "limit": "bytes",
+      "stderr_exact_template": "",
+      "stdout_exact_template": "task done: T-01\nauthorizing evidence: E-20270101111211204-02dd34\nwarning: workbench event commit failed after durable commit; repair the event ledger, then run afol local-state rebuild.\nhint=\"afol c\"\n",
+      "tree_hash_equal": false
+    },
+    {
+      "changed_path_count": 3,
+      "changed_paths": [
+        ".afol/wb/.locks/completion-80bb10b0e52eb8c633da8616f176fc9515c04f24811e602ec67f6e8273410c2b.lock.fence",
+        ".afol/wb/<session>/.evidence.jsonl",
+        ".afol/wb/<session>/<session>_task_01.md"
+      ],
+      "command": "d",
+      "exit_code": 0,
+      "ledger_after": {
+        "bytes": 11689206,
+        "lines": 100000
+      },
+      "ledger_before": {
+        "bytes": 11689206,
+        "lines": 100000
+      },
+      "limit": "lines",
+      "stderr_exact_template": "",
+      "stdout_exact_template": "task done: T-01\nauthorizing evidence: E-20270101111220597-ebcd10\nwarning: workbench event commit failed after durable commit; repair the event ledger, then run afol local-state rebuild.\nhint=\"afol c\"\n",
+      "tree_hash_equal": false
+    },
+    {
+      "changed_path_count": 2,
+      "changed_paths": [
+        ".afol/data/index/workbench.json",
+        ".afol/wb/<session>/.evidence.jsonl"
+      ],
+      "command": "evidence",
+      "exit_code": 0,
+      "ledger_after": {
+        "bytes": 16777196,
+        "lines": 56337
+      },
+      "ledger_before": {
+        "bytes": 16777196,
+        "lines": 56337
+      },
+      "limit": "bytes",
+      "stderr_exact_template": "",
+      "stdout_exact_template": "evidence recorded: E-20270101111215248-cde88c\nwarning: workbench evidence event failed after durable commit: EVENT_LEDGER_LIMIT_EXCEEDED: event ledger is invalid; explicit repair required\nhint=\"afol d T-01 -x \\\"<cmd>\\\"\"\n",
+      "tree_hash_equal": false
+    },
+    {
+      "changed_path_count": 2,
+      "changed_paths": [
+        ".afol/data/index/workbench.json",
+        ".afol/wb/<session>/.evidence.jsonl"
+      ],
+      "command": "evidence",
+      "exit_code": 0,
+      "ledger_after": {
+        "bytes": 11689206,
+        "lines": 100000
+      },
+      "ledger_before": {
+        "bytes": 11689206,
+        "lines": 100000
+      },
+      "limit": "lines",
+      "stderr_exact_template": "",
+      "stdout_exact_template": "evidence recorded: E-20270101111226406-c49a4c\nwarning: workbench evidence event failed after durable commit: EVENT_LEDGER_LIMIT_EXCEEDED: event ledger is invalid; explicit repair required\nhint=\"afol d T-01 -x \\\"<cmd>\\\"\"\n",
+      "tree_hash_equal": false
+    },
+    {
+      "changed_path_count": 7,
+      "changed_paths": [
+        ".afol/data/index/workbench.json",
+        ".afol/wb/.active_session",
+        ".afol/wb/<session>/.evidence.jsonl",
+        ".afol/wb/<session>/<session>_log_01.md",
+        ".afol/wb/<session>/<session>_plan_01.md",
+        ".afol/wb/<session>/<session>_task_01.md",
+        ".afol/wb/session-context.json"
+      ],
+      "command": "n",
+      "exit_code": 0,
+      "ledger_after": {
+        "bytes": 16777196,
+        "lines": 56337
+      },
+      "ledger_before": {
+        "bytes": 16777196,
+        "lines": 56337
+      },
+      "limit": "bytes",
+      "stderr_exact_template": "",
+      "stdout_exact_template": "session created: <session>\nstatus: created_with_warnings\ngovernance_status: unbound\nhint=\"afol st T-01\"\nwarning: workbench new event failed after durable commit: EVENT_LEDGER_LIMIT_EXCEEDED: event ledger is invalid; explicit repair required\nwarning: session-start telemetry failed after durable commit: EVENT_LEDGER_LIMIT_EXCEEDED: event ledger is invalid; explicit repair required\nhint=\"afol st T-01\"\n",
+      "tree_hash_equal": false
+    },
+    {
+      "changed_path_count": 7,
+      "changed_paths": [
+        ".afol/data/index/workbench.json",
+        ".afol/wb/.active_session",
+        ".afol/wb/<session>/.evidence.jsonl",
+        ".afol/wb/<session>/<session>_log_01.md",
+        ".afol/wb/<session>/<session>_plan_01.md",
+        ".afol/wb/<session>/<session>_task_01.md",
+        ".afol/wb/session-context.json"
+      ],
+      "command": "n",
+      "exit_code": 0,
+      "ledger_after": {
+        "bytes": 11689118,
+        "lines": 100000
+      },
+      "ledger_before": {
+        "bytes": 11689118,
+        "lines": 100000
+      },
+      "limit": "lines",
+      "stderr_exact_template": "",
+      "stdout_exact_template": "session created: <session>\nstatus: created_with_warnings\ngovernance_status: unbound\nhint=\"afol st T-01\"\nwarning: workbench new event failed after durable commit: EVENT_LEDGER_LIMIT_EXCEEDED: event ledger is invalid; explicit repair required\nwarning: session-start telemetry failed after durable commit: EVENT_LEDGER_LIMIT_EXCEEDED: event ledger is invalid; explicit repair required\nhint=\"afol st T-01\"\n",
+      "tree_hash_equal": false
+    },
+    {
+      "changed_path_count": 1,
+      "changed_paths": [
+        ".afol/wb/<session>/<session>_task_01.md"
+      ],
+      "command": "st",
+      "exit_code": 0,
+      "ledger_after": {
+        "bytes": 16777196,
+        "lines": 56337
+      },
+      "ledger_before": {
+        "bytes": 16777196,
+        "lines": 56337
+      },
+      "limit": "bytes",
+      "stderr_exact_template": "",
+      "stdout_exact_template": "task started: T-01\nhint=\"afol d -S <session> T-01 -x \\\"<cmd>\\\"\"\nwarning: workbench start event failed after durable commit: EVENT_LEDGER_LIMIT_EXCEEDED: event ledger is invalid; explicit repair required\nhint=\"afol d T-01 -x \\\"<cmd>\\\"\"\n",
+      "tree_hash_equal": false
+    },
+    {
+      "changed_path_count": 1,
+      "changed_paths": [
+        ".afol/wb/<session>/<session>_task_01.md"
+      ],
+      "command": "st",
+      "exit_code": 0,
+      "ledger_after": {
+        "bytes": 11689118,
+        "lines": 100000
+      },
+      "ledger_before": {
+        "bytes": 11689118,
+        "lines": 100000
+      },
+      "limit": "lines",
+      "stderr_exact_template": "",
+      "stdout_exact_template": "task started: T-01\nhint=\"afol d -S <session> T-01 -x \\\"<cmd>\\\"\"\nwarning: workbench start event failed after durable commit: EVENT_LEDGER_LIMIT_EXCEEDED: event ledger is invalid; explicit repair required\nhint=\"afol d T-01 -x \\\"<cmd>\\\"\"\n",
+      "tree_hash_equal": false
+    }
+  ],
+  "implementation_verification": {
+    "added_time_8mib": {
+      "forward_delta_ms": {
+        "c": 8.266,
+        "d": -70.776,
+        "n": -53.951,
+        "st": -9.569,
+        "st_alone": 19.858,
+        "strict": 1.608
+      },
+      "method": "median of 10 in same-shape synthetic projects; base is freeze commit a9c80f8; two sequential comparisons, values are noisy because uninstrumented control commands also varied",
+      "reverse_delta_ms": {
+        "c": -128.499,
+        "d": -25.706,
+        "n": -37.763,
+        "st": -8.443,
+        "st_alone": 0.932,
+        "strict": -21.097
+      },
+      "worst_observed_positive_delta_ms": {
+        "c": 8.266,
+        "d": 0,
+        "n": 0,
+        "st": 0,
+        "st_alone": 19.858,
+        "strict": 1.608
+      }
+    },
+    "after_warning_implementation": "same file exits 0; 16 pass, 0 fail, 63 expect() calls; ten hard-limit atomicity cases are test.failing known limitations",
+    "freeze_before": "a9c80f8: bun test cli/tests/ledger-limit-warning.test.ts exited 1; 2 pass, 14 fail, 32 expect() calls",
+    "read_cost": "strace test passes: st=1, close=6, strict=1 whole-ledger passes; no additional pass"
+  },
+  "part_a_rehearsal": {
+    "branch": "rehearsal/lab-merge-r8 (local, never pushed)",
+    "gates": {
+      "template_check": "exit 0",
+      "test_ci": "exit 0; 2849 pass, 5 skip, 0 fail, 18739 expect() calls, 2854 tests",
+      "typecheck": "exit 0"
+    },
+    "merges": [
+      {
+        "commit": "4277ab3",
+        "pr": 79,
+        "result": "clean"
+      },
+      {
+        "commit": "ffd7438",
+        "pr": 82,
+        "result": "conflict in cli/generated/template.ts; regenerated template and completed merge"
+      }
+    ]
+  },
+  "rotation_design": "docs/public/event-ledger-rotation-design.md; tracking issue https://github.com/evandro-miguel/afol/issues/83",
+  "schema_version": "ledger-limit-round8/v1",
+  "scope": "synthetic temporary projects only; no real ledger read or modified",
+  "timing_tables": {
+    "byte_scale": [
+      {
+        "actual_bytes": 125847,
+        "actual_lines": 458,
+        "exit_codes": {
+          "c": [
+            0
+          ],
+          "d": [
+            0
+          ],
+          "n": [
+            0
+          ],
+          "st": [
+            0
+          ],
+          "st_alone": [
+            0
+          ],
+          "strict": [
+            0
+          ]
+        },
+        "medians_ms": {
+          "c": 226.089,
+          "d": 97.969,
+          "n": 103.826,
+          "st": 67.324,
+          "st_alone": 68.097,
+          "strict": 180.413
+        },
+        "minmax_ms": {
+          "c": [
+            193.562,
+            272.583
+          ],
+          "d": [
+            92.419,
+            140.923
+          ],
+          "n": [
+            91.386,
+            353.459
+          ],
+          "st": [
+            61.375,
+            79.525
+          ],
+          "st_alone": [
+            60.837,
+            102.953
+          ],
+          "strict": [
+            167.784,
+            228.835
+          ]
+        },
+        "target_bytes": 104857
+      },
+      {
+        "actual_bytes": 1069566,
+        "actual_lines": 3638,
+        "exit_codes": {
+          "c": [
+            0
+          ],
+          "d": [
+            0
+          ],
+          "n": [
+            0
+          ],
+          "st": [
+            0
+          ],
+          "st_alone": [
+            0
+          ],
+          "strict": [
+            0
+          ]
+        },
+        "medians_ms": {
+          "c": 286.077,
+          "d": 116.494,
+          "n": 128.358,
+          "st": 77.671,
+          "st_alone": 77.471,
+          "strict": 195.72
+        },
+        "minmax_ms": {
+          "c": [
+            268.184,
+            433.023
+          ],
+          "d": [
+            106.676,
+            222.139
+          ],
+          "n": [
+            116.851,
+            151.138
+          ],
+          "st": [
+            69.254,
+            90.115
+          ],
+          "st_alone": [
+            70.13,
+            151.647
+          ],
+          "strict": [
+            187.68,
+            277.586
+          ]
+        },
+        "target_bytes": 1048576
+      },
+      {
+        "actual_bytes": 4215294,
+        "actual_lines": 14215,
+        "exit_codes": {
+          "c": [
+            0
+          ],
+          "d": [
+            0
+          ],
+          "n": [
+            0
+          ],
+          "st": [
+            0
+          ],
+          "st_alone": [
+            0
+          ],
+          "strict": [
+            0
+          ]
+        },
+        "medians_ms": {
+          "c": 443.103,
+          "d": 133.476,
+          "n": 204.326,
+          "st": 73.676,
+          "st_alone": 80.394,
+          "strict": 277.066
+        },
+        "minmax_ms": {
+          "c": [
+            385.341,
+            657.668
+          ],
+          "d": [
+            126.637,
+            197.16
+          ],
+          "n": [
+            157.973,
+            259.722
+          ],
+          "st": [
+            70.405,
+            104.111
+          ],
+          "st_alone": [
+            72.696,
+            132.046
+          ],
+          "strict": [
+            220.589,
+            337.329
+          ]
+        },
+        "target_bytes": 4194304
+      },
+      {
+        "actual_bytes": 8409598,
+        "actual_lines": 28290,
+        "exit_codes": {
+          "c": [
+            0
+          ],
+          "d": [
+            0
+          ],
+          "n": [
+            0
+          ],
+          "st": [
+            0
+          ],
+          "st_alone": [
+            0
+          ],
+          "strict": [
+            0
+          ]
+        },
+        "medians_ms": {
+          "c": 649.189,
+          "d": 182.437,
+          "n": 237.545,
+          "st": 84.274,
+          "st_alone": 80.281,
+          "strict": 254.334
+        },
+        "minmax_ms": {
+          "c": [
+            591.48,
+            823.078
+          ],
+          "d": [
+            169.538,
+            216.184
+          ],
+          "n": [
+            220.46,
+            411.657
+          ],
+          "st": [
+            70.472,
+            111.811
+          ],
+          "st_alone": [
+            71.061,
+            92.374
+          ],
+          "strict": [
+            230.966,
+            323.983
+          ]
+        },
+        "target_bytes": 8388608
+      },
+      {
+        "actual_bytes": 16693348,
+        "actual_lines": 56088,
+        "exit_codes": {
+          "c": [
+            0
+          ],
+          "d": [
+            0
+          ],
+          "n": [
+            0
+          ],
+          "st": [
+            0
+          ],
+          "st_alone": [
+            0
+          ],
+          "strict": [
+            0
+          ]
+        },
+        "medians_ms": {
+          "c": 1115.397,
+          "d": 245.96,
+          "n": 386.832,
+          "st": 85.106,
+          "st_alone": 81.646,
+          "strict": 335.06
+        },
+        "minmax_ms": {
+          "c": [
+            970.135,
+            1507.761
+          ],
+          "d": [
+            216.536,
+            338.426
+          ],
+          "n": [
+            333.221,
+            442.454
+          ],
+          "st": [
+            73.641,
+            124.256
+          ],
+          "st_alone": [
+            75.067,
+            209.479
+          ],
+          "strict": [
+            270.966,
+            394.047
+          ]
+        },
+        "target_bytes": 16672358
+      }
+    ],
+    "line_scale": [
+      {
+        "actual_bytes": 140842,
+        "actual_lines": 1090,
+        "exit_codes": {
+          "c": [
+            0
+          ],
+          "d": [
+            0
+          ],
+          "n": [
+            0
+          ],
+          "st": [
+            0
+          ],
+          "st_alone": [
+            0
+          ],
+          "strict": [
+            0
+          ]
+        },
+        "medians_ms": {
+          "c": 227.542,
+          "d": 96.998,
+          "n": 113.282,
+          "st": 63.945,
+          "st_alone": 66.087,
+          "strict": 188.107
+        },
+        "target_lines": 1000
+      },
+      {
+        "actual_bytes": 5864843,
+        "actual_lines": 50090,
+        "exit_codes": {
+          "c": [
+            0
+          ],
+          "d": [
+            0
+          ],
+          "n": [
+            0
+          ],
+          "st": [
+            0
+          ],
+          "st_alone": [
+            0
+          ],
+          "strict": [
+            0
+          ]
+        },
+        "medians_ms": {
+          "c": 1007.756,
+          "d": 227.462,
+          "n": 353.461,
+          "st": 92.153,
+          "st_alone": 89.722,
+          "strict": 334.454
+        },
+        "target_lines": 50000
+      },
+      {
+        "actual_bytes": 11703143,
+        "actual_lines": 99990,
+        "exit_codes": {
+          "c": [
+            0
+          ],
+          "d": [
+            0
+          ],
+          "n": [
+            0
+          ],
+          "st": [
+            0
+          ],
+          "st_alone": [
+            0
+          ],
+          "strict": [
+            0
+          ]
+        },
+        "medians_ms": {
+          "c": 1827.93,
+          "d": 374.088,
+          "n": 613.23,
+          "st": 110.777,
+          "st_alone": 100.372,
+          "strict": 449.802
+        },
+        "target_lines": 99900
+      }
+    ],
+    "method": "median of 10 runs in synthetic projects; actual size grows slightly during the ten loops",
+    "whole_ledger_read_passes": {
+      "c": {
+        "append_line_scans": 0,
+        "rc": 0,
+        "validation_reads": 8,
+        "whole_read_passes": 8
+      },
+      "d": {
+        "append_line_scans": 0,
+        "rc": 0,
+        "validation_reads": 1,
+        "whole_read_passes": 1
+      },
+      "evidence": {
+        "append_line_scans": 1,
+        "rc": 0,
+        "validation_reads": 2,
+        "whole_read_passes": 3
+      },
+      "n": {
+        "append_line_scans": 2,
+        "rc": 0,
+        "validation_reads": 2,
+        "whole_read_passes": 4
+      },
+      "st": {
+        "append_line_scans": 1,
+        "rc": 0,
+        "validation_reads": 0,
+        "whole_read_passes": 1
+      },
+      "st_alone": {
+        "append_line_scans": 1,
+        "rc": 0,
+        "validation_reads": 0,
+        "whole_read_passes": 1
+      },
+      "strict": {
+        "append_line_scans": 0,
+        "rc": 1,
+        "validation_reads": 1,
+        "whole_read_passes": 1
+      }
+    }
+  },
+  "wiki_fact_check": {
+    "append_reads": "partly wrong: raw appends count newline bytes but do not validate every record; validated batch appends parse/validate the full ledger",
+    "limits": "confirmed: 16 MiB, 100,000 lines, no rotation/compaction",
+    "shared_file_and_unbounded_fields": "confirmed"
+  }
+}

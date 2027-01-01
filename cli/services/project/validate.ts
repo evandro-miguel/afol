@@ -261,18 +261,17 @@ function validateAgentsPayloadClean(
 	};
 }
 
-
 function withEventLedgerNearLimitWarning(
 	projectRoot: string,
 	projectPaths: ReturnType<typeof resolveProjectPaths>,
 	check: ProjectValidationCheck,
-	recordCount: number,
+	lineCount: number,
 ): ProjectValidationCheck {
 	if (!check.ok) return check;
 	try {
 		const warning = formatEventLedgerNearLimitWarning(projectRoot, {
 			bytes: statSync(projectPaths.abs.eventsFile).size,
-			lines: recordCount,
+			lines: lineCount,
 		});
 		if (!warning) return check;
 		return {
@@ -608,7 +607,7 @@ export async function validateProjectStructure(
 			projectRoot,
 			projectPaths,
 			validateSharedEventLedger(eventLedger),
-			eventLedger.record_count,
+			eventLedger.line_count,
 		),
 		{
 			id: "wb_local_state_index",

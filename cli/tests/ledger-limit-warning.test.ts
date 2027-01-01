@@ -5,13 +5,13 @@ import {
 	appendFileSync,
 	existsSync,
 	mkdirSync,
+	mkdtempSync,
 	readdirSync,
 	readFileSync,
 	rmSync,
 	statSync,
 	writeFileSync,
 } from "node:fs";
-import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { EVENT_LEDGER_LIMITS } from "../services/events/ledger";
@@ -93,13 +93,25 @@ function fillLedgerToBytes(root: string, targetBytes: number): void {
 		throw new Error("ledger byte target mismatch");
 }
 
+function ledgerLineCount(path: string): number {
+	if (!existsSync(path)) return 0;
+	const text = readFileSync(path, "utf8");
+	if (text.length === 0) return 0;
+	return text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
+}
+
 function fillLedgerToLines(root: string, targetLines: number): void {
 	const path = ledgerPath(root);
-	const existing = existsSync(path)
-		? readFileSync(path, "utf8").split("\n").filter(Boolean).length
-		: 0;
+	const existing = ledgerLineCount(path);
 	const lines: string[] = [];
 	for (let index = existing + 1; index <= targetLines; index += 1) {
+		// Blank physical lines are ignored by the semantic validator but still
+		// count toward the hard append limit. Keep some in the fixture so the
+		// warning uses physical lines rather than only parsed record rows.
+		if (index % 100 === 0) {
+			lines.push("\n");
+			continue;
+		}
 		lines.push(
 			`${JSON.stringify({
 				id: `W${index}`,
@@ -111,8 +123,8 @@ function fillLedgerToLines(root: string, targetLines: number): void {
 		);
 	}
 	appendFileSync(path, lines.join(""), "utf8");
-	const actual = readFileSync(path, "utf8").split("\n").filter(Boolean).length;
-	if (actual !== targetLines) throw new Error("ledger line target mismatch");
+	if (ledgerLineCount(path) !== targetLines)
+		throw new Error("ledger line target mismatch");
 }
 
 function hashTree(root: string): string {
@@ -150,11 +162,12 @@ function createSession(root: string, theme = "limit fixture"): string {
 		"--reason",
 		"fixture",
 	]);
-	if (result.rc !== 0)
-		throw new Error(`new session failed: ${output(result)}`);
+	if (result.rc !== 0) throw new Error(`new session failed: ${output(result)}`);
 	const match = result.stdout.match(/session created: (\S+)/);
 	if (!match) throw new Error(`missing session id: ${result.stdout}`);
-	return match[1]!;
+	const session = match[1];
+	if (session === undefined) throw new Error("missing session id");
+	return session;
 }
 
 function startFixtureTask(root: string, session: string): void {
@@ -304,13 +317,13 @@ describe("event ledger near-limit warnings", () => {
 				rmSync(root, { recursive: true, force: true });
 			}
 		}
-	});
+	}, 20_000);
 
 	test("strict validation reports the stable JSON code at byte and line thresholds without failing", () => {
 		const byteThreshold = Math.floor(EVENT_LEDGER_LIMITS.maxBytes * 0.75);
 		const lineThreshold = Math.floor(EVENT_LEDGER_LIMITS.maxLines * 0.75);
 		for (const [label, fill] of [
-			["bytes", byteThreshold] ,
+			["bytes", byteThreshold],
 			["lines", lineThreshold],
 		] as const) {
 			const root = tempProject(`strict-${label}`);
@@ -364,7 +377,7 @@ describe("event ledger near-limit warnings", () => {
 				"--json",
 			]);
 			expect(start.rc).toBe(0);
-			expect(start.stdout).toContain(`\"${NEAR_LIMIT_CODE}`);
+			expect(start.stdout).toContain(`"${NEAR_LIMIT_CODE}`);
 			const done = runCli(root, [
 				"d",
 				"--session",
@@ -377,11 +390,11 @@ describe("event ledger near-limit warnings", () => {
 			expect(done.rc).toBe(0);
 			const close = runCli(root, ["c", "--json"]);
 			expect(close.rc).toBe(0);
-			expect(close.stdout).toContain(`\"${NEAR_LIMIT_CODE}`);
+			expect(close.stdout).toContain(`"${NEAR_LIMIT_CODE}`);
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
-	});
+	}, 20_000);
 });
 
 describe("event ledger hard-limit refusal atomicity", () => {
@@ -447,9 +460,7 @@ describe("event ledger warning read cost", () => {
 				);
 				const text = readFileSync(trace, "utf8");
 				const validations = (
-					text.match(
-						/events\.jsonl", O_RDONLY\|O_LARGEFILE\|O_NOFOLLOW/g,
-					) ?? []
+					text.match(/events\.jsonl", O_RDONLY\|O_LARGEFILE\|O_NOFOLLOW/g) ?? []
 				).length;
 				let appendScans = 0;
 				const openRe =

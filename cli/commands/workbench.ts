@@ -47,7 +47,6 @@ import {
 	VerificationRunConflictError,
 } from "../services/workbench/lifecycle";
 import { bindCurrentContextSession } from "../services/workbench/session-context";
-import { observeLedgerNearLimitWarnings } from "./ledger-limit-warning";
 import {
 	type briefingUnavailable,
 	briefingUnavailableFor,
@@ -61,6 +60,7 @@ import {
 	verifyWorkbenchTasks,
 } from "../services/workbench/verify";
 import { type FlagDef, parseFlagSpec } from "./flag-spec";
+import { observeLedgerNearLimitWarnings } from "./ledger-limit-warning";
 import {
 	DoneArgumentError,
 	hasJsonFlag,

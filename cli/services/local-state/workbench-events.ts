@@ -1,10 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import {
-	appendEventLedgerRecord,
-	type DurableJsonlIo,
-} from "../events/ledger";
+import { appendEventLedgerRecord, type DurableJsonlIo } from "../events/ledger";
 import { withSessionLock } from "../io/session-lock";
 import { resolveProjectPaths } from "../project/paths";
 import { resolveProjectWritePath } from "../project/root";

@@ -16,9 +16,9 @@ import {
 	removeBinding,
 	type SessionBinding,
 } from "../services/workbench/session-context";
+import { observeLedgerNearLimitWarnings } from "./ledger-limit-warning";
 import { hasJsonFlag, parseCloseArgs } from "./workbench/args";
 import { writeJsonError } from "./workbench/shared";
-import { observeLedgerNearLimitWarnings } from "./ledger-limit-warning";
 
 function assertCloseAllowed(ctx: OperationContext): void {
 	if (!requiresApproval(ctx)) return;
