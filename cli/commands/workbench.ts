@@ -30,6 +30,7 @@ import {
 	completeObservedTask,
 	completeObservedTasks,
 	completeVerificationRun,
+	DoneEvidenceAuthorizationError,
 	doneTask,
 	failVerificationRun,
 	type LifecycleAuxiliaryRuntime,
@@ -967,6 +968,16 @@ type DoneLockedSuccess = {
 	stepCount?: number;
 };
 
+type DoneVerificationFacts = {
+	route: "--test" | "--test-shell";
+	status: ObservedVerificationStatus;
+	exitCode: number;
+	signal?: string;
+	cwd: string;
+	shell: boolean;
+	command: string;
+};
+
 type DoneLockedFailure = {
 	ok: false;
 	message: string;
@@ -981,9 +992,85 @@ type DoneLockedFailure = {
 	stepCount?: number;
 	evidenceIds?: string[];
 	warnings?: string[];
+	verification?: DoneVerificationFacts;
+	legacyMessage?: string;
 };
 
 type DoneLockedResult = DoneLockedSuccess | DoneLockedFailure;
+
+function truncateUtf8(value: string, maxBytes: number): string {
+	if (Buffer.byteLength(value, "utf8") <= maxBytes) return value;
+	let output = "";
+	for (const character of value) {
+		if (Buffer.byteLength(`${output}${character}...`, "utf8") > maxBytes) break;
+		output += character;
+	}
+	return `${output}...`;
+}
+
+function doneVerificationFacts(
+	root: string,
+	route: "--test" | "--test-shell",
+	spec: VerificationSpec,
+	command: string,
+	observed: {
+		status: ObservedVerificationStatus;
+		exitCode: number;
+		signal?: string;
+	},
+): DoneVerificationFacts {
+	return {
+		route,
+		status: observed.status,
+		exitCode: observed.exitCode,
+		...(observed.signal ? { signal: observed.signal } : {}),
+		cwd: root,
+		shell: spec.mode === "shell",
+		command: sanitizeEvidenceText(command),
+	};
+}
+
+function argvShellMisuseLikely(command: string): boolean {
+	const trimmed = command.trimStart();
+	return (
+		trimmed === "cd" ||
+		trimmed.startsWith("cd ") ||
+		command.includes("&&") ||
+		command.includes("|") ||
+		command.includes(";") ||
+		command.includes(">")
+	);
+}
+
+function formatDoneVerificationFailure(facts: DoneVerificationFacts): string {
+	const signal = facts.signal ? ` signal=${facts.signal}` : "";
+	const lines = [
+		`${facts.route} failed: exit=${facts.exitCode} status=${facts.status}${signal} cwd=${facts.cwd} shell=${facts.shell ? "yes" : "no"}`,
+		`output hidden; run it yourself to see it: ${facts.command}`,
+	];
+	if (!facts.shell && argvShellMisuseLikely(facts.command)) {
+		lines.push(
+			"argv uses no shell; `&&`, `|`, `;`, `>` or leading `cd` is the likely cause.",
+			'working form: -x "<step 1>" -x "<step 2>" (one task) or local --test-shell "<cmd>".',
+		);
+	}
+	return truncateUtf8(lines.join("\n"), 600);
+}
+
+function doneVerificationJsonFacts(
+	facts: DoneVerificationFacts,
+): Record<string, unknown> {
+	return {
+		verification_exit_code: facts.exitCode,
+		verification_status: facts.status,
+		...(facts.signal ? { verification_signal: facts.signal } : {}),
+		verification_cwd: facts.cwd,
+		verification_shell: facts.shell,
+		verification_command: facts.command,
+		child_output_hidden: true,
+		rerun_command: facts.command,
+	};
+}
 
 class DoneLockLostError extends Error {
 	readonly result: DoneLockedFailure;
@@ -1063,13 +1150,14 @@ function stringifyDoneJsonError(
 	error: unknown,
 	exitCode: number,
 	data: DoneRecoveryData,
-	options: { code?: string; message?: string } = {},
+	options: { code?: string; message?: string; hint?: string } = {},
 ): string {
 	return stringifyEnvelope({
 		...envelopeErr(
 			options.code ?? "workbench.completion_failed",
 			options.message ?? boundDoneDiagnostic(error),
 			{
+				...(options.hint ? { hint: options.hint } : {}),
 				action: "workbench.done",
 				exitCode,
 			},
@@ -1201,9 +1289,17 @@ async function executeDoneLocked(
 					{ session: parsed.session, taskId: parsed.taskId, run: prepared.run },
 					{ fencingCheck: lease.assertOwned },
 				);
+				const facts = doneVerificationFacts(
+					root,
+					"--test",
+					verificationSpec,
+					commands[index] ?? "",
+					verification,
+				);
 				return {
 					ok: false,
-					message: `--test failed at step ${index + 1}/${prepared.run.step_count} (${verification.status})`,
+					message: formatDoneVerificationFailure(facts),
+					legacyMessage: `--test failed at step ${index + 1}/${prepared.run.step_count} (${verification.status})`,
 					status: verification.status,
 					exitCode: 1,
 					runId: prepared.run.verification_run_id,
@@ -1211,6 +1307,7 @@ async function executeDoneLocked(
 					stepCount: prepared.run.step_count,
 					evidenceIds: failedRun.evidenceIds,
 					warnings: failedRun.warnings,
+					verification: facts,
 				};
 			}
 		}
@@ -1255,13 +1352,22 @@ async function executeDoneLocked(
 			{ fencingCheck: lease.assertOwned },
 		);
 		if (verification.status !== "passed") {
+			const facts = doneVerificationFacts(
+				root,
+				"--test",
+				verificationSpec,
+				command,
+				verification,
+			);
 			return {
 				ok: false,
-				message: `--test failed with exit code ${verification.exitCode}`,
+				message: formatDoneVerificationFailure(facts),
+				legacyMessage: `--test failed with exit code ${verification.exitCode}`,
 				status: verification.status,
 				exitCode: 1,
 				evidenceIds: [observedCompletion.evidence.id],
 				warnings: observedCompletion.warnings,
+				verification: facts,
 			};
 		}
 	}
@@ -1291,12 +1397,21 @@ async function executeDoneLocked(
 			{ fencingCheck: lease.assertOwned },
 		);
 		if (verification.status !== "passed") {
+			const facts = doneVerificationFacts(
+				root,
+				"--test-shell",
+				{ mode: "shell", command: parsed.testShellCommand },
+				parsed.testShellCommand,
+				verification,
+			);
 			return {
 				ok: false,
-				message: `--test-shell failed with exit code ${verification.exitCode}`,
+				message: formatDoneVerificationFailure(facts),
+				legacyMessage: `--test-shell failed with exit code ${verification.exitCode}`,
 				status: verification.status,
 				exitCode: 1,
 				evidenceIds: [observedCompletion.evidence.id],
+				verification: facts,
 			};
 		}
 	}
@@ -1411,6 +1526,13 @@ async function runDoneBatch(
 				parsed.testShellCommand ??
 				parsed.testCommands[0] ??
 				formatVerificationCommand(verification);
+			const verificationFacts = doneVerificationFacts(
+				root,
+				parsed.testShellCommand ? "--test-shell" : "--test",
+				verification,
+				command,
+				observed,
+			);
 			const completion = completeObservedTasks(
 				root,
 				{
@@ -1435,7 +1557,11 @@ async function runDoneBatch(
 							...envelopeErr(
 								"workbench.verification_failed",
 								`shared verification failed with exit code ${observed.exitCode}`,
-								{ action: "workbench.done", exitCode: 1 },
+								{
+									hint: formatDoneVerificationFailure(verificationFacts),
+									action: "workbench.done",
+									exitCode: 1,
+								},
 							),
 							data: {
 								session: parsed.session,
@@ -1447,6 +1573,7 @@ async function runDoneBatch(
 								evidence_ids: evidenceIds,
 								evidence_count: evidenceIds.length,
 								warnings,
+								...doneVerificationJsonFacts(verificationFacts),
 								next_command: repairHintForStep("done", {
 									session: parsed.session,
 									taskId: parsed.taskId,
@@ -1455,9 +1582,7 @@ async function runDoneBatch(
 						}),
 					);
 				} else {
-					output.stderr(
-						`shared verification failed: ${formatTaskSelection(parsed.taskIds)} (exit=${observed.exitCode})`,
-					);
+					output.stderr(formatDoneVerificationFailure(verificationFacts));
 				}
 				return 1;
 			}
@@ -1543,6 +1668,9 @@ export async function runDoneCommand(
 					...(result.stepCount ? { step_count: result.stepCount } : {}),
 					evidence_count: result.evidenceIds?.length ?? 0,
 					warnings: result.warnings ?? [],
+					...(result.verification
+						? doneVerificationJsonFacts(result.verification)
+						: {}),
 				};
 				output.stdout(
 					stringifyDoneJsonError(
@@ -1551,7 +1679,9 @@ export async function runDoneCommand(
 						data,
 						{
 							code: "workbench.verification_failed",
-							message: boundDoneDiagnostic(result.message),
+							message:
+								result.legacyMessage ?? boundDoneDiagnostic(result.message),
+							...(result.legacyMessage ? { hint: result.message } : {}),
 						},
 					),
 				);
@@ -1607,11 +1737,30 @@ export async function runDoneCommand(
 		return 0;
 	} catch (error) {
 		if (hasJsonFlag(args)) {
-			const data = doneRecoveryData(parsed, {
-				failedStep: parsed === undefined ? "parse" : "completion",
-				status: "failed",
-				argv: args,
-			});
+			const evidenceError =
+				error instanceof DoneEvidenceAuthorizationError ? error : null;
+			const data = {
+				...doneRecoveryData(parsed, {
+					failedStep: parsed === undefined ? "parse" : "completion",
+					status: "failed",
+					argv: args,
+				}),
+				...(evidenceError
+					? {
+							...(evidenceError.evidenceId
+								? { evidence_id: evidenceError.evidenceId }
+								: {}),
+							...(evidenceError.evidenceProvenance
+								? { evidence_provenance: evidenceError.evidenceProvenance }
+								: {}),
+							...(evidenceError.evidenceExitCode !== undefined
+								? { evidence_exit_code: evidenceError.evidenceExitCode }
+								: {}),
+							evidence_rejection: evidenceError.evidenceRejection,
+							recovery_command: evidenceError.recoveryCommand,
+						}
+					: {}),
+			};
 			if (error instanceof TaskCompletionBusyError) {
 				output.stdout(
 					stringifyEnvelope({

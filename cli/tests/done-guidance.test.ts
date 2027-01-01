@@ -142,11 +142,11 @@ describe("done failure next-step guidance", () => {
 				]);
 				expect(proc.status).toBe(1);
 				const payload = JSON.parse(proc.stdout as string) as {
-					error?: { message?: string };
+					error?: { hint?: string };
 					data?: Record<string, unknown>;
 				};
 				const data = payload.data ?? {};
-				const message = String(payload.error?.message ?? "");
+				const message = String(payload.error?.hint ?? "");
 				const lines = message.split("\n");
 				expect(lines.length).toBeLessThanOrEqual(4);
 				expect(Buffer.byteLength(message, "utf8")).toBeLessThanOrEqual(600);
