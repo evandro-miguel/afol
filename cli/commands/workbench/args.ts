@@ -1,3 +1,4 @@
+import { findUnquotedShellOperator } from "../../core/command-line";
 import type { NewWorkstreamMetadata } from "../../services/workbench/lifecycle";
 import { selectSingleOpenTask } from "../../services/workbench/lifecycle";
 import {
@@ -441,6 +442,32 @@ function assertNonEmptyVerificationCommand(
 	}
 }
 
+function argvShellRepairHint(): string {
+	return 'Fixes: -x "<step 1>" -x "<step 2>" (one task) or local --test-shell "<cmd>".';
+}
+
+function assertArgvOnlyVerificationCommand(
+	raw: string,
+	argv: readonly string[],
+): void {
+	const shellOperator = findUnquotedShellOperator(raw);
+	if (shellOperator) {
+		throw new DoneArgumentError(
+			`--test is argv-only, not shell: found unquoted shell operator '${shellOperator.operator}'. ${argvShellRepairHint()}`,
+		);
+	}
+	const executable = argv[0] ?? "";
+	if (
+		executable === "cd" ||
+		executable === "export" ||
+		executable === "source"
+	) {
+		throw new DoneArgumentError(
+			`--test is argv-only, not shell: starts with shell builtin '${executable}'. ${argvShellRepairHint()}`,
+		);
+	}
+}
+
 function assertDoneVerificationLimits(
 	verifications: readonly VerificationSpec[],
 ): void {
@@ -524,6 +551,7 @@ const DONE_FLAG_SPECS: FlagDef<DoneFlagState>[] = [
 			}
 			const argv = splitCommandLine(raw);
 			assertNonEmptyVerificationCommand(raw, "--test", argv);
+			assertArgvOnlyVerificationCommand(raw, argv);
 			const verification: VerificationSpec = {
 				mode: "argv",
 				executable: argv[0] ?? "",
@@ -655,24 +683,24 @@ const DONE_VALUE_FLAGS = new Set([
 	"--verification-timeout-ms",
 ]);
 
-function tryPrimaryDoneTaskId(value: string | undefined): string | null {
+function tryDoneTaskSelector(value: string | undefined): string | null {
 	if (!value) return null;
 	try {
-		return parseTaskSelector(value)[0] ?? null;
+		parseTaskSelector(value);
+		return value;
 	} catch {
 		return null;
 	}
 }
 
-/** Best-effort task id from argv when parseDoneArgs throws before returning. */
-export function peekDoneTaskIdFromArgv(args: readonly string[]): string | null {
+function peekDoneTaskSelectorFromArgv(args: readonly string[]): string | null {
 	let positional: string | null = null;
 	let flagged: string | null = null;
 	for (let index = 0; index < args.length; index += 1) {
 		const arg = args[index];
 		if (!arg || arg === "--") break;
 		if (arg === "--task-id") {
-			flagged = tryPrimaryDoneTaskId(args[index + 1]);
+			flagged = tryDoneTaskSelector(args[index + 1]);
 			index += 1;
 			continue;
 		}
@@ -681,9 +709,15 @@ export function peekDoneTaskIdFromArgv(args: readonly string[]): string | null {
 			continue;
 		}
 		if (arg.startsWith("-")) continue;
-		positional ??= tryPrimaryDoneTaskId(arg);
+		positional ??= tryDoneTaskSelector(arg);
 	}
 	return flagged ?? positional;
+}
+
+/** Best-effort task ids from argv when parseDoneArgs throws before returning. */
+export function peekDoneTaskIdsFromArgv(args: readonly string[]): string[] {
+	const selector = peekDoneTaskSelectorFromArgv(args);
+	return selector ? parseTaskSelector(selector) : [];
 }
 
 export function parseLogArgs(args: string[], root: string): LogArgs {

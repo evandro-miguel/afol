@@ -457,6 +457,159 @@ export function isNoopExecutionCommand(command: string): boolean {
 	return segments.every(isNoopExecutionSegment);
 }
 
+export type EvidenceStrength =
+	| "environment_probe"
+	| "existence_only"
+	| "unclassified";
+
+const ENVIRONMENT_PRINT_COMMANDS = new Set([
+	"echo",
+	"pwd",
+	"uname",
+	"whoami",
+	"which",
+]);
+const VERSION_PROBE_ARGUMENTS = new Set(["--version", "-V", "version"]);
+const EXISTENCE_TEST_FLAGS = new Set(["-e", "-f", "-s", "-d"]);
+const EXISTENCE_METADATA_COMMANDS = new Set(["ls", "stat"]);
+
+/** Classify only shapes that cannot verify task behavior; never claim strength. */
+export function classifyEvidenceStrength(
+	commands: readonly string[],
+): EvidenceStrength {
+	if (commands.length === 0) return "unclassified";
+	let sawExistenceOnly = false;
+	for (const command of commands) {
+		const classification = classifyEvidenceCommand(command);
+		if (classification === "unclassified") return "unclassified";
+		if (classification === "existence_only") sawExistenceOnly = true;
+	}
+	return sawExistenceOnly ? "existence_only" : "environment_probe";
+}
+
+function classifyEvidenceCommand(command: string): EvidenceStrength {
+	const segments = splitSimpleControlChain(stripShellComment(command));
+	if (!segments) return "unclassified";
+	let sawExistenceOnly = false;
+	for (const segment of segments) {
+		const classification = classifyEvidenceSegment(segment);
+		if (classification === "unclassified") return "unclassified";
+		if (classification === "existence_only") sawExistenceOnly = true;
+	}
+	return sawExistenceOnly ? "existence_only" : "environment_probe";
+}
+
+function commandBaseName(command: string): string {
+	return command.split("/").at(-1) ?? command;
+}
+
+function classifyEvidenceSegment(command: string): EvidenceStrength {
+	const normalized = command.trim();
+	if (!normalized || /[()<>`$\n]/.test(normalized)) return "unclassified";
+	const words = shellWords(normalized);
+	if (!words || words.length === 0) return "unclassified";
+	let index = 0;
+	while (ENV_WRAPPERS.has(words[index] ?? "")) {
+		const commandIndex = consumeEnvPrefix(words, index + 1);
+		if (commandIndex === null) return "unclassified";
+		index = commandIndex;
+	}
+	if (index >= words.length) {
+		return ENV_WRAPPERS.has(words[0] ?? "")
+			? "environment_probe"
+			: "unclassified";
+	}
+	if (
+		words[index] === "command" &&
+		(words[index + 1] === "-v" || words[index + 1] === "-V")
+	) {
+		return "environment_probe";
+	}
+	while (
+		COMMAND_WRAPPERS.has(words[index] ?? "") ||
+		words[index] === EXEC_WRAPPER
+	) {
+		const commandIndex =
+			words[index] === EXEC_WRAPPER
+				? consumeExecPrefix(words, index + 1)
+				: consumeCommandPrefix(words, index + 1);
+		if (commandIndex === null) return "unclassified";
+		index = commandIndex;
+	}
+	if (index >= words.length) return "unclassified";
+	if (isShellWrapper(words[index] ?? "")) {
+		const script = shellScriptArgument(words, index + 1);
+		return script === null || script === undefined
+			? "unclassified"
+			: classifyEvidenceCommand(script);
+	}
+	if (words[index] === EVAL_WRAPPER) {
+		const expression = words
+			.slice(index + 1)
+			.join(" ")
+			.trim();
+		return expression ? classifyEvidenceCommand(expression) : "unclassified";
+	}
+	const executable = commandBaseName(words[index] ?? "");
+	const args = words.slice(index + 1);
+	if (ENVIRONMENT_PRINT_COMMANDS.has(executable)) return "environment_probe";
+	if (args.length === 1 && VERSION_PROBE_ARGUMENTS.has(args[0] ?? "")) {
+		return "environment_probe";
+	}
+	if (
+		executable === "test" &&
+		args.length === 2 &&
+		EXISTENCE_TEST_FLAGS.has(args[0] ?? "") &&
+		(args[1] ?? "").length > 0
+	) {
+		return "existence_only";
+	}
+	if (
+		executable === "[" &&
+		args.length === 3 &&
+		EXISTENCE_TEST_FLAGS.has(args[0] ?? "") &&
+		(args[1] ?? "").length > 0 &&
+		args[2] === "]"
+	) {
+		return "existence_only";
+	}
+	if (EXISTENCE_METADATA_COMMANDS.has(executable)) return "existence_only";
+	return "unclassified";
+}
+
+function truncateUtf8(value: string, maxBytes: number): string {
+	if (Buffer.byteLength(value, "utf8") <= maxBytes) return value;
+	const ellipsis = "…";
+	const contentBytes = maxBytes - Buffer.byteLength(ellipsis, "utf8");
+	if (contentBytes <= 0) return "";
+	let output = "";
+	for (const character of value) {
+		if (Buffer.byteLength(output + character, "utf8") > contentBytes) break;
+		output += character;
+	}
+	return `${output}${ellipsis}`;
+}
+
+/** Format the advisory warning without changing authorization semantics. */
+export function evidenceStrengthWarning(
+	commands: readonly string[],
+): string | null {
+	const classification = classifyEvidenceStrength(commands);
+	if (classification === "unclassified") return null;
+	const prefix =
+		classification === "environment_probe"
+			? "verification evidence is environment-only: "
+			: "verification evidence only checks existence: ";
+	const suffix =
+		classification === "environment_probe"
+			? "; run a task-specific check."
+			: "; assert expected content or behavior.";
+	const commandLabel = commands.join(" ; ").replace(/\s+/g, " ").trim();
+	const fixedBytes = Buffer.byteLength(`${prefix}""${suffix}`, "utf8");
+	const truncated = truncateUtf8(commandLabel, 200 - fixedBytes);
+	return `${prefix}"${truncated}"${suffix}`;
+}
+
 function isNoopExecutionSegment(command: string): boolean {
 	const normalized = command.trim();
 	if (normalized.length === 0) return true;
@@ -1142,4 +1295,78 @@ export function verifyAllSessions(
 	}
 
 	return results;
+}
+
+// biome-ignore lint/suspicious/noControlCharactersInRegex: stripping ANSI colour codes requires the escape control character
+const ANSI_ESCAPE = /\x1b\[[0-9;]*m/g;
+
+// Every zero marker matches one whole summary line, anchored. A phrase in the
+// middle of a line never counts.
+const ZERO_TEST_MARKERS: readonly RegExp[] = [
+	/^error: regex .+ matched 0 tests\..*$/m, // bun filter mismatch
+	/^.*No test files found.*$/m, // vitest include/filter mismatch
+	/^\s*No tests found,?\s*.*$/m, // jest filter mismatch
+	/^testing: warning: no tests to run$/m, // go test -run mismatch
+	/^\?\s+\S+\s+\[no test files\]\s*$/m, // go package without test files
+	/^\s*ℹ tests 0\s*$/m, // node --test empty run
+	/^\s*# tests 0\s*$/m, // node --test older TAP summary
+	/^\s*0 passing \(\d+(?:\.\d+)?m?s\)\s*$/m, // mocha zero summary
+	/^\s*0 pass\s*$/m, // bun all-skipped summary
+	/^\s*Tests:\s+\d+ skipped, \d+ total\s*$/m, // jest all-skipped summary
+	/^\s*Tests\s+\d+ skipped \(\d+\)\s*$/m, // vitest all-skipped summary
+	/^=+\s*\d+ skipped in [\d.]+s\s*=+\s*$/m, // pytest all-skipped summary
+];
+
+const TESTS_RAN_MARKERS: readonly RegExp[] = [
+	/^\s*[1-9]\d* pass/, // bun summary
+	/\b[1-9]\d* passed/, // vitest/jest/pytest summary
+	/\b[1-9]\d* passing/, // mocha summary
+	/^\s*ℹ pass [1-9]/m, // node --test
+	/^\s*# pass [1-9]/m, // node --test older TAP
+	/^\s*--- PASS:/m, // go test
+	/^ok\s+\S/m, // go test package line
+	/Tests:\s+[1-9]\d* passed/, // jest summary
+	/^\s*\(pass\)/m, // bun per-test line
+];
+
+/**
+ * True only when the runner output explicitly says zero tests ran and nothing
+ * in it says one or more ran. A missed warning is better than a false one.
+ */
+export function detectZeroTestRun(output: string): boolean {
+	if (!output) return false;
+	const plain = output.replace(ANSI_ESCAPE, "");
+	if (!ZERO_TEST_MARKERS.some((marker) => marker.test(plain))) return false;
+	return !TESTS_RAN_MARKERS.some((marker) => marker.test(plain));
+}
+
+/** Fixed-text warning; carries the class only, never child output. */
+export function zeroTestWarning(command: string): string {
+	const prefix = 'verification ran zero tests: "';
+	const suffix = '"; check the filter or skipped tests.';
+	const fixedBytes = Buffer.byteLength(prefix + suffix, "utf8");
+	const truncated = truncateUtf8(
+		command.replace(/\s+/g, " ").trim(),
+		200 - fixedBytes,
+	);
+	return `${prefix}${truncated}${suffix}`;
+}
+
+/** The one command form both the declared-evidence warning and the done refusal name. */
+export function declaredEvidenceCompletionCommand(
+	session: string,
+	taskId: string,
+): string {
+	return `afol d -S ${session} ${taskId} -x "<cmd>"`;
+}
+
+/**
+ * One line telling the agent that declared evidence cannot complete the task.
+ * Shared by the evidence-recording warning and the done refusal.
+ */
+export function declaredEvidenceCompletionNote(
+	session: string,
+	taskId: string,
+): string {
+	return `evidence is declared, not observed: it does not complete ${taskId}; AFOL must run the check itself: ${declaredEvidenceCompletionCommand(session, taskId)}`;
 }

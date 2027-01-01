@@ -206,6 +206,17 @@ export function parseEvidenceEntries(text: string): EvidenceEntry[] {
 				) {
 					entry.warnings = parsed.warnings;
 				}
+				const worktree = parsed.worktree;
+				if (
+					worktree &&
+					typeof worktree.head === "string" &&
+					worktree.dirty &&
+					Object.values(worktree.dirty).every(
+						(value) => typeof value === "string" || value === null,
+					)
+				) {
+					entry.worktree = { head: worktree.head, dirty: worktree.dirty };
+				}
 				entries.push(entry);
 			}
 		} catch (error) {

@@ -288,6 +288,7 @@ const COMMAND_SPECS: readonly CommandSpecInput[] = Object.freeze([
 		category: "workflow",
 		guidance: [
 			'Prefer -x / batch T-01..T-n: afol d T-01 -x "<cmd>" verifies and completes in one step.',
+			"-x is argv-only; repeat steps, no shell operators; weak evidence only warns.",
 			"Separate evidence is diagnostic when you need a receipt without completing.",
 			"Batch selectors run one shared check for execution-policy tasks.",
 			'Use --test-shell "<cmd>" for one shell verification (local operator only).',
@@ -498,6 +499,9 @@ const COMMAND_SPECS: readonly CommandSpecInput[] = Object.freeze([
 		sideEffect: "append",
 		description: "Record, reverify, or narrowly admit task evidence debt",
 		category: "workflow",
+		guidance: [
+			"Checks needing a clean worktree exclude .afol (AFOL writes it): git status --porcelain -- . ':(exclude).afol'",
+		],
 		subcommands: [
 			{
 				usage: "--session <session-id> --task-id <task-id>",

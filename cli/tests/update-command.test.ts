@@ -1583,6 +1583,46 @@ describe("update command", () => {
 		}
 	});
 
+	test("apply conflict output names the real next step", async () => {
+		const root = mkRoot();
+		try {
+			writeFileSync(
+				join(root, ".agents", "manifest.json"),
+				JSON.stringify(
+					{
+						version: 2,
+						commands: { status: ["s", "status"], validate: ["changed"] },
+						custom: "touch",
+					},
+					null,
+					2,
+				),
+				"utf8",
+			);
+
+			const blocked = capture();
+			const code = await withAfolTestEnv(() =>
+				runUpdateCommand(
+					["apply", "--allow-unbound-context"],
+					root,
+					blocked.io,
+				),
+			);
+			expect(code).toBe(4);
+			const out = blocked.stdout.join("\n");
+			const nextStep = out
+				.split("\n")
+				.find((line) => line.startsWith("next step:"));
+			expect(nextStep).toBeDefined();
+			expect(nextStep).toContain("nothing was written");
+			expect(nextStep).toContain("troubleshooting");
+			// Honest today: no adopt or resolve command exists.
+			expect(nextStep).toContain("no resolve command exists");
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
 	test("apply rolls back all target files when journal append fails", async () => {
 		const root = mkRoot();
 		const originalLock = readFileSync(
