@@ -500,7 +500,7 @@ const COMMAND_SPECS: readonly CommandSpecInput[] = Object.freeze([
 		description: "Record, reverify, or narrowly admit task evidence debt",
 		category: "workflow",
 		guidance: [
-			"A check that needs a clean worktree should leave out .afol, which AFOL itself writes: git status --porcelain -- . ':(exclude).afol'",
+			"Checks needing a clean worktree exclude .afol (AFOL writes it): git status --porcelain -- . ':(exclude).afol'",
 		],
 		subcommands: [
 			{
