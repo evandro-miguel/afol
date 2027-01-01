@@ -64,14 +64,14 @@ function fixtureHash(name: string): string {
 }
 
 // the fixtures are real AFOL template versions and must be in the list
-const legacyHash = fixtureHash("rule-002.md");
+const legacyHash = fixtureHash("rule-002.txt");
 const legacyCommit = KNOWN[legacyPath]?.[legacyHash] ?? "unlisted";
-const otherHash = fixtureHash("rule-006.md");
+const otherHash = fixtureHash("rule-006.txt");
 
 describe("legacy template hash recognition (unit)", () => {
 	test("no saved hash + bytes match a known old hash of the same path -> update-managed", () => {
 		expect(legacyCommit).not.toBe("unlisted");
-		const content = fixtureBytes("rule-002.md");
+		const content = fixtureBytes("rule-002.txt");
 		const plan = planBootstrapOperations(
 			plannerInput(legacyPath, "new template content", content),
 		);
@@ -80,7 +80,7 @@ describe("legacy template hash recognition (unit)", () => {
 	});
 
 	test("one changed byte stays a conflict", () => {
-		const content = `${fixtureBytes("rule-002.md")}x`;
+		const content = `${fixtureBytes("rule-002.txt")}x`;
 		const plan = planBootstrapOperations(
 			plannerInput(legacyPath, "new template content", content),
 		);
@@ -90,7 +90,7 @@ describe("legacy template hash recognition (unit)", () => {
 	test("a known hash of ANOTHER path stays a conflict", () => {
 		const otherPath = ".afol/adm/rules/RULE-006-applicable-rule-resolution.md";
 		expect(KNOWN[otherPath]?.[otherHash]).toBeDefined();
-		const otherContent = fixtureBytes("rule-006.md");
+		const otherContent = fixtureBytes("rule-006.txt");
 		const plan = planBootstrapOperations(
 			plannerInput(legacyPath, "new template content", otherContent),
 		);
@@ -98,7 +98,7 @@ describe("legacy template hash recognition (unit)", () => {
 	});
 
 	test("saved hash that differs (owner edited) stays a conflict", () => {
-		const content = fixtureBytes("rule-002.md");
+		const content = fixtureBytes("rule-002.txt");
 		const input = plannerInput(legacyPath, "new template content", content);
 		(input.manifest as Record<string, unknown>)[legacyPath] = {
 			owner: "managed",

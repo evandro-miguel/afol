@@ -1615,7 +1615,7 @@ describe("update command", () => {
 				.find((line) => line.startsWith("next step:"));
 			expect(nextStep).toBeDefined();
 			expect(nextStep).toContain("nothing was written");
-			expect(nextStep).toContain("troubleshooting");
+			expect(nextStep).toContain("project path");
 			// Honest today: no adopt or resolve command exists.
 			expect(nextStep).toContain("no resolve command exists");
 		} finally {
