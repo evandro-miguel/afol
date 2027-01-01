@@ -471,7 +471,39 @@ const ENVIRONMENT_PRINT_COMMANDS = new Set([
 ]);
 const VERSION_PROBE_ARGUMENTS = new Set(["--version", "-V", "version"]);
 const EXISTENCE_TEST_FLAGS = new Set(["-e", "-f", "-s", "-d"]);
-const EXISTENCE_METADATA_COMMANDS = new Set(["ls", "stat", "cat", "wc"]);
+const EXISTENCE_METADATA_COMMANDS = new Set([
+	"ls",
+	"stat",
+	"cat",
+	"wc",
+	"head",
+	"tail",
+	"less",
+	"more",
+	"nl",
+	"od",
+	"xxd",
+	"file",
+	"tree",
+	"du",
+	"sort",
+	"uniq",
+	"cut",
+	"sha1sum",
+	"sha256sum",
+	"md5sum",
+	"cksum",
+]);
+const PRINT_COMMANDS = new Set(["printf"]);
+const GIT_SHOW_ONLY_SUBCOMMANDS = new Set([
+	"status",
+	"log",
+	"show",
+	"branch",
+	"rev-parse",
+	"remote",
+	"ls-files",
+]);
 
 /** Classify only shapes that cannot verify task behavior; never claim strength. */
 export function classifyEvidenceStrength(
@@ -572,6 +604,30 @@ function classifyEvidenceSegment(command: string): EvidenceStrength {
 		args[2] === "]"
 	) {
 		return "existence_only";
+	}
+	if (PRINT_COMMANDS.has(executable)) return "environment_probe";
+	if (executable === "find") {
+		// find with -exec or -delete can act on what it finds; plain find only lists.
+		if (!args.includes("-exec") && !args.includes("-delete")) {
+			return "existence_only";
+		}
+		return "unclassified";
+	}
+	if (
+		(executable === "sha256sum" ||
+			executable === "sha1sum" ||
+			executable === "md5sum" ||
+			executable === "cksum") &&
+		(args.includes("-c") || args.includes("--check"))
+	) {
+		return "unclassified";
+	}
+	if (executable === "git") {
+		const subcommand = args.find((arg) => !arg.startsWith("-"));
+		if (subcommand && GIT_SHOW_ONLY_SUBCOMMANDS.has(subcommand)) {
+			return "existence_only";
+		}
+		return "unclassified";
 	}
 	if (EXISTENCE_METADATA_COMMANDS.has(executable)) return "existence_only";
 	return "unclassified";
@@ -1356,8 +1412,14 @@ export function zeroTestWarning(command: string): string {
 export function declaredEvidenceCompletionCommand(
 	session: string,
 	taskId: string,
+	command?: string,
 ): string {
-	return `afol d -S ${session} ${taskId} -x "<cmd>"`;
+	const trimmed = command?.trim();
+	if (trimmed) {
+		const escaped = trimmed.replace(/(["\\$`])/g, "\\$1");
+		return `afol d -S ${session} ${taskId} -x "${escaped}"`;
+	}
+	return `afol d -S ${session} ${taskId} -x "<cmd>" (replace <cmd> with the real check)`;
 }
 
 /**
@@ -1367,6 +1429,7 @@ export function declaredEvidenceCompletionCommand(
 export function declaredEvidenceCompletionNote(
 	session: string,
 	taskId: string,
+	command?: string,
 ): string {
-	return `evidence is declared, not observed: kept as a note, it does not complete ${taskId}; AFOL must run the check itself: ${declaredEvidenceCompletionCommand(session, taskId)}`;
+	return `evidence is declared, not observed: kept as a note, it does not complete ${taskId}; AFOL must run the check itself: ${declaredEvidenceCompletionCommand(session, taskId, command)}`;
 }

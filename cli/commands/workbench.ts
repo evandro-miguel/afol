@@ -423,9 +423,16 @@ export async function runEvidenceCommand(
 			approvalContext: ctx,
 		});
 		const declaredNote = evidenceResultIsSuccess(record.result)
-			? declaredEvidenceCompletionNote(parsed.session, parsed.taskId)
+			? declaredEvidenceCompletionNote(
+					parsed.session,
+					parsed.taskId,
+					parsed.command,
+				)
 			: null;
-		const nextCommand = nextCommandHint("evidence", { taskId: parsed.taskId });
+		const nextCommand = nextCommandHint("evidence", {
+			taskId: parsed.taskId,
+			command: parsed.command,
+		});
 		if (parsed.json) {
 			console.log(
 				stringifyEnvelope(

@@ -1146,7 +1146,6 @@ export function formatUpdateCheck(
 	options: FormatUpdateCheckOptions = {},
 ): string {
 	const preserveOnly =
-		mode === "apply" &&
 		result.operations.some(
 			(operation) => operation.kind === "preserve-project-owned",
 		) &&
