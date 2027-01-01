@@ -1,0 +1,117 @@
+import { describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import {
+	appendFileSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { newWorkstream } from "../services/workbench/lifecycle";
+
+const kernelPath = `${process.cwd()}/cli/main.ts`;
+
+function mkRoot(name: string): string {
+	return mkdtempSync(join(tmpdir(), `tester1-${name}-`));
+}
+
+function runKernel(cwd: string, args: string[]): ReturnType<typeof spawnSync> {
+	return spawnSync("bun", [kernelPath, ...args], {
+		cwd,
+		encoding: "utf8",
+		stdio: ["ignore", "pipe", "pipe"],
+		env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1" },
+	});
+}
+
+function initProject(root: string): void {
+	const init = runKernel(root, ["init"]);
+	if (init.status !== 0) {
+		throw new Error(`init failed: ${init.stderr}${init.stdout}`);
+	}
+}
+
+function runLifecycle(root: string): string {
+	writeFileSync(
+		join(root, "index.ts"),
+		"export const add = (a: number, b: number) => a + b;\n",
+	);
+	writeFileSync(
+		join(root, "index.test.ts"),
+		'import { test, expect } from "bun:test";\nimport { add } from "./index";\ntest("adds", () => { expect(add(1, 1)).toBe(2); });\n',
+	);
+	const created = newWorkstream(root, "tester round one", {
+		tasks: ["one task"],
+		featureId: "F-30",
+		parentSpec: "tester-round1-spec",
+	});
+	for (const [cmd, extra] of [
+		["st", []],
+		["d", ["-x", "bun test"]],
+	] as const) {
+		const result = runKernel(root, [
+			cmd,
+			"T-01",
+			"--session",
+			created.session,
+			...extra,
+		]);
+		if (result.status !== 0) {
+			throw new Error(`${cmd} failed: ${result.stderr}${result.stdout}`);
+		}
+	}
+	return created.session;
+}
+
+describe("F3: stale and missing index messages name the repair command", () => {
+	test("stale workbench index message names afol local-state rebuild", () => {
+		const root = mkRoot("f3-stale");
+		try {
+			initProject(root);
+			const session = runLifecycle(root);
+			const closed = runKernel(root, ["c", "--session", session]);
+			if (closed.status !== 0) {
+				throw new Error(`close failed: ${closed.stderr}${closed.stdout}`);
+			}
+			// Simulate a killed refresh: canonical task file changes after the index snapshot.
+			appendFileSync(
+				join(root, ".afol", "wb", session, `${session}_task_01.md`),
+				"\npost-index note\n",
+			);
+			const validated = runKernel(root, ["v", "--strict"]);
+			expect(validated.status).not.toBe(0);
+			const out = `${validated.stdout}${validated.stderr}`;
+			const staleLine = out
+				.split("\n")
+				.find((line) => line.includes("stale workbench index snapshot"));
+			expect(staleLine).toBeDefined();
+			expect(staleLine).toContain("afol local-state rebuild");
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("missing workbench index message already names the rebuild (control)", () => {
+		const root = mkRoot("f3-missing");
+		try {
+			initProject(root);
+			const session = runLifecycle(root);
+			runKernel(root, ["c", "--session", session]);
+			rmSync(join(root, ".afol", "data", "index", "workbench.json"), {
+				force: true,
+			});
+			const validated = runKernel(root, ["v", "--strict"]);
+			const out = `${validated.stdout}${validated.stderr}`;
+			const line = out
+				.split("\n")
+				.find((l) => l.includes("missing workbench index snapshot"));
+			expect(line).toBeDefined();
+			expect(line).toContain("afol local-state rebuild");
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+});
