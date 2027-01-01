@@ -4,6 +4,11 @@ import {
 	type OperationContext,
 	requiresApproval,
 } from "../core/operation-context";
+import {
+	CLOSE_LOCAL_STATE_REPAIR_COMMAND,
+	captureCloseLocalStateIndexPresence,
+	refreshCloseLocalStateIndexes,
+} from "../services/workbench/close-local-state";
 import { closeSession } from "../services/workbench/lifecycle";
 import {
 	bindCurrentContextSession,
@@ -29,6 +34,7 @@ export async function runCloseCommand(
 	try {
 		assertCloseAllowed(ctx);
 		const parsed = parseCloseArgs(args, root);
+		const localStatePresence = captureCloseLocalStateIndexPresence(root);
 		let continuationBinding: SessionBinding | null = null;
 		const closeWarnings = closeSession(root, parsed.session, {
 			allowNoReport: parsed.allowNoReport,
@@ -61,6 +67,21 @@ export async function runCloseCommand(
 			closeWarnings.push(
 				`session context cleanup failed after the durable close commit; run afol ss unbind ${parsed.session}.`,
 			);
+		}
+		if (
+			!closeWarnings.some((warning) =>
+				warning.startsWith("local-state refresh failed"),
+			)
+		) {
+			try {
+				refreshCloseLocalStateIndexes(root, localStatePresence, {
+					workbenchOnly: true,
+				});
+			} catch (error) {
+				closeWarnings.push(
+					`local-state refresh failed after durable commit: ${(error as Error).message}; run ${CLOSE_LOCAL_STATE_REPAIR_COMMAND}`,
+				);
+			}
 		}
 		if (parsed.json) {
 			console.log(
