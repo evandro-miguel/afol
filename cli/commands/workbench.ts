@@ -219,7 +219,7 @@ export async function runNewCommand(
 			if (governance.pendingSpec) {
 				lines.push(
 					`warning: pending_spec missing=${governance.missing.join(",")}`,
-					`hint: ${governance.resolutionHint.replace("<session>", created.session)}`,
+					`hint: ${governance.resolutionHint.replace("<session>", created.session)}; next time waive in one step: afol n <theme> --no-spec-required --reason "<reason>"`,
 				);
 			}
 			lines.push(formatHintLine(nextCommand));

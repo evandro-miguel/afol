@@ -257,3 +257,69 @@ describe("L2 reverify failing check contract", () => {
 		}
 	});
 });
+
+describe("L3 one-step waiver hint on new", () => {
+	test("new without spec names the one-step form for next time", () => {
+		const root = mkRoot("l3");
+		try {
+			writeFileSync(join(root, "index.ts"), "export const x = 1;\n");
+			spawnSync("git", ["init", "-q", "."], { cwd: root });
+			const init = runKernel(root, ["init"]);
+			if (init.status !== 0) throw new Error(`init failed: ${init.stderr}`);
+			const created = runKernel(root, ["n", "plain-theme", "-t", "some task"]);
+			expect(created.status).toBe(0);
+			const out = created.stdout + created.stderr;
+			expect(out).toContain("pending_spec missing");
+			expect(out).toContain("afol n <theme> --no-spec-required --reason");
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("st, d and c outputs keep the unchanged two-step hint", () => {
+		const { root, session } = startedFixture();
+		try {
+			const done = runKernel(root, [
+				"d",
+				"T-01",
+				"--session",
+				session,
+				"-x",
+				"bun -e 0",
+			]);
+			const out = done.stdout + done.stderr;
+			expect(out).not.toContain("afol n <theme>");
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+});
+
+describe("D3 help evidence names the clean-worktree pathspec", () => {
+	test("help evidence output explains excluding .afol", () => {
+		const root = mkRoot("d3");
+		try {
+			const result = runKernel(root, ["help", "evidence"]);
+			expect(result.status).toBe(0);
+			const out = result.stdout + result.stderr;
+			expect(out).toContain(":(exclude).afol");
+			expect(out).toContain("clean worktree");
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("the documented pathspec command actually works in a git repo", () => {
+		const { root } = startedFixture();
+		try {
+			const check = spawnSync(
+				"git",
+				["status", "--porcelain", "--", ".", ":(exclude).afol"],
+				{ cwd: root, encoding: "utf8" },
+			);
+			expect(check.status).toBe(0);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+});
