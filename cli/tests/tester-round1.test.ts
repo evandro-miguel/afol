@@ -115,3 +115,51 @@ describe("F3: stale and missing index messages name the repair command", () => {
 		}
 	});
 });
+
+describe("F2: close without a first commit says freshness cannot be checked", () => {
+	function git(root: string, args: string[]): void {
+		const r = spawnSync(
+			"git",
+			["-c", "user.email=t@example.com", "-c", "user.name=t", ...args],
+			{
+				cwd: root,
+				encoding: "utf8",
+				env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1" },
+			},
+		);
+		if (r.status !== 0)
+			throw new Error(`git ${args.join(" ")} failed: ${r.stderr}`);
+	}
+
+	test("no-commit close names the first-commit gap when evidence passed", () => {
+		const root = mkRoot("f2-nocommit");
+		try {
+			spawnSync("git", ["init", "-q", "."], { cwd: root });
+			initProject(root);
+			const session = runLifecycle(root);
+			const closed = runKernel(root, ["c", "--session", session]);
+			expect(closed.status).toBe(0);
+			const out = `${closed.stdout}${closed.stderr}`;
+			expect(out).toContain("first commit");
+			expect(out).toMatch(/changes after the proof can(not|'?t) be checked/);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("close with a commit prints no first-commit line", () => {
+		const root = mkRoot("f2-commit");
+		try {
+			spawnSync("git", ["init", "-q", "."], { cwd: root });
+			initProject(root);
+			const session = runLifecycle(root);
+			git(root, ["add", "-A"]);
+			git(root, ["commit", "-qm", "init"]);
+			const closed = runKernel(root, ["c", "--session", session]);
+			expect(closed.status).toBe(0);
+			expect(`${closed.stdout}${closed.stderr}`).not.toContain("first commit");
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+});
