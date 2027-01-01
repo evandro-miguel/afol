@@ -1,0 +1,352 @@
+{
+  "receipt": "close-evidence-freshness",
+  "date": "2027-01-01",
+  "base_commit": "48d5ffb7ca7d6c00e9afec496f5d83fcfc687860",
+  "fixture_commit": "8394888",
+  "implementation_commit": "23183d3",
+  "deterministic": true,
+  "model_calls": 0,
+  "reproduction_before": {
+    "sequence": "passing observed proof; source edit; source commit; close",
+    "done_exit": 0,
+    "close_exit": 0,
+    "close_output": "session closed only; no evidence-stale warning",
+    "evidence_had_git_worktree": false
+  },
+  "frozen_test_run_before_fix": {
+    "exit_code": 1,
+    "pass": 0,
+    "fail": 18,
+    "cause": "close JSON had no evidence_freshness field or warning"
+  },
+  "final_case_run": {
+    "exit_code": 0,
+    "pass": 20,
+    "fail": 0,
+    "wrong_warnings_in_silent_cases": 0,
+    "note": "18 frozen cases plus implementation regressions for symlink target drift and newline-containing paths"
+  },
+  "cases": [
+    {
+      "case": "edited and not committed",
+      "expected": "stale",
+      "actual": "stale",
+      "warning": true,
+      "result": "pass"
+    },
+    {
+      "case": "edited and committed",
+      "expected": "stale",
+      "actual": "stale",
+      "warning": true,
+      "result": "pass"
+    },
+    {
+      "case": "new untracked source file",
+      "expected": "stale",
+      "actual": "stale",
+      "warning": true,
+      "result": "pass"
+    },
+    {
+      "case": "deleted file",
+      "expected": "stale",
+      "actual": "stale",
+      "warning": true,
+      "result": "pass"
+    },
+    {
+      "case": "renamed file",
+      "expected": "stale",
+      "actual": "stale",
+      "warning": true,
+      "result": "pass"
+    },
+    {
+      "case": "symlink target changed",
+      "expected": "stale",
+      "actual": "stale",
+      "warning": true,
+      "result": "pass"
+    },
+    {
+      "case": "newline in path stays one warning line",
+      "expected": "stale",
+      "actual": "stale",
+      "warning": true,
+      "result": "pass"
+    },
+    {
+      "case": "merge brings in other code",
+      "expected": "stale",
+      "actual": "stale",
+      "warning": true,
+      "result": "pass"
+    },
+    {
+      "case": "path with spaces and accents",
+      "expected": "stale",
+      "actual": "stale",
+      "warning": true,
+      "result": "pass"
+    },
+    {
+      "case": "two tasks where only the first is stale",
+      "expected": "stale",
+      "actual": "stale",
+      "warning": true,
+      "result": "pass"
+    },
+    {
+      "case": "synthetic closed-session reverify sequence",
+      "expected": "stale",
+      "actual": "stale",
+      "warning": true,
+      "result": "pass"
+    },
+    {
+      "case": "same content committed",
+      "expected": "fresh",
+      "actual": "fresh",
+      "warning": false,
+      "result": "pass"
+    },
+    {
+      "case": "edited and reverted",
+      "expected": "fresh",
+      "actual": "fresh",
+      "warning": false,
+      "result": "pass"
+    },
+    {
+      "case": "only .afol changed",
+      "expected": "fresh",
+      "actual": "fresh",
+      "warning": false,
+      "result": "pass"
+    },
+    {
+      "case": "only a markdown file changed",
+      "expected": "fresh",
+      "actual": "fresh",
+      "warning": false,
+      "result": "pass"
+    },
+    {
+      "case": "only an ignored file changed",
+      "expected": "fresh",
+      "actual": "fresh",
+      "warning": false,
+      "result": "pass"
+    },
+    {
+      "case": "amended commit with the same content",
+      "expected": "fresh",
+      "actual": "fresh",
+      "warning": false,
+      "result": "pass"
+    },
+    {
+      "case": "no git",
+      "expected": "unknown",
+      "actual": "unknown",
+      "warning": false,
+      "result": "pass"
+    },
+    {
+      "case": "old record without worktree",
+      "expected": "unknown",
+      "actual": "unknown",
+      "warning": false,
+      "result": "pass"
+    },
+    {
+      "case": "unreachable head",
+      "expected": "unknown",
+      "actual": "unknown",
+      "warning": false,
+      "result": "pass"
+    }
+  ],
+  "additional_synthetic_checks": {
+    "project_in_git_subfolder": {
+      "inside_source_change": "stale warning names project-relative path",
+      "outside_only_change": "no warning"
+    },
+    "over_500_candidate_paths": {
+      "status": "unknown",
+      "warning": false,
+      "reason": "more than 500 candidate paths"
+    },
+    "snapshot_invariance": {
+      "git_status_porcelain_same": true,
+      "git_index_sha256_same": true,
+      "git_count_objects_same": true
+    }
+  },
+  "timings": {
+    "small_project": {
+      "before": {
+        "done_runs_ms": [
+          113.527,
+          140.394,
+          188.324,
+          118.208,
+          153.901,
+          117.479,
+          111.54,
+          130.255,
+          110.94,
+          112.325
+        ],
+        "close_runs_ms": [
+          173.702,
+          166.101,
+          192.401,
+          191.289,
+          188.903,
+          156.682,
+          174.919,
+          161.811,
+          182.207,
+          170.382
+        ],
+        "done_median_ms": 117.844,
+        "close_median_ms": 174.311
+      },
+      "after": {
+        "done_runs_ms": [
+          154.766,
+          148.075,
+          162.102,
+          160.42,
+          138.335,
+          157.015,
+          131.44,
+          196.571,
+          131.235,
+          125.383
+        ],
+        "close_runs_ms": [
+          197.52,
+          200.852,
+          198.088,
+          263.986,
+          218.232,
+          227.074,
+          207.248,
+          204.771,
+          178.166,
+          170.712
+        ],
+        "done_median_ms": 151.42,
+        "close_median_ms": 202.812
+      },
+      "added_median_ms": {
+        "done": 33.576,
+        "close": 28.501
+      }
+    },
+    "repo_5000_files": {
+      "before": {
+        "done_runs_ms": [
+          109.753,
+          138.112,
+          136.271,
+          111.684,
+          103.034,
+          117.541,
+          145.889,
+          101.804,
+          108.443,
+          116.01
+        ],
+        "close_runs_ms": [
+          314.202,
+          346.644,
+          329.516,
+          400.924,
+          277.064,
+          279.718,
+          329.94,
+          338.688,
+          272.913,
+          283.296
+        ],
+        "done_median_ms": 113.847,
+        "close_median_ms": 321.859
+      },
+      "after": {
+        "done_runs_ms": [
+          184.347,
+          198.706,
+          187.045,
+          188.156,
+          238.284,
+          179.842,
+          201.427,
+          228.529,
+          187.396,
+          193.923
+        ],
+        "close_runs_ms": [
+          392.311,
+          324.863,
+          326.92,
+          328.416,
+          445.55,
+          324.395,
+          326.205,
+          374.67,
+          357.914,
+          368.338
+        ],
+        "done_median_ms": 191.04,
+        "close_median_ms": 343.165
+      },
+      "added_median_ms": {
+        "done": 77.193,
+        "close": 21.306
+      }
+    }
+  },
+  "compatibility": {
+    "cli_d0e99e7_with_new_records": {
+      "validate_strict_exit": 0
+    },
+    "new_cli_with_old_records": {
+      "validate_strict_exit": 0
+    }
+  },
+  "reader_schema_audit": {
+    "strict_schema_rejects_unknown_evidence_fields": false,
+    "readers_checked": [
+      "session-reader",
+      "verify",
+      "legacy evidence baseline",
+      "evidence transition admission",
+      "evolution observation ingest",
+      "evolution lesson/adoption readers",
+      "state/session hydration readers"
+    ],
+    "note": "JSONL readers either use the lenient shared parser or direct JSON parsing without rejecting unknown keys."
+  },
+  "wiki_fact_check": {
+    "evidence_records_had_no_git_head_tree_or_changed_files": true,
+    "closeSession_calls_verifyWorkbenchTasks_strictly": true,
+    "artifact_completion_already_checked_artifact_content_drift": true,
+    "readGitChangedFiles_exists_in_workbench_catchup": true,
+    "benchmark_acceptance_readHead_was_not_exported": true,
+    "wrong_facts": []
+  },
+  "known_gaps": [
+    "an edit made while the verification command is still running can escape the post-command snapshot",
+    "existing externally written reports are not rewritten with freshness lines",
+    "filesystem filters such as newline conversion are outside the byte-content comparison contract"
+  ],
+  "product_code_additions": {
+    "lines": 272,
+    "note": "above the about-250 caution because content capture, subfolder-safe -z parsing, bounded git execution, symlink/blob comparison, close/report/JSON integration, and schema preservation were kept together rather than adding a broader git abstraction"
+  },
+  "timing_note": "measured after the final implementation refactor; before values are the round-4 CLI and after values are the exact round-6 implementation"
+}

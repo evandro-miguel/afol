@@ -69,6 +69,11 @@ import {
 	carryOpenMetadata,
 	carryOpenTransitionChain,
 } from "./continuation";
+import {
+	captureEvidenceWorktree,
+	evaluateCloseEvidenceFreshness,
+	type TaskEvidenceFreshness,
+} from "./evidence-freshness";
 import { readArchivedSessionState } from "./session-archive-state";
 import {
 	isSessionClosed,
@@ -347,6 +352,8 @@ export type CloseSessionReport = {
 export type CloseSessionResult = string[] & {
 	report: CloseSessionReport;
 	continuation?: string;
+	evidence_freshness?: "fresh" | "stale" | "unknown";
+	evidence_freshness_reason?: string;
 };
 
 export type LifecycleAuxiliaryRuntime = {
@@ -1839,6 +1846,10 @@ export function recordEvidence(
 					}
 				: {}),
 		};
+		if (provenance === "observed" && input.exitCode === 0) {
+			const worktree = captureEvidenceWorktree(root);
+			if (worktree) evidence.worktree = worktree;
+		}
 		if (provenance === "observed") {
 			const evolution = resolveEvolutionConfig(readProjectConfig(root));
 			if (evolution.configured) {
@@ -2990,6 +3001,8 @@ export function closeSession(
 			return `preserved continuation ${continuationSession} as an open session; resume it and retry close${mappingStatus}`;
 		};
 		const checklistCloseWarnings: string[] = [];
+		let evidenceFreshness: TaskEvidenceFreshness[] = [];
+		let freshnessWarnings: string[] = [];
 		if (state.kind === "open") {
 			// Check the whole close before carrying tasks or publishing a report.
 			// A protected file would also reject the compensating write.
@@ -3161,6 +3174,15 @@ export function closeSession(
 				summary = factualCloseSummary(taskRows, getReportEvidence());
 				summarySource = "state";
 			}
+			evidenceFreshness = evaluateCloseEvidenceFreshness(
+				root,
+				session,
+				taskRows,
+				getReportEvidence(),
+			);
+			freshnessWarnings = evidenceFreshness.flatMap((entry) =>
+				entry.warning ? [entry.warning] : [],
+			);
 			const summaryText = closeMarkdownText(summary);
 			const reportSummary =
 				summarySource === "flag" || summarySource === "log"
@@ -3179,6 +3201,7 @@ export function closeSession(
 							taskRows,
 							getReportEvidence(),
 							reportSummary,
+							freshnessWarnings,
 						),
 						{ syncDirectory: false },
 					);
@@ -3263,6 +3286,7 @@ export function closeSession(
 				? evaluateCloseWarnings(session, paths.sessionDir)
 				: [];
 		warnings.push(...checklistCloseWarnings);
+		warnings.push(...freshnessWarnings);
 		if (continuation) {
 			const continuationSession = continuation.session;
 			auxiliaryWarning(
@@ -3351,6 +3375,16 @@ export function closeSession(
 					: reportRelativePath,
 			summary_source: summarySource,
 		};
+		if (evidenceFreshness.length > 0) {
+			const statuses = new Set(evidenceFreshness.map((entry) => entry.status));
+			result.evidence_freshness = statuses.has("stale")
+				? "stale"
+				: statuses.has("unknown")
+					? "unknown"
+					: "fresh";
+			const reason = evidenceFreshness.find((entry) => entry.reason)?.reason;
+			if (reason) result.evidence_freshness_reason = reason;
+		}
 		if (continuation) result.continuation = continuation.session;
 		else if (recoveredContinuation) result.continuation = recoveredContinuation;
 		return result;

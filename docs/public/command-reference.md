@@ -48,6 +48,14 @@ For tasks completed with artifact evidence, keep the recorded file at
 the same path with the same bytes through strict verification and close.
 Closed sessions retain their historical evidence if the file later moves.
 
+Passing observed verification evidence carries a content-only git worktree
+snapshot (paths, HEAD, and blob ids). Close compares those bytes with the
+current worktree. Changed source files produce an advisory stale-evidence
+warning and `evidence_freshness` in JSON; close still closes and keeps exit 0.
+Use the printed `afol evidence reverify` command after close to replace stale
+proof. `.afol/**`, `.agents/**`, markdown, ignored files, unavailable git
+state, and oversized change sets never block close.
+
 Explicit-session examples:
 
 ```text

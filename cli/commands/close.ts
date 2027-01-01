@@ -94,6 +94,9 @@ export async function runCloseCommand(
 							...(closeWarnings.continuation
 								? { continuation: closeWarnings.continuation }
 								: {}),
+							evidence_freshness: closeWarnings.evidence_freshness,
+							evidence_freshness_reason:
+								closeWarnings.evidence_freshness_reason,
 						},
 						{
 							action: "workbench.close",

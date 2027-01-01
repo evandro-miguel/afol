@@ -41,4 +41,8 @@ export type EvidenceEntry = {
 	duration_ms?: number;
 	command_digest?: string;
 	warnings?: string[];
+	worktree?: {
+		head: string;
+		dirty: Record<string, string | null>;
+	};
 };
