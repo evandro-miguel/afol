@@ -176,6 +176,13 @@
 			"expected_classification": "existence_only",
 			"expected_warning": true,
 			"note": "probe plus nonempty-file check"
+		},
+		{
+			"id": "weak-git-status",
+			"commands": ["git status --short"],
+			"expected_classification": "existence_only",
+			"expected_warning": true,
+			"note": "show-only git output proves nothing about the change (round 18 B1)"
 		}
 	],
 	"good_cases": [
@@ -290,13 +297,6 @@
 			"expected_classification": "unclassified",
 			"expected_warning": false,
 			"note": "patch whitespace validation"
-		},
-		{
-			"id": "good-git-status",
-			"commands": ["git status --short"],
-			"expected_classification": "unclassified",
-			"expected_warning": false,
-			"note": "not classified as proof, but not an environment probe"
 		},
 		{
 			"id": "good-bash-chain",
