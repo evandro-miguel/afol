@@ -5,7 +5,8 @@
     "docs",
     "examples",
     "scripts",
-    "src"
+    "src",
+    "tools"
   ],
   "allowed_root_files": [
     ".gitattributes",
