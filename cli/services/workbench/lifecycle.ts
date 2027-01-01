@@ -141,6 +141,38 @@ export type WorkbenchTaskRef = {
 	taskId: string;
 };
 
+export class DoneEvidenceAuthorizationError extends Error {
+	readonly evidenceId?: string;
+	readonly evidenceProvenance?: string;
+	readonly evidenceExitCode?: number;
+	readonly evidenceRejection: string;
+	readonly recoveryCommand: string;
+
+	constructor(input: {
+		taskId: string;
+		session: string;
+		evidenceId?: string;
+		evidenceProvenance?: string;
+		evidenceExitCode?: number;
+		evidenceRejection: string;
+		evidenceReason: string;
+	}) {
+		const recoveryCommand = `afol d -S ${input.session} ${input.taskId} -x "<cmd>"`;
+		super(
+			`Task ${input.taskId} requires passed evidence; authorization must be observed with exit_code 0: ${input.evidenceReason}.
+Next: ${recoveryCommand} (replace <cmd> with the real check).`,
+		);
+		this.name = "DoneEvidenceAuthorizationError";
+		if (input.evidenceId) this.evidenceId = input.evidenceId;
+		if (input.evidenceProvenance)
+			this.evidenceProvenance = input.evidenceProvenance;
+		if (input.evidenceExitCode !== undefined)
+			this.evidenceExitCode = input.evidenceExitCode;
+		this.evidenceRejection = input.evidenceRejection;
+		this.recoveryCommand = recoveryCommand;
+	}
+}
+
 export type RecordEvidenceInput = WorkbenchTaskRef & {
 	command: string;
 	result: string;
@@ -2563,9 +2595,39 @@ export function doneTask(
 					`Task ${input.taskId} requires evidence recorded after the latest problem/restart transition.`,
 				);
 			}
-			throw new Error(
-				`Task ${input.taskId} requires passed evidence; authorization must be observed with exit_code 0.`,
-			);
+			const latest = entries.at(-1);
+			const evidenceId = typeof latest?.id === "string" ? latest.id : undefined;
+			const evidenceProvenance =
+				typeof latest?.provenance === "string" ? latest.provenance : undefined;
+			const evidenceExitCode =
+				typeof latest?.exit_code === "number" ? latest.exit_code : undefined;
+			let evidenceRejection = "missing_evidence";
+			let evidenceReason = "no evidence found";
+			if (latest) {
+				const label = evidenceId ?? "latest evidence";
+				if (evidenceProvenance === "declared") {
+					evidenceRejection = "declared_not_observed";
+					evidenceReason = `${label} is declared, not observed`;
+				} else if (evidenceProvenance !== "observed") {
+					evidenceRejection = "provenance_not_observed";
+					evidenceReason = `${label} has no observed provenance`;
+				} else if (evidenceExitCode !== 0) {
+					evidenceRejection = "observed_exit_nonzero";
+					evidenceReason = `${label} is observed with exit_code ${evidenceExitCode ?? "n/a"}, not 0`;
+				} else {
+					evidenceRejection = "not_authorizing";
+					evidenceReason = `${label} does not authorize completion`;
+				}
+			}
+			throw new DoneEvidenceAuthorizationError({
+				taskId: input.taskId,
+				session: input.session,
+				...(evidenceId ? { evidenceId } : {}),
+				...(evidenceProvenance ? { evidenceProvenance } : {}),
+				...(evidenceExitCode !== undefined ? { evidenceExitCode } : {}),
+				evidenceRejection,
+				evidenceReason,
+			});
 		}
 		const authorizingEntry = entries.find(
 			(entry) => entry.id === authorization.evidenceId,
