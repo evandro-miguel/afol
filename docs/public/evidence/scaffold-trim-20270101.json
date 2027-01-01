@@ -80,6 +80,7 @@
     "dynamic_basename_reachable": [],
     "original_unreferenced_bytes": 38920,
     "original_unreferenced_count": 26,
+    "path_construction_search": "Searched cli/commands and cli/services for each basename without extension and for docs/templates path construction. Basenames occur as domain/doc types and artifact names, but no runtime code builds or reads a docs/templates/<name>.md path for any retired candidate; the only direct template path consumer found is docs/templates/ux-journey.md, which was not a candidate.",
     "remeasured_on_rehearsal_tree": {
       "paths_unchanged": true,
       "unreferenced_bytes": 38920,
@@ -2832,6 +2833,7 @@
       "pass": 3
     },
     "legacy_cli_used_for_old_projects": "5249365db86df6d40286a2978511f5c869679d3c",
+    "update_behavior_for_paths_leaving_map": "Because the retired paths are absent from UPDATE_TARGETS and were not added to REMOVED_TEMPLATE_PATHS, update produces no operation for them: existing edited or untouched bytes remain untouched, missing copies are not restored, and no conflict is reported.",
     "update_preservation_proof": {
       "after_first_update_hashes": {
         ".afol/adm/decisions/README.md": "297556ed7b4fabc179ce63ce584decb0b24d79c210cfd53c211179c6fc74b1ba",
