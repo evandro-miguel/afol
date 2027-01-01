@@ -15,7 +15,7 @@
     "ledger-limit-warning": "20 pass/0 fail/215 expectations, exit 0",
     "ledger-preflight-race": "1 test.failing inversion reported as pass; underlying desired assertion still fails as a frozen race limitation"
   },
-  "generated_at": "2027-01-01T13:40:00Z",
+  "generated_at": "2027-01-01T13:47:00Z",
   "hard_limit_atomicity": {
     "after_fix": "10/10 byte and line cases exit 2 with stable EVENT_LEDGER_INSUFFICIENT_ROOM and unchanged whole-project tree hashes, including .afol; no lock files excluded",
     "before_fix": "normal tests first exited rc1: 0 pass/10 fail; every command still exited 0 instead of refusing",
@@ -160,6 +160,7 @@
   },
   "merge_rehearsal": {
     "results": [
+      "#74 rehearsal base",
       "75 clean",
       "77 clean",
       "78 clean",
@@ -167,16 +168,16 @@
       "79 clean",
       "82 conflict in cli/generated/template.ts regenerated cleanly",
       "84 conflict in cli/commands/close.ts resolved by preserving evidence freshness and near-limit fields",
-      "this PR merged cleanly"
+      "this PR clean"
     ],
     "testci": {
       "exit_code": 0,
       "pass": 2870,
       "skip": 5,
       "fail": 0,
-      "expectations": 18954,
+      "expectations": 18956,
       "tests": 2875,
-      "note": "full rehearsal run after implementation and race-fixture correction; final docs/receipt-only commits do not change runtime tests"
+      "note": "final throwaway rehearsal after merging this PR head c1133cc; never pushed"
     }
   },
   "owner_decisions": [
