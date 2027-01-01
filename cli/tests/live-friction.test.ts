@@ -147,3 +147,113 @@ describe("L1 declared evidence recording", () => {
 		}
 	});
 });
+
+describe("L2 reverify failing check contract", () => {
+	function closedFixture(): { root: string; session: string } {
+		const { root, session } = startedFixture();
+		const done = runKernel(root, [
+			"d",
+			"T-01",
+			"--session",
+			session,
+			"-x",
+			"bun -e 0",
+		]);
+		if (done.status !== 0)
+			throw new Error(`done failed: ${done.stderr}${done.stdout}`);
+		const closed = runKernel(root, ["c", "--session", session]);
+		if (closed.status !== 0)
+			throw new Error(`close failed: ${closed.stderr}${closed.stdout}`);
+		return { root, session };
+	}
+
+	test("failing check: json exit_code agrees with the nonzero process exit", () => {
+		const { root, session } = closedFixture();
+		try {
+			const result = runKernel(root, [
+				"evidence",
+				"reverify",
+				"-S",
+				session,
+				"-T",
+				"T-01",
+				"-x",
+				"exit 1",
+				"--json",
+			]);
+			expect(result.status).toBe(1);
+			const parsed = JSON.parse(result.stdout);
+			expect(parsed.exit_code).toBe(1);
+			expect(parsed.ok).toBe(false);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("failing check: observed exit code is in data", () => {
+		const { root, session } = closedFixture();
+		try {
+			const result = runKernel(root, [
+				"evidence",
+				"reverify",
+				"-S",
+				session,
+				"-T",
+				"T-01",
+				"-x",
+				"exit 3",
+				"--json",
+			]);
+			const parsed = JSON.parse(result.stdout);
+			expect(parsed.data?.check_exit_code).toBe(3);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("failing check: human output says the check failed with exit N", () => {
+		const { root, session } = closedFixture();
+		try {
+			const result = runKernel(root, [
+				"evidence",
+				"reverify",
+				"-S",
+				session,
+				"-T",
+				"T-01",
+				"-x",
+				"exit 1",
+			]);
+			expect(result.status).toBe(1);
+			expect(result.stdout + result.stderr).toContain(
+				"check failed with exit 1",
+			);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("passing check keeps ok true and exit code 0", () => {
+		const { root, session } = closedFixture();
+		try {
+			const result = runKernel(root, [
+				"evidence",
+				"reverify",
+				"-S",
+				session,
+				"-T",
+				"T-01",
+				"-x",
+				"bun -e 0",
+				"--json",
+			]);
+			expect(result.status).toBe(0);
+			const parsed = JSON.parse(result.stdout);
+			expect(parsed.ok).toBe(true);
+			expect(parsed.exit_code).toBe(0);
+			expect(parsed.data?.check_exit_code).toBe(0);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+});

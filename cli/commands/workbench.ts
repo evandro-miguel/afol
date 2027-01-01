@@ -532,23 +532,42 @@ async function runEvidenceReverifyCommand(
 			...(observed.signal ? { signal: observed.signal } : {}),
 			approvalContext: ctx,
 		});
-		if (hasJsonFlag(args))
-			console.log(
-				stringifyEnvelope(
-					envelopeOk(
-						{
-							session,
-							task: taskId,
-							evidence_id: evidence.id,
-							provenance: "observed",
-							status: observed.status,
-						},
-						{ action: "workbench.evidence.reverify" },
+		const processExit = observed.status === "passed" ? 0 : 1;
+		const data = {
+			session,
+			task: taskId,
+			evidence_id: evidence.id,
+			provenance: "observed" as const,
+			status: observed.status,
+			check_exit_code: observed.exitCode,
+		};
+		if (hasJsonFlag(args)) {
+			if (observed.status === "passed") {
+				console.log(
+					stringifyEnvelope(
+						envelopeOk(data, {
+							action: "workbench.evidence.reverify",
+							exitCode: processExit,
+						}),
 					),
-				),
-			);
-		else console.log(`evidence reverified: ${evidence.id}`);
-		return observed.status === "passed" ? 0 : 1;
+				);
+			} else {
+				const failure = envelopeErr(
+					"workbench.check_failed",
+					`the check failed with exit ${observed.exitCode}`,
+					{
+						action: "workbench.evidence.reverify",
+						exitCode: processExit,
+					},
+				);
+				console.log(stringifyEnvelope({ ...failure, data } as typeof failure));
+			}
+		} else {
+			console.log(`evidence reverified: ${evidence.id}`);
+			if (observed.status !== "passed")
+				console.log(`the check failed with exit ${observed.exitCode}`);
+		}
+		return processExit;
 	} catch (error) {
 		if (hasJsonFlag(args)) writeJsonError("workbench.evidence.reverify", error);
 		else console.error((error as Error).message);
