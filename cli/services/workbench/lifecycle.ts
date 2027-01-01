@@ -54,6 +54,11 @@ import {
 import { readProjectConfig, resolveProjectPaths } from "../project/paths";
 import { resolveProjectPath } from "../project/root";
 import {
+	CLOSE_LOCAL_STATE_REPAIR_COMMAND,
+	captureCloseLocalStateIndexPresence,
+	refreshCloseLocalStateIndexes,
+} from "./close-local-state";
+import {
 	canonicalizeLogSummary,
 	closeMarkdownText,
 	readLogSummary,
@@ -493,13 +498,14 @@ function auxiliaryWarning(
 	label: string,
 	action: () => void,
 	runtime: LifecycleAuxiliaryRuntime = {},
+	repairHint?: string,
 ): void {
 	try {
 		runtime.beforeAuxiliary?.(label);
 		action();
 	} catch (error) {
 		warnings.push(
-			`${label} failed after durable commit: ${(error as Error).message}`,
+			`${label} failed after durable commit: ${(error as Error).message}${repairHint ? `; run ${repairHint}` : ""}`,
 		);
 	}
 }
@@ -2902,6 +2908,7 @@ export function closeSession(
 			throw new Error(`Session folder not found: ${session}`);
 		}
 		const state = readTaskLifecycleState(paths.taskPath, session);
+		const localStatePresence = captureCloseLocalStateIndexPresence(root);
 		let taskRows = readTaskRows(paths.taskPath);
 		let closeEventRecorded: boolean;
 		if (state.kind === "closed") {
@@ -3268,12 +3275,6 @@ export function closeSession(
 					}),
 				runtime,
 			);
-			auxiliaryWarning(
-				warnings,
-				"continuation local-state refresh",
-				() => refreshWorkbenchLocalState(root, continuationSession),
-				runtime,
-			);
 		}
 
 		const deferredEventRecords: Record<string, unknown>[] = [];
@@ -3324,8 +3325,9 @@ export function closeSession(
 		auxiliaryWarning(
 			warnings,
 			"local-state refresh",
-			() => refreshWorkbenchLocalState(root, session),
+			() => refreshCloseLocalStateIndexes(root, localStatePresence),
 			runtime,
+			CLOSE_LOCAL_STATE_REPAIR_COMMAND,
 		);
 		const result = warnings as CloseSessionResult;
 		result.report = {

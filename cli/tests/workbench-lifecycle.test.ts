@@ -5453,7 +5453,7 @@ describe("workbench lifecycle service", () => {
 			);
 
 			expect(result).toContain(
-				"local-state refresh failed after durable commit: injected refresh",
+				"local-state refresh failed after durable commit: injected refresh; run afol local-state rebuild",
 			);
 			expect(isSessionClosed(root, created.session)).toBe(true);
 			expect(readFileSync(created.taskPath, "utf8")).toContain(
