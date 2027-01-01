@@ -163,9 +163,16 @@ describe("done failure next-step guidance", () => {
 				});
 				expect(typeof data.verification_command).toBe("string");
 				expect(typeof data.rerun_command).toBe("string");
-				const combined = `${proc.stdout}\n${proc.stderr}\n${
-					existsSync(evidencePath) ? readFileSync(evidencePath, "utf8") : ""
-				}`;
+				const persistedPaths = [
+					evidencePath,
+					join(root, ".afol", "data", "events", "events.jsonl"),
+					join(root, ".afol", "wb", session, ".verification-runs.jsonl"),
+				];
+				const persisted = persistedPaths
+					.filter((path) => existsSync(path))
+					.map((path) => readFileSync(path, "utf8"))
+					.join("\n");
+				const combined = `${proc.stdout}\n${proc.stderr}\n${persisted}`;
 				expect(combined).not.toContain("R10_CHILD_MARKER");
 				expect(combined).not.toContain("R10_OUT");
 			} finally {
