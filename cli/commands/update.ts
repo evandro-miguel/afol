@@ -31,6 +31,8 @@ import {
 	withResourceLocks,
 	withSessionLock,
 } from "../services/io/session-lock";
+import { rebuildProjectIndexes } from "../services/local-state/project-indexes";
+import { rebuildWorkBenchIndex } from "../services/local-state/workbench-index";
 import {
 	createMutationId,
 	loadMutationJournal,
@@ -254,6 +256,7 @@ type UpdateApplyRuntime = {
 	failAfterPrepared?: boolean | undefined;
 	failBeforeJournalAppend?: boolean | undefined;
 	failBeforeRollbackJournalAppend?: boolean | undefined;
+	failLocalStateIndexRebuild?: boolean | undefined;
 	cliRoot?: string | undefined;
 	invocationPath?: string | undefined;
 	beforeLockedReplan?: (() => void) | undefined;
@@ -1631,6 +1634,22 @@ export async function runUpdateCommand(
 					assertLockedWriteAllowed,
 				),
 			);
+			// A successful apply writes mutation metadata that staleness checks
+			// track; rebuild the indexes once so strict validation passes right
+			// after the upgrade. A rebuild failure must not undo the apply.
+			let localStateIndexOk = true;
+			try {
+				if (runtime.failLocalStateIndexRebuild) {
+					throw new Error("Injected update local-state index rebuild failure");
+				}
+				rebuildWorkBenchIndex(projectRoot);
+				rebuildProjectIndexes(projectRoot);
+			} catch {
+				localStateIndexOk = false;
+			}
+			const localStateIndexLine = localStateIndexOk
+				? "local_state_index: ok"
+				: "local_state_index: failed; next: run afol local-state rebuild";
 			if (parsedArgs.json) {
 				io.stdout(
 					stringifyEnvelope(
@@ -1638,17 +1657,19 @@ export async function runUpdateCommand(
 							{
 								...jsonResultData(applied.result, parsedArgs.verbose),
 								batch_id: applied.batchId,
+								local_state_index: localStateIndexOk ? "ok" : "failed",
 							},
 							"update.apply",
 							0,
 						),
 					),
 				);
+				if (!localStateIndexOk) io.stderr(localStateIndexLine);
 			} else {
 				io.stdout(
 					`${formatUpdateCheck(applied.result, command, {
 						verbose: parsedArgs.verbose,
-					}).trimEnd()}\nbatch_id: ${applied.batchId ?? "none"}`,
+					}).trimEnd()}\nbatch_id: ${applied.batchId ?? "none"}\n${localStateIndexLine}`,
 				);
 			}
 			return 0;

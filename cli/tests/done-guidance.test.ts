@@ -272,9 +272,9 @@ describe("done failure next-step guidance", () => {
 				"cd /tmp/fake && python3 a.py && python3 b.py",
 			]);
 			expect(proc.status).toBe(2);
-			expect(String(proc.stderr)).toContain("argv-only, not shell");
-			expect(String(proc.stderr)).toContain('-x "<step 1>" -x "<step 2>"');
-			expect(String(proc.stderr)).toContain('--test-shell "<cmd>"');
+			expect(String(proc.stderr)).toContain("one program without a shell");
+			expect(String(proc.stderr)).toContain("bash -c");
+			expect(String(proc.stderr)).toContain("cd /tmp/fake && python3 a.py");
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}

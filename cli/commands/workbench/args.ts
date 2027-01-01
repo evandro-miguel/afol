@@ -442,8 +442,20 @@ function assertNonEmptyVerificationCommand(
 	}
 }
 
-function argvShellRepairHint(): string {
-	return 'Fixes: -x "<step 1>" -x "<step 2>" (one task) or local --test-shell "<cmd>".';
+/**
+ * The original command re-quoted so it survives as one bash -c argument:
+ * the suggested form can be pasted back into a POSIX shell as is.
+ */
+export function bashShellWrappedForm(raw: string): string | null {
+	if (raw.includes("'") || raw.includes("\0")) return null;
+	const escaped = raw.replace(/(["\\$`])/g, "\\$1");
+	return `-x 'bash -c "${escaped}"'`;
+}
+
+function argvShellRepairHint(raw: string): string {
+	const wrapped = bashShellWrappedForm(raw);
+	if (wrapped) return `Working form: ${wrapped} (or one -x per step).`;
+	return 'Fix: one -x per step, or local --test-shell "<cmd>".';
 }
 
 function assertArgvOnlyVerificationCommand(
@@ -453,17 +465,22 @@ function assertArgvOnlyVerificationCommand(
 	const shellOperator = findUnquotedShellOperator(raw);
 	if (shellOperator) {
 		throw new DoneArgumentError(
-			`--test is argv-only, not shell: found unquoted shell operator '${shellOperator.operator}'. ${argvShellRepairHint()}`,
+			`-x runs one program without a shell: found unquoted shell operator '${shellOperator.operator}'. ${argvShellRepairHint(raw)}`,
 		);
 	}
 	const executable = argv[0] ?? "";
+	if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(executable)) {
+		throw new DoneArgumentError(
+			`-x runs one program without a shell: '${executable}' looks like NAME=value; use 'env ${raw}' or the bash form. ${argvShellRepairHint(raw)}`,
+		);
+	}
 	if (
 		executable === "cd" ||
 		executable === "export" ||
 		executable === "source"
 	) {
 		throw new DoneArgumentError(
-			`--test is argv-only, not shell: starts with shell builtin '${executable}'. ${argvShellRepairHint()}`,
+			`-x runs one program without a shell: starts with shell builtin '${executable}'. ${argvShellRepairHint(raw)}`,
 		);
 	}
 }

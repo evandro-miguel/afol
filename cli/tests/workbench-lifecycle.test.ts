@@ -1527,10 +1527,7 @@ describe("workbench lifecycle service", () => {
 			).toContain("unquoted shell operator '&&'");
 			expect(
 				String((payload.error as { message?: unknown }).message),
-			).toContain('-x "<step 1>" -x "<step 2>"');
-			expect(
-				String((payload.error as { message?: unknown }).message),
-			).toContain('--test-shell "<cmd>"');
+			).toContain("bash -c");
 			expect(payload.data).toMatchObject({
 				task_id: "T-01",
 				task_ids: ["T-01"],
