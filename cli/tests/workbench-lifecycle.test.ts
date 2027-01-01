@@ -6876,7 +6876,8 @@ describe("task completion authorization and transitions", () => {
 				`afol d -S ${created.session} T-01..T-03 -x`,
 			);
 			expect(renderedOutput).toContain("tasks done: 3 (T-01..T-03)");
-			expect(Buffer.byteLength(renderedOutput, "utf8")).toBeLessThan(160);
+			// Cap raised from 160: the mandated session-end close/commit hint adds one line.
+			expect(Buffer.byteLength(renderedOutput, "utf8")).toBeLessThan(260);
 		} finally {
 			console.log = originalLog;
 			rmSync(root, { recursive: true, force: true });
@@ -7491,7 +7492,8 @@ describe("task completion authorization and transitions", () => {
 			expect(
 				telemetry.filter((entry) => entry.event_type === "task_complete"),
 			).toHaveLength(0);
-			expect(Buffer.byteLength(output.join("\n"), "utf8")).toBeLessThan(200);
+			// Cap raised from 200: the mandated session-end close/commit hint adds one line.
+			expect(Buffer.byteLength(output.join("\n"), "utf8")).toBeLessThan(300);
 		} finally {
 			console.log = originalLog;
 			rmSync(root, { recursive: true, force: true });

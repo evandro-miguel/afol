@@ -12,6 +12,10 @@ import {
 	type SessionBinding,
 } from "../services/workbench/session-context";
 import { hasJsonFlag, parseCloseArgs } from "./workbench/args";
+import {
+	closeCommitHintLine,
+	countCloseChangedTrackedFiles,
+} from "./workbench/commit-hint";
 import { writeJsonError } from "./workbench/shared";
 
 function assertCloseAllowed(ctx: OperationContext): void {
@@ -62,6 +66,7 @@ export async function runCloseCommand(
 				`session context cleanup failed after the durable close commit; run afol ss unbind ${parsed.session}.`,
 			);
 		}
+		const trackedFilesChanged = countCloseChangedTrackedFiles(root);
 		if (parsed.json) {
 			console.log(
 				stringifyEnvelope(
@@ -72,6 +77,12 @@ export async function runCloseCommand(
 							report: closeWarnings.report,
 							...(closeWarnings.continuation
 								? { continuation: closeWarnings.continuation }
+								: {}),
+							...(trackedFilesChanged
+								? {
+										tracked_files_changed: trackedFilesChanged,
+										commit_hint: closeCommitHintLine(trackedFilesChanged),
+									}
 								: {}),
 						},
 						{
@@ -85,6 +96,9 @@ export async function runCloseCommand(
 			console.log(`session closed: ${parsed.session}`);
 			if (closeWarnings.continuation) {
 				console.log(`continuation created: ${closeWarnings.continuation}`);
+			}
+			if (trackedFilesChanged) {
+				console.log(closeCommitHintLine(trackedFilesChanged));
 			}
 			for (const warning of closeWarnings) console.warn(`warning: ${warning}`);
 		}
