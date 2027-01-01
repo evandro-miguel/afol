@@ -1,6 +1,6 @@
 export type TreatmentArm = "vanilla" | "afol";
 export type ControlKind = "positive" | "negative" | "none";
-export type AdapterKind = "stub" | "opencode";
+export type AdapterKind = "stub" | "opencode" | "devin-native";
 export type TrialStatus =
 	| "passed"
 	| "failed"

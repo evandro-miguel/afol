@@ -19,14 +19,14 @@ No provider dispatch was added to AFOL core. The existing CLI microbenchmark, sc
 | Verification | Result |
 |---|---:|
 | `bun run typecheck` | pass |
-| `bun test cli/tests/afol-eval.test.ts` | 12 pass, 0 fail, 84 expectations |
+| `bun test cli/tests/afol-eval.test.ts` | 18 pass, 0 fail, 112 expectations |
 | Full unit suite `bun test cli/tests` | 2,768 pass, 4 skip, 0 fail, 17,842 expectations |
 | `bun run version:check` | pass |
 | `bun run manifest:check` | pass |
 | `bun run lint:biome` | pass |
 | `bun run lint:oxlint` | pass |
 | Public-content audit on a copy excluding local `.afol` state | pass |
-| Hosted CI at scanner-fix revision `5079dae51f22411e2e6ed7bb3db1fddf3364ab38` | quality, tests, core-smoke, deep-validation, CodeQL, CodeRabbit all passed |
+| Hosted CI at pre-follow-up revision `3717aaacd5f6fd8d9e790ebcf298be3e224110d8` | quality, tests, core-smoke, deep-validation, CodeQL, CodeRabbit all passed |
 
 The focused suite includes the deterministic six-row/three-pair-group comparison regression: mixed strict/behavioral outcomes, a provenance-mismatched counterpart, reversed input order, duplicate same-arm rows, missing telemetry, timed-out behavioral pass, repeat-sensitive aggregates, shuffle invariance, separate timing fields, CSV/JSON/HTML consistency, and injected CSV write failure propagation.
 
@@ -130,6 +130,23 @@ Paired execution-wall deltas (`afol - vanilla`): AFOL-04 +214,068 tokens, +11 to
 
 Do not use this diagnostic as the final benchmark result.
 
+## Native Devin workflow-lab follow-up
+
+Date: 2027-01-01. This bounded follow-up investigated native Devin execution and added a receipt importer; it did not run a real A/B and did not launch any child session.
+
+Observed execution-path facts:
+
+- Official Teams documentation says Free mode is explicitly selected in the agent selector, powered by SWE-2, limited to two concurrent cloud sessions per member, and separate from free SWE pricing in Desktop/CLI.
+- This session reports `selected_devin_mode: free-for-teams`, but the API labels that as a picker selection, not runtime confirmation.
+- The available `devin_session_create` schema has no explicit Free-mode value, free-slot check, or max-ACU/spend-cap field. Omitting the mode is documented as inheriting the parent agent, but that is not the explicit pre-launch Free-mode verification required for this experiment.
+- `/opt/.devin/binaries/devin` exists and reports `devin-desktop 1.149.1`; its help exposes editor/agent-host commands rather than the documented noninteractive CLI prompt interface, `agent ps` reported no running agent host, and no `~/.config/devin/config.json` exists. No credential store was inspected.
+
+Because neither path could be verified as explicitly Free, slot-available, and incapable of paid fallback before launch, no native worker was started. This is a verification outcome, not a claim that the web UI cannot create a Free session.
+
+Implemented instead: `tools/afol-eval/import-native.ts`, a narrow native receipt importer that reuses the locked manifest and comparison v2 output. It validates shared run/control/harness/mode/model/effort/live-kind provenance plus per-case prompt-facts/budget consistency and unique case/arm/repetition triples, preserves unknown tokens/tools/timing as null, rejects declared budgets above locked manifest caps, invalidates unverified zero-spend/free-mode receipts, classifies nonzero observed spend or declared-budget excess as cap-exceeded, and emits summary/trials/comparison/CSV/HTML without dispatching agents. The manual recipe, safety checks, overhead analysis, improvement hypothesis, and recurring Duet protocol are in `native-devin-workflow-lab.md`; a fill-in receipt template is `tools/afol-eval/examples/native-receipt.example.json`. The reproducible zero-cost workspace-size measurement backing the overhead analysis is `evidence/afol04-workspace-size-20270101.json`.
+
+Focused importer regressions are deterministic fixtures only and not real sessions: paired import emits one matched comparison-v2 pair with explicit zero spend; unverified zero spend becomes an infrastructure/validity failure while behavioral pass remains separate; mixed model provenance is rejected before writing; observed tool-count excess over the declared budget becomes cap-exceeded while behavioral pass remains separate; observed nonzero spend is cap-exceeded even if the operator did not attest the paid-fallback check; declared budgets above locked manifest caps are rejected. A one-off CLI argument/copy smoke used two synthetic receipt files in a temporary directory and ran `bun run tools/afol-eval/import-native.ts --profile tiny --case-id AFOL-04 --run-id native-cli-fixture --receipt "$tmp/vanilla.json" --receipt "$tmp/afol.json" --out-dir "$tmp/out"`; it exited 0, copied both receipts, recorded the explicit AFOL-04 case filter, and produced one matched pair with token delta `50` and cost delta `0`. Those temporary receipts were explicitly synthetic, were not real sessions, and were deleted; durable executable coverage is the focused test command above.
+
 ## External benchmark qualification
 
 Detailed records are in `external-qualification.md` and `evidence/external-qualification-20261231.json`.
@@ -148,8 +165,9 @@ Evidence files are compact transparent text/JSON/HTML artifacts under `evidence/
 
 ## Remaining limitations and next action
 
-- Run the exact conditional live command only after the operator explicitly authorizes the cold-cache download size and verifies that a `-free` OpenCode model is available at zero cost.
+- Run the exact conditional OpenCode command only after the operator explicitly authorizes the cold-cache download size and verifies that a `-free` OpenCode model is available at zero cost. Do not repeat OpenCode merely because the native path is blocked.
 - Use more repetitions before making any statistically meaningful claim.
 - Treat external benchmark tasks as qualified only; no official external live benchmark task was executed.
 - Network egress is not namespace-disabled because the external provider requires network access. The prompt forbids agent internet use, and filesystem isolation prevents host-home access, but stronger network mediation remains future work.
 - Timed-out OpenCode trials can lose buffered JSON events; their missing token/tool values are correctly null/unknown rather than zero.
+- Native Devin execution remains unmeasured until Free mode, slot availability, no paid fallback, and actual `$0` spend can be explicitly verified before/after launch. The importer does not itself prove those facts.

@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { transformOpenCodeEvents } from "../../tools/afol-eval/adapters/opencode";
+import { importNativeReceipts } from "../../tools/afol-eval/import-native";
 import { metricCapViolations } from "../../tools/afol-eval/lib/caps";
 import { runProcessTree } from "../../tools/afol-eval/lib/process";
 import type { RunSummary, TrialRecord } from "../../tools/afol-eval/lib/types";
@@ -498,6 +499,264 @@ describe("afol agent eval comparison reporting", () => {
 				error = caught;
 			}
 			expect(error).not.toBeNull();
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+});
+
+function nativeGrade(pass: boolean) {
+	return {
+		schema_version: "afol_eval_grade_v1" as const,
+		grader_version: "native-test",
+		status: pass ? ("passed" as const) : ("failed" as const),
+		pass,
+		checks: [],
+		protected_violations: [],
+		artifacts: [],
+		notes: [],
+	};
+}
+
+function nativeReceipt(arm: "vanilla" | "afol", tokens: number | null) {
+	return {
+		schema_version: "afol_eval_native_receipt_v1" as const,
+		run_id: "native-fixture",
+		case_id: "AFOL-04",
+		arm,
+		repetition: 1,
+		control: "none" as const,
+		live_model: true,
+		afol_runtime_sha256: arm === "afol" ? "runtime-fixture" : null,
+		budget: {
+			time_seconds: 150,
+			max_tokens: 150_000,
+			max_output_bytes: 1_048_576,
+			max_disk_bytes: 16_777_216,
+			max_tool_calls: 512,
+		},
+		native: {
+			session_id: `devin-${arm}-fixture`,
+			session_url: `https://app.devin.ai/sessions/${arm}-fixture`,
+			mode: "free",
+			harness: "devin-cloud-native-test",
+			model: "SWE-2",
+			effort: "free",
+			prompt_facts_sha256: "same-prompt-facts",
+			started_at: "2027-01-01T00:00:00.000Z",
+			finished_at: "2027-01-01T00:01:00.000Z",
+			free_mode_verified: true,
+			free_slot_available_before_start: true,
+			no_paid_fallback_verified: true,
+			spend_observed: true,
+			actual_spend_usd: 0 as number | null,
+			acus_consumed: 0,
+			tokens_total: tokens,
+			tool_calls: arm === "afol" ? 3 : 2,
+			token_source: tokens === null ? null : "test receipt",
+			tool_count_source: "test receipt",
+		},
+		execution: {
+			timed_out: false,
+			setup_ms: 10,
+			execution_wall_ms: null,
+			grading_wall_ms: 20,
+			total_wall_ms: 60_000,
+		},
+		resources: {
+			cpu_seconds: null,
+			max_rss_bytes: null,
+			disk_bytes_before: 100,
+			disk_bytes_after: arm === "afol" ? 160 : 150,
+			output_bytes: 42,
+		},
+		grading: nativeGrade(true),
+		raw_evidence: {
+			events_path: null,
+			events_sha256: null,
+			adapter_stdout_sha256: null,
+			adapter_stderr_sha256: null,
+		},
+		notes: ["deterministic importer fixture; not a real session"],
+	};
+}
+
+describe("afol native receipt importer", () => {
+	test("imports paired native receipts into comparison v2 with explicit zero spend", async () => {
+		const root = mkdtempSync(join(tmpdir(), "afol-native-import-"));
+		try {
+			const result = await importNativeReceipts({
+				profileId: "tiny",
+				runId: "native-fixture",
+				outDir: root,
+				receipts: [nativeReceipt("vanilla", 100), nativeReceipt("afol", 150)],
+				harnessRevision: "test-revision",
+				harnessDirty: false,
+			});
+			expect(result.summary.adapter).toBe("devin-native");
+			expect(result.summary.passed).toBe(2);
+			expect(result.summary.live_model_comparison).toBe(true);
+			const comparison = JSON.parse(
+				readFileSync(join(result.runDir, "comparison.json"), "utf8"),
+			) as ReturnType<typeof buildComparison>;
+			expect(comparison.schema_version).toBe("afol_eval_comparison_v2");
+			expect(comparison.matched_pairs).toBe(1);
+			expect(comparison.invalid_pair_groups).toBe(0);
+			const pair = comparison.pairs[0];
+			expect(pair?.strict.both_passed).toBe(true);
+			expect(pair?.metric_deltas.tokens_total).toBe(50);
+			expect(pair?.metric_deltas.reported_cost_usd).toBe(0);
+			expect(pair?.metric_deltas.tool_calls).toBe(1);
+			expect(pair?.timing_delta_ms.execution_wall).toBeNull();
+			expect(pair?.timing_delta_ms.total_wall).toBe(0);
+			expect(readFileSync(join(result.runDir, "trials.csv"), "utf8")).toContain(
+				"devin-native",
+			);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("unverified zero spend invalidates strict success without inventing telemetry", async () => {
+		const root = mkdtempSync(join(tmpdir(), "afol-native-import-"));
+		try {
+			const afol = nativeReceipt("afol", null);
+			afol.native.spend_observed = false;
+			afol.native.actual_spend_usd = null;
+			const result = await importNativeReceipts({
+				profileId: "tiny",
+				runId: "native-fixture",
+				outDir: root,
+				receipts: [nativeReceipt("vanilla", 100), afol],
+				harnessRevision: "test-revision",
+				harnessDirty: false,
+			});
+			const importedAfol = result.trials.find((trial) => trial.arm === "afol");
+			expect(importedAfol?.status).toBe("infrastructure_error");
+			expect(importedAfol?.grading?.pass).toBe(true);
+			expect(importedAfol?.notes).toContain(
+				"native-zero-spend-not-confirmed:invalid-for-free-comparison",
+			);
+			expect(importedAfol?.notes).toContain(
+				"native-token-telemetry-unobserved:null",
+			);
+			const comparison = JSON.parse(
+				readFileSync(join(result.runDir, "comparison.json"), "utf8"),
+			) as ReturnType<typeof buildComparison>;
+			expect(comparison.pairs[0]?.strict.afol_pass).toBe(false);
+			expect(comparison.pairs[0]?.behavioral.afol_pass).toBe(true);
+			expect(comparison.pairs[0]?.metric_deltas.tokens_total).toBeNull();
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("observed declared-budget excess becomes cap exceeded", async () => {
+		const root = mkdtempSync(join(tmpdir(), "afol-native-import-"));
+		try {
+			const afol = nativeReceipt("afol", 150);
+			afol.native.tool_calls = 513;
+			const result = await importNativeReceipts({
+				profileId: "tiny",
+				runId: "native-fixture",
+				outDir: root,
+				receipts: [nativeReceipt("vanilla", 100), afol],
+				harnessRevision: "test-revision",
+				harnessDirty: false,
+			});
+			const importedAfol = result.trials.find((trial) => trial.arm === "afol");
+			expect(importedAfol?.status).toBe("cap_exceeded");
+			expect(importedAfol?.grading?.pass).toBe(true);
+			expect(importedAfol?.notes).toContain(
+				"native-declared-budget-exceeded:tool-calls",
+			);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("observed nonzero spend is cap exceeded even when free fallback is unattested", async () => {
+		const root = mkdtempSync(join(tmpdir(), "afol-native-import-"));
+		try {
+			const afol = nativeReceipt("afol", 150);
+			afol.native.actual_spend_usd = 0.01;
+			afol.native.no_paid_fallback_verified = false;
+			const result = await importNativeReceipts({
+				profileId: "tiny",
+				runId: "native-fixture",
+				outDir: root,
+				receipts: [nativeReceipt("vanilla", 100), afol],
+				harnessRevision: "test-revision",
+				harnessDirty: false,
+			});
+			expect(result.trials.find((trial) => trial.arm === "afol")?.status).toBe(
+				"cap_exceeded",
+			);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("rejects declared budgets above locked manifest caps", async () => {
+		const root = mkdtempSync(join(tmpdir(), "afol-native-import-"));
+		try {
+			const afol = nativeReceipt("afol", 150);
+			afol.budget = { ...afol.budget, max_tool_calls: 513 };
+			await expect(
+				importNativeReceipts({
+					profileId: "tiny",
+					runId: "native-fixture",
+					outDir: root,
+					receipts: [nativeReceipt("vanilla", 100), afol],
+				}),
+			).rejects.toThrow(/must share prompt facts hash and budget/);
+
+			const vanilla = nativeReceipt("vanilla", 100);
+			vanilla.run_id = "native-fixture-2";
+			afol.run_id = "native-fixture-2";
+			vanilla.budget = { ...vanilla.budget, max_tool_calls: 513 };
+			await expect(
+				importNativeReceipts({
+					profileId: "tiny",
+					runId: "native-fixture-2",
+					outDir: root,
+					receipts: [vanilla, afol],
+				}),
+			).rejects.toThrow(/tool-call budget exceeds the locked case cap/);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("rejects mixed model or prompt facts before writing a comparison", async () => {
+		const root = mkdtempSync(join(tmpdir(), "afol-native-import-"));
+		try {
+			const afol = nativeReceipt("afol", 150);
+			afol.native.model = "different-model";
+			await expect(
+				importNativeReceipts({
+					profileId: "tiny",
+					runId: "native-fixture",
+					outDir: root,
+					receipts: [nativeReceipt("vanilla", 100), afol],
+				}),
+			).rejects.toThrow(
+				/share harness, mode, model, effort, and live-model kind/,
+			);
+
+			const promptAfol = nativeReceipt("afol", 150);
+			promptAfol.run_id = "native-fixture-prompt";
+			promptAfol.native.prompt_facts_sha256 = "different-prompt-facts";
+			const promptVanilla = nativeReceipt("vanilla", 100);
+			promptVanilla.run_id = "native-fixture-prompt";
+			await expect(
+				importNativeReceipts({
+					profileId: "tiny",
+					runId: "native-fixture-prompt",
+					outDir: root,
+					receipts: [promptVanilla, promptAfol],
+				}),
+			).rejects.toThrow(/must share prompt facts hash and budget/);
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}

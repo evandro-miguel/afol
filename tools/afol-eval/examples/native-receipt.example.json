@@ -1,0 +1,69 @@
+{
+	"schema_version": "afol_eval_native_receipt_v1",
+	"run_id": "native-tiny-YYYYMMDD",
+	"case_id": "AFOL-04",
+	"arm": "vanilla",
+	"repetition": 1,
+	"control": "none",
+	"live_model": true,
+	"afol_runtime_sha256": null,
+	"budget": {
+		"time_seconds": 150,
+		"max_tokens": 150000,
+		"max_output_bytes": 1048576,
+		"max_disk_bytes": 16777216,
+		"max_tool_calls": 512
+	},
+	"native": {
+		"session_id": "devin-<session-id>",
+		"session_url": "https://app.devin.ai/sessions/<session-id>",
+		"mode": "free",
+		"harness": "devin-cloud",
+		"model": "SWE-2",
+		"effort": "free",
+		"prompt_facts_sha256": "<shared-sha256-of-task-facts>",
+		"started_at": "<iso8601>",
+		"finished_at": "<iso8601>",
+		"free_mode_verified": false,
+		"free_slot_available_before_start": false,
+		"no_paid_fallback_verified": false,
+		"spend_observed": false,
+		"actual_spend_usd": null,
+		"acus_consumed": null,
+		"tokens_total": null,
+		"tool_calls": null,
+		"token_source": null,
+		"tool_count_source": null
+	},
+	"execution": {
+		"timed_out": false,
+		"setup_ms": 0,
+		"execution_wall_ms": null,
+		"grading_wall_ms": 0,
+		"total_wall_ms": 0
+	},
+	"resources": {
+		"cpu_seconds": null,
+		"max_rss_bytes": null,
+		"disk_bytes_before": 0,
+		"disk_bytes_after": 0,
+		"output_bytes": 0
+	},
+	"grading": {
+		"schema_version": "afol_eval_grade_v1",
+		"grader_version": "<grader-version>",
+		"status": "passed",
+		"pass": true,
+		"checks": [],
+		"protected_violations": [],
+		"artifacts": [],
+		"notes": []
+	},
+	"raw_evidence": {
+		"events_path": null,
+		"events_sha256": null,
+		"adapter_stdout_sha256": null,
+		"adapter_stderr_sha256": null
+	},
+	"notes": []
+}

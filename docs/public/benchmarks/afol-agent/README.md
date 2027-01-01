@@ -12,6 +12,7 @@
 - Independent behavioral grading in a fresh grader process, hidden-check execution, artifact hashes, protected-file hash comparison, and explicit failure classification.
 - Process-group timeout, output cap, workspace disk cap, event cap, token/tool metric caps, CPU/RSS sampling, and orphan-process detection.
 - JSON, CSV, comparison JSON v2, and lightweight HTML scorecards. Comparisons match case plus repetition, expose strict status independently from behavioral grade, mark missing/duplicate/provenance-mismatched pairs invalid, separate execution wall, end-to-end wall, and normalized event timing, and condition aggregate metric deltas on both arms passing strictly. Null means unobserved, not zero.
+- A native Devin receipt importer for future manually verified Free-mode workers. It imports operator-recorded receipts into comparison JSON v2 without dispatching agents or inferring missing cost/telemetry; the safe manual recipe is in `native-devin-workflow-lab.md`.
 - An OpenCode JSONL adapter that transforms observed step/tool events into the repository's existing normalized telemetry path. It does not reuse or duplicate the CLI microbenchmark.
 - Bubblewrap isolation for live OpenCode execution: a cleared environment, no inherited host HOME or secrets, a fresh per-trial OpenCode session state directory, an isolated temporary `/tmp`, read-only system/binary mounts, and workspace-only writable task files. OpenCode package/model caches are shared per output root and hard-capped at 512 MiB to avoid repeating very large runtime downloads; they do not contain per-trial session state.
 
@@ -34,8 +35,11 @@ bun run tools/afol-eval/runner.ts --profile smoke --execute --adapter stub --con
 bun run tools/afol-eval/runner.ts --profile catalog-check --execute --adapter stub --control positive --run-id <run-id>
 bun run tools/afol-eval/runner.ts --profile catalog-check --execute --adapter stub --control negative --run-id <run-id>
 
-# Harness unit/process-cap tests
+# Harness unit/process-cap/importer tests
 bun run test:eval
+
+# Import already recorded native Devin receipts; this does not dispatch agents
+bun run tools/afol-eval/import-native.ts --profile tiny --case-id AFOL-04 --run-id <native-run-id> --receipt <vanilla-receipt.json> --receipt <afol-receipt.json>
 
 # Export compact public evidence for one completed run
 bun run eval:export -- <run-dir> docs/public/benchmarks/afol-agent/evidence
@@ -95,3 +99,4 @@ The evidence bundles are transparent JSON files that embed each preserved text a
 - Shared OpenCode package/model caches avoid repeated large runtime downloads and contain no per-trial session state, but they mean cold-start cache cost is not attributed to an individual trial. The cache root is hard-capped at 512 MiB.
 - The AFOL arm measures the normal local scaffold/workflow in a small fixture. It does not measure long-lived human project history or multi-session use.
 - External benchmark selections in `external-qualification.md` are qualified only; full official external benchmark execution was not performed in this zero-spend session.
+- Native Devin cloud/CLI execution could not be verified as explicitly Free, slot-available, and incapable of paid fallback with the tools available in this session, so no real native A/B was run. The importer and recipe in `native-devin-workflow-lab.md` are for a later explicitly verified execution.
