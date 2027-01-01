@@ -126,7 +126,13 @@ function validGrade(grading: GradeResult | null): grading is GradeResult {
 		typeof grading.pass === "boolean" &&
 		(grading.status === "passed" ||
 			grading.status === "failed" ||
-			grading.status === "infrastructure_error")
+			grading.status === "infrastructure_error") &&
+		(grading.status !== "passed" || grading.pass === true) &&
+		(grading.status !== "failed" || grading.pass === false) &&
+		Array.isArray(grading.checks) &&
+		Array.isArray(grading.protected_violations) &&
+		Array.isArray(grading.artifacts) &&
+		Array.isArray(grading.notes)
 	);
 }
 
@@ -248,6 +254,12 @@ function trialFromReceipt(
 		throw new Error("vanilla receipts must have null afol_runtime_sha256");
 	requireString(receipt.native.started_at, "native.started_at");
 	requireString(receipt.native.finished_at, "native.finished_at");
+	const startedAtMs = Date.parse(receipt.native.started_at);
+	const finishedAtMs = Date.parse(receipt.native.finished_at);
+	if (!Number.isFinite(startedAtMs) || !Number.isFinite(finishedAtMs))
+		throw new Error("native timestamps must be ISO-parseable");
+	if (finishedAtMs < startedAtMs)
+		throw new Error("native finished_at must not precede started_at");
 	const setupMs = requireNumber(
 		receipt.execution?.setup_ms,
 		"execution.setup_ms",
@@ -317,8 +329,16 @@ function trialFromReceipt(
 		receipt.native.tool_calls > receipt.budget.max_tool_calls
 	)
 		capBreaches.push("tool-calls");
-	if (totalWallMs > receipt.budget.time_seconds * 1000)
+	if (
+		executionWallMs !== null &&
+		executionWallMs > receipt.budget.time_seconds * 1000
+	)
 		capBreaches.push("wall-time");
+	if (
+		executionWallMs === null &&
+		totalWallMs > receipt.budget.time_seconds * 1000
+	)
+		notes.push("native-time-cap-unassessable:execution-wall-null");
 	if (diskAfter > receipt.budget.max_disk_bytes) capBreaches.push("disk");
 	if (outputBytes > receipt.budget.max_output_bytes) capBreaches.push("output");
 	if (capBreaches.length > 0)

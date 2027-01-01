@@ -728,6 +728,42 @@ describe("afol native receipt importer", () => {
 		}
 	});
 
+	test("does not infer execution cap from total wall and rejects inconsistent grades", async () => {
+		const root = mkdtempSync(join(tmpdir(), "afol-native-import-"));
+		try {
+			const afol = nativeReceipt("afol", 150);
+			afol.execution.total_wall_ms = 151_000;
+			const result = await importNativeReceipts({
+				profileId: "tiny",
+				runId: "native-fixture",
+				outDir: root,
+				receipts: [nativeReceipt("vanilla", 100), afol],
+			});
+			const importedAfol = result.trials.find((trial) => trial.arm === "afol");
+			expect(importedAfol?.status).toBe("passed");
+			expect(importedAfol?.notes).toContain(
+				"native-time-cap-unassessable:execution-wall-null",
+			);
+
+			const inconsistent = nativeReceipt("afol", 150);
+			inconsistent.run_id = "native-fixture-inconsistent";
+			inconsistent.grading = { ...inconsistent.grading, status: "failed" };
+			const vanilla = nativeReceipt("vanilla", 100);
+			vanilla.run_id = "native-fixture-inconsistent";
+			const invalid = await importNativeReceipts({
+				profileId: "tiny",
+				runId: "native-fixture-inconsistent",
+				outDir: root,
+				receipts: [vanilla, inconsistent],
+			});
+			expect(invalid.trials.find((trial) => trial.arm === "afol")?.status).toBe(
+				"infrastructure_error",
+			);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
 	test("rejects mixed model or prompt facts before writing a comparison", async () => {
 		const root = mkdtempSync(join(tmpdir(), "afol-native-import-"));
 		try {

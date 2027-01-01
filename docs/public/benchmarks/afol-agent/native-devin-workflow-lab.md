@@ -29,7 +29,7 @@ The importer validates that all receipts in one run share:
 - unique case/arm/repetition triples;
 - cases and arms present in the selected locked profile.
 
-It fills case version, prompt, fixture, treatment, and control provenance from `manifest.lock.json`. It preserves unknown tokens, tool counts, CPU, RSS, execution wall, and normalized event timing as null. It marks a trial invalid for a free comparison when zero spend or the three Free-mode checks were not explicitly observed. Nonzero observed spend is classified as `cap_exceeded`; unobserved spend is an infrastructure/validity failure, never success.
+It fills case version, prompt, fixture, treatment, and control provenance from `manifest.lock.json`. It preserves unknown tokens, tool counts, CPU, RSS, execution wall, and normalized event timing as null; it never infers execution wall from end-to-end wall when deciding whether the declared time budget was exceeded. It marks a trial invalid for a free comparison when zero spend or the three Free-mode checks were not explicitly observed. Nonzero observed spend is classified as `cap_exceeded`; unobserved spend is an infrastructure/validity failure, never success.
 
 A fill-in template is at `tools/afol-eval/examples/native-receipt.example.json`. It is a template, not evidence.
 
