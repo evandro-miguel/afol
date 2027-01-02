@@ -245,7 +245,7 @@ function requireApplyContext(
 					}).join("\n")}`;
 				} else {
 					guidance =
-						"\nNo live session found; create one with afol new <theme> -t \"T-01 <task>\", start the task with afol st, then retry.";
+						"\nnext: afol new \"<theme>\" -t \"T-01 <task>\" --no-spec-required --reason \"<why>\"";
 				}
 			} catch {
 				guidance = "";

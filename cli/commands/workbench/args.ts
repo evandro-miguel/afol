@@ -41,7 +41,7 @@ function resolveSessionDetailed(
 		);
 	}
 	throw new Error(
-		`Missing --session for ${commandName}; set --session, AFOL_SESSION, or bind the current context with afol session bind. No live session exists yet: create one with afol new <theme> -t "T-01 <task>".`,
+		`Missing --session for ${commandName}; set --session, AFOL_SESSION, or bind the current context with afol session bind. No live session exists yet.\nnext: afol new "<theme>" -t "T-01 <task>" --no-spec-required --reason "<why>"`,
 	);
 }
 
@@ -402,7 +402,11 @@ export function parseSessionTaskArgs(
 	const detailed = resolveSessionDetailed(root, session, commandName);
 	const resolvedSession = detailed.session;
 	if (!taskId && options.allowAutoTask) {
-		taskId = selectSingleOpenTask(root, resolvedSession);
+		try {
+			taskId = selectSingleOpenTask(root, resolvedSession);
+		} catch {
+			taskId = "";
+		}
 	}
 	if (!taskId) {
 		const lines = buildNextStepLines(root, {
