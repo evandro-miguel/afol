@@ -335,10 +335,6 @@ function collectCurrentManifestEntries(
 			if (typeof rawPath !== "string") {
 				continue;
 			}
-			const exactOwnershipPath = resolveManifestTemplatePath(
-				rawPath,
-				templatePathSet,
-			);
 			const patterns = manifestTemplatePatterns(rawPath);
 			for (const templatePath of targetPaths) {
 				if (

@@ -118,9 +118,10 @@ export function mergePreservedHashes(
 		merged[path] = { ...hashes };
 	}
 	for (const [path, hashes] of Object.entries(existing)) {
-		if (!(path in merged)) merged[path] = {};
+		const target = merged[path] ?? {};
+		merged[path] = target;
 		for (const [hex, commit] of Object.entries(hashes)) {
-			merged[path][hex] = commit;
+			target[hex] = commit;
 		}
 	}
 	return Object.fromEntries(
@@ -137,7 +138,6 @@ export function serializeKnownTemplateHashes(
 if (import.meta.main) {
 	const check = process.argv.includes("--check");
 	const data = collectKnownTemplateHashes(extraHistoryRepos());
-	const serialized = serializeKnownTemplateHashes(data);
 	if (check) {
 		const current = JSON.parse(readFileSync(OUT_PATH, "utf8")) as {
 			paths: Record<string, Record<string, string>>;

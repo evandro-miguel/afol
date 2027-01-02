@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { createHash } from "node:crypto";
 import {
 	mkdirSync,
 	mkdtempSync,
@@ -18,10 +17,6 @@ function templateText(path: TemplateUpdatePath): string {
 	const entry = DEFAULT_TEMPLATE_FILES[path];
 	if (!entry) throw new Error(`Missing template entry: ${path}`);
 	return Buffer.from(entry.contentBase64, "base64").toString("utf8");
-}
-
-function sha256Hex(value: string): string {
-	return createHash("sha256").update(value).digest("hex");
 }
 
 function mkRootWithModernManifest(): string {
