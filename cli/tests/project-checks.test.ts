@@ -68,6 +68,60 @@ describe("detectProjectChecks", () => {
 		);
 	});
 
+	test("uv project suggests both uv pytest forms, not bare python3", () => {
+		const root = fixture("uv", {
+			"pyproject.toml": '[project]\nname="x"\n',
+			"uv.lock": "version = 1\n",
+			"tests/test_smoke.py": "def test_x(): pass",
+		});
+		const cmds = detectProjectChecks(root).map((c) => c.command);
+		expect(cmds).toContain("uv run --locked python -m pytest");
+		expect(cmds).toContain("uv run pytest");
+		expect(cmds).not.toContain("python3 -m pytest");
+	});
+
+	test("bare tests dir in a node project suggests no pytest", () => {
+		const root = fixture("nodetests", {
+			"package.json": JSON.stringify({ scripts: { test: "vitest run" } }),
+			"tests/x.test.ts": "test\n",
+		});
+		const cmds = detectProjectChecks(root).map((c) => c.command);
+		expect(cmds.some((c) => c.includes("pytest"))).toBe(false);
+		expect(cmds).toContain("npm run test");
+	});
+
+	test("rust project suggests cargo test", () => {
+		const root = fixture("rust", { "Cargo.toml": '[package]\nname="x"\n' });
+		expect(detectProjectChecks(root).map((c) => c.command)).toContain(
+			"cargo test",
+		);
+	});
+
+	test("justfile test and check targets are suggested", () => {
+		const root = fixture("just", {
+			justfile: "test:\n  echo t\ncheck:\n  echo c\n",
+		});
+		const cmds = detectProjectChecks(root).map((c) => c.command);
+		expect(cmds).toContain("just test");
+		expect(cmds).toContain("just check");
+	});
+
+	test("root-level validate scripts are suggested with ./ path", () => {
+		const root = fixture("rootscript", { "validate-static.sh": "#!/bin/sh\n" });
+		expect(detectProjectChecks(root).map((c) => c.command)).toContain(
+			"./validate-static.sh",
+		);
+	});
+
+	test("documented commands with flags survive extraction", () => {
+		const root = fixture("flagdoc", {
+			"AGENTS.md": "Run `cargo test --locked` before closing.\n",
+		});
+		expect(detectProjectChecks(root).map((c) => c.command)).toContain(
+			"cargo test --locked",
+		);
+	});
+
 	test("scripts-only project suggests validate/check scripts with their path", () => {
 		const root = fixture("scripts", {
 			"scripts/validate_inte.sh": "#!/bin/sh\n",

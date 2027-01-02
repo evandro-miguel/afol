@@ -30,7 +30,7 @@ function declaredValidationCommands(root: string): ProjectCheck[] {
 const AGENTS_CMD_RE =
 	/`((?:bun|npm|pnpm|yarn|python3?|pytest|just|make|cargo|go)\s[^`]{2,60})`/g;
 const AGENTS_NOISE =
-	/cd |git |afol |--|\.\.\.|<|>|\[|rm |mv |cp |chmod|mkdir|echo/;
+	/cd |git |afol |\.\.\.|<|>|\[|rm |mv |cp |chmod|mkdir|echo/;
 
 /** Commands the project documents for itself in AGENTS.md — owner-intent
  * proof shapes, e.g. the "Commands" or verification sections. */
@@ -81,30 +81,75 @@ function packageJsonChecks(root: string): ProjectCheck[] {
 			return (idx === -1 ? 99 : idx) * 10 + (name.includes(":") ? 1 : 0);
 		};
 		scripts.sort((a, b) => rank(a) - rank(b));
-		return scripts
-			.slice(0, 2)
-			.map((name) => ({
-				command: `${runner} ${name}`,
-				source: "package.json",
-			}));
+		return scripts.slice(0, 2).map((name) => ({
+			command: `${runner} ${name}`,
+			source: "package.json",
+		}));
 	} catch {
 		return [];
 	}
 }
 
 function pytestCheck(root: string): ProjectCheck[] {
-	const hasSuite =
+	// a bare tests/ directory is not enough: node projects have them too.
+	const pythonMarked =
 		existsSync(join(root, "pytest.ini")) ||
-		existsSync(join(root, "tests")) ||
-		existsSync(join(root, "pyproject.toml"));
-	if (!hasSuite) return [];
-	if (
-		!existsSync(join(root, "pytest.ini")) &&
-		!existsSync(join(root, "tests"))
-	) {
-		return [];
+		existsSync(join(root, "pyproject.toml")) ||
+		existsSync(join(root, "conftest.py")) ||
+		existsSync(join(root, "uv.lock"));
+	if (!pythonMarked) return [];
+	if (existsSync(join(root, "uv.lock"))) {
+		return [
+			{
+				command: "uv run --locked python -m pytest",
+				source: "uv.lock + pytest suite",
+			},
+			{ command: "uv run pytest", source: "uv.lock + pytest suite" },
+		];
 	}
 	return [{ command: "python3 -m pytest", source: "pytest suite" }];
+}
+
+function cargoCheck(root: string): ProjectCheck[] {
+	if (!existsSync(join(root, "Cargo.toml"))) return [];
+	return [{ command: "cargo test", source: "Cargo.toml" }];
+}
+
+function justfileChecks(root: string): ProjectCheck[] {
+	const path = existsSync(join(root, "justfile"))
+		? join(root, "justfile")
+		: join(root, "Justfile");
+	if (!existsSync(path)) return [];
+	try {
+		const out: ProjectCheck[] = [];
+		for (const line of readFileSync(path, "utf8").split("\n")) {
+			const match = /^([a-zA-Z][\w-]*)[\s:]/.exec(line);
+			if (!match) continue;
+			const name = match[1] ?? "";
+			if (!/test|check|validate|verify|qa/i.test(name)) continue;
+			out.push({ command: `just ${name}`, source: "justfile" });
+			if (out.length >= 2) break;
+		}
+		return out;
+	} catch {
+		return [];
+	}
+}
+
+function rootScriptChecks(root: string): ProjectCheck[] {
+	try {
+		const names = readdirSync(root)
+			.filter((name) =>
+				/^(validate|check|verify|test|qa)[\w.-]*\.(sh|py|ps1)$/.test(name),
+			)
+			.sort();
+		return names.slice(0, 2).map((name) => ({
+			command: `./${name}`,
+			source: "root script",
+		}));
+	} catch {
+		return [];
+	}
 }
 
 function scriptChecks(root: string): ProjectCheck[] {
@@ -133,7 +178,10 @@ export function detectProjectChecks(root: string): ProjectCheck[] {
 		...agentsMdChecks(root),
 		...packageJsonChecks(root),
 		...pytestCheck(root),
+		...cargoCheck(root),
+		...justfileChecks(root),
 		...scriptChecks(root),
+		...rootScriptChecks(root),
 	];
 	const seen = new Set<string>();
 	const out: ProjectCheck[] = [];
