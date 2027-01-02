@@ -1,0 +1,38 @@
+{
+ "old": [
+  {
+   "cmd": "head proof.txt",
+   "rc": 0,
+   "tail": "task done: T-01\nauthorizing evidence: E-20270102083710269-b81839\nhint=\"afol c\"\n"
+  },
+  {
+   "cmd": "printf PASS",
+   "rc": 0,
+   "tail": "task done: T-01\nauthorizing evidence: E-20270102083710795-0e50bf\nhint=\"afol c\"\n"
+  }
+ ],
+ "base": [
+  {
+   "cmd": "head proof.txt",
+   "rc": 0,
+   "tail": " existence: \"head proof.txt\"; run the real check through -x (limit 600000 ms).\nhint=\"after the last edit: afol c, then one commit with code and .afol together\"\n"
+  },
+  {
+   "cmd": "printf PASS",
+   "rc": 0,
+   "tail": "cation evidence is environment-only: \"printf PASS\"; run a task-specific check.\nhint=\"after the last edit: afol c, then one commit with code and .afol together\"\n"
+  }
+ ],
+ "branch": [
+  {
+   "cmd": "head proof.txt",
+   "rc": 0,
+   "tail": " existence: \"head proof.txt\"; run the real check through -x (limit 600000 ms).\nhint=\"after the last edit: afol c, then one commit with code and .afol together\"\n"
+  },
+  {
+   "cmd": "printf PASS",
+   "rc": 0,
+   "tail": "cation evidence is environment-only: \"printf PASS\"; run a task-specific check.\nhint=\"after the last edit: afol c, then one commit with code and .afol together\"\n"
+  }
+ ]
+}
