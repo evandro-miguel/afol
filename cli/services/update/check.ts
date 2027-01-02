@@ -272,6 +272,7 @@ function collectCurrentManifestEntries(
 	currentManifest: RawManifest | null,
 	currentLock: RawManifest | null,
 	targetPaths: UpdateFilePath[],
+	sourceManifest: RawManifest | null = null,
 ): Record<string, BootstrapManifestEntry> {
 	const manifest: Record<string, BootstrapManifestEntry> = {};
 	const templatePathSet = new Set(targetPaths);
@@ -305,13 +306,39 @@ function collectCurrentManifestEntries(
 	assignManagedHashes(currentLock);
 
 	const ownership = currentManifest?.ownership;
+	const sourceGenerated =
+		sourceManifest?.ownership &&
+		typeof sourceManifest.ownership === "object" &&
+		!Array.isArray(sourceManifest.ownership)
+			? (sourceManifest.ownership as Record<string, unknown>).generated
+			: null;
 	if (!ownership || typeof ownership !== "object" || Array.isArray(ownership)) {
-		return manifest;
+		if (!Array.isArray(sourceGenerated)) {
+			return manifest;
+		}
+	}
+	// Paths the incoming template declares generated are generated even when
+	// the old project manifest does not list them yet: AFOL rewrites them on
+	// every upgrade, so owner text there must hit the generated conflict (move
+	// aside or delete), never a keep-resolution whose mark the next upgrade
+	// would refuse.
+	const effectiveOwnership: Record<string, unknown> = {
+		...(ownership && typeof ownership === "object" && !Array.isArray(ownership)
+			? (ownership as Record<string, unknown>)
+			: {}),
+	};
+	if (Array.isArray(sourceGenerated)) {
+		const currentGenerated = effectiveOwnership.generated;
+		const merged = [
+			...(Array.isArray(currentGenerated) ? currentGenerated : []),
+			...sourceGenerated,
+		];
+		effectiveOwnership.generated = [...new Set(merged)];
 	}
 
 	const ownershipMatches = (ownerName: string): Record<string, true> => {
 		const matched: Record<string, true> = {};
-		const rawPaths = (ownership as Record<string, unknown>)[ownerName];
+		const rawPaths = effectiveOwnership[ownerName];
 		if (!Array.isArray(rawPaths)) return matched;
 		for (const rawPath of rawPaths) {
 			if (typeof rawPath !== "string") continue;
@@ -329,7 +356,7 @@ function collectCurrentManifestEntries(
 	const generatedMatched = ownershipMatches("generated");
 	const projectOwnedMatched = ownershipMatches("project-owned");
 
-	for (const [ownerName, rawPaths] of Object.entries(ownership)) {
+	for (const [ownerName, rawPaths] of Object.entries(effectiveOwnership)) {
 		if (!isManagedOwnership(ownerName) || !Array.isArray(rawPaths)) {
 			continue;
 		}
@@ -349,7 +376,15 @@ function collectCurrentManifestEntries(
 				if (manifest[templatePath]?.hash && ownerName === "managed") {
 					continue;
 				}
-				const exactOwnership = patterns.includes(templatePath);
+				// Exactness is the best match for this owner, not the last one
+				// scanned: when both an exact entry and a folder entry cover the
+				// same path, the exact entry is the owner's own decision and
+				// wins regardless of array order (a folder entry must not shadow
+				// it, or exact-marked deletions would come back).
+				const exactOwnership =
+					patterns.includes(templatePath) ||
+					(manifest[templatePath]?.owner === ownerName &&
+						manifest[templatePath]?.exactOwnership === true);
 				// Keep any managed_hashes registration on the entry regardless
 				// of the ownership outcome: it is AFOL's record of the bytes it
 				// wrote itself, and the planner uses it to tell untouched
@@ -966,6 +1001,7 @@ function planUpdateOperations(
 		currentManifest,
 		currentLock,
 		updateTargets,
+		readJsonText(sourceManifestContent),
 	);
 
 	const entries = [
