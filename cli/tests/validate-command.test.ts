@@ -181,10 +181,8 @@ describe("validate command", () => {
 
 	test("rejects unknown and unexpected validate arguments", async () => {
 		for (const [args, message] of [
-			[["--unknown"], "Unknown validate argument: --unknown
-next: afol validate project"],
-			[["unexpected"], "Unexpected validate argument: unexpected
-next: afol validate project"],
+			[["--unknown"], "Unknown validate argument: --unknown\nnext: afol validate project"],
+			[["unexpected"], "Unexpected validate argument: unexpected\nnext: afol validate project"],
 		] as const) {
 			const captured = captureIo();
 			expect(await runValidateCommand(".", [...args], captured.io)).toBe(2);
