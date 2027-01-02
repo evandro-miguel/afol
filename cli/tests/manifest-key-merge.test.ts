@@ -143,3 +143,51 @@ test("lock merge preserves project and custom keys, merges managed_hashes", () =
 	expect(hashes.shared).toBe("template-new");
 	expect(hashes.added).toBe("hash2");
 });
+
+test("custom content survives three merge rounds with CRLF and owner key order", () => {
+	// CRLF line endings, an owner's own key order, a custom top-level key, a
+	// nested custom key and three project-owned entries.
+	const crlf = (text: string): string => text.replace(/\n/g, "\r\n");
+	const ownerText = crlf(`{
+  "z-owner-key": "last-on-purpose",
+  "owner-custom-key": {"nested": {"deep": "owner-value"}},
+  "version": 2,
+  "kernel": "agentic-cli-ts",
+  "commands": {"status": ["s", "status"]},
+  "ownership": {
+    "project-owned": ["owner-extra-a", "owner-extra-b", "owner-extra-c"]
+  }
+}
+`);
+	let current = ownerText;
+	for (let round = 0; round < 3; round += 1) {
+		const merge = mergeManagedJson(
+			".agents/manifest.json",
+			current,
+			sourceManifest,
+		);
+		expect(merge.invalidJson).toBe(false);
+		expect(merge.keyConflicts).toEqual([]);
+		const merged = JSON.parse(merge.merged) as Record<string, unknown>;
+		expect(merged["owner-custom-key"]).toEqual({
+			nested: { deep: "owner-value" },
+		});
+		expect(merged["z-owner-key"]).toBe("last-on-purpose");
+		const ownership = merged.ownership as Record<string, string[]>;
+		for (const entry of ["owner-extra-a", "owner-extra-b", "owner-extra-c"]) {
+			expect(ownership["project-owned"]).toContain(entry);
+		}
+		// Owner key order survives: the owner's first keys stay first.
+		const keys = Object.keys(merged);
+		expect(keys[0]).toBe("z-owner-key");
+		expect(keys[1]).toBe("owner-custom-key");
+		current = merge.merged;
+	}
+	// Third-round output is the fixed point: a further merge changes nothing.
+	const fourth = mergeManagedJson(
+		".agents/manifest.json",
+		current,
+		sourceManifest,
+	);
+	expect(fourth.merged).toBe(current);
+});
