@@ -823,5 +823,7 @@ describe("event ledger warning read cost", () => {
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
-	});
+	}, // strace-instrumented CLI runs are slow under full-suite load on small
+	// machines; the read-count assertions themselves are deterministic.
+	30000);
 });
