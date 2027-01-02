@@ -64,6 +64,7 @@ function newSession(root: string, theme: string, extra: string[] = []) {
 		theme,
 		"-t",
 		"T-01 task",
+		"--start",
 		"--no-spec-required",
 		"--reason",
 		"test",

@@ -351,7 +351,10 @@ export async function runNewCommand(
 		const creationStatus =
 			created.warnings.length > 0 ? "created_with_warnings" : "created";
 		let autoStarted = false;
-		if ((parsed.metadata.tasks ?? []).length > 0) {
+		if (
+			parsed.metadata.startImmediately &&
+			(parsed.metadata.tasks ?? []).length > 0
+		) {
 			startTask(root, { session: created.session, taskId: "T-01" }, {});
 			autoStarted = true;
 		}

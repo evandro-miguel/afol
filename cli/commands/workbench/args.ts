@@ -209,6 +209,10 @@ export function parseNewArgs(args: string[]): NewCommandArgs {
 			force = true;
 			continue;
 		}
+		if (arg === "--start") {
+			metadata.startImmediately = true;
+			continue;
+		}
 		if (arg === "--reason") {
 			if (!value) {
 				throw new Error(
@@ -250,6 +254,7 @@ export function parseNewArgs(args: string[]): NewCommandArgs {
 			"--reason",
 			"--task",
 			"--force",
+			"--start",
 		]);
 		throw new Error(
 			`Unknown new argument: ${rest[0]}` +

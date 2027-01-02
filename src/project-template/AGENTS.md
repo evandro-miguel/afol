@@ -52,15 +52,15 @@ Select the governing spec before substantial implementation; specs are durable f
 (`-F <feature> -P <spec>` or `--feature-id <F-id> --parent-spec <spec-id>`) and replace the
 scaffold-only `test -d .afol` check with checks for the actual change.
 
-Ordinary work takes two calls: `afol n` with `-t` creates and starts T-01; `afol d -x --close` closes when the proof passes and no other task is open. Scaffold smoke, explicitly waived:
+Ordinary work: `afol n` with `-t` and `--start` creates and starts T-01; `afol d -x --close` closes when the proof passes and no other task is open. Scaffold smoke, waived:
 
 ```bash
-afol n scaffold-check -t Verify-scaffold --no-spec-required --reason template-example
+afol n scaffold-check -t Verify-scaffold --start --no-spec-required --reason template-example
 afol v project
 afol d T-01 -x "test -d .afol" --close
 ```
 
-Then one commit with code and `.afol`.
+Then one commit, code and `.afol` together.
 
 During work, record only decisions and evidence that another agent needs to continue safely. Keep
 implementation details in code, tests, and focused docs. `afol evidence` is diagnostic, not a

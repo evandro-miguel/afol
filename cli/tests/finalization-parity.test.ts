@@ -64,7 +64,7 @@ describe("finalization product parity", () => {
 			expect(result.data.task_ids).toEqual(["T-07"]);
 			expect(result.data.failed_step).toBe("parse");
 			expect(result.data.next_command).toBe(
-				'afol d T-07 -x "<put your real verification command here>"',
+				'afol d T-07 -x "<put your real verification command here>" --close',
 			);
 			expect(readdirSync(root, { recursive: true })).toEqual(before);
 		} finally {

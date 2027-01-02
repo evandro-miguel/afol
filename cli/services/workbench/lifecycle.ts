@@ -389,6 +389,7 @@ export type NewWorkstreamMetadata = {
 	task?: string;
 	tasks?: string[];
 	forceDuplicate?: boolean;
+	startImmediately?: boolean;
 };
 
 export type CloseSessionOptions = {

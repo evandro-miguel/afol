@@ -2236,10 +2236,10 @@ describe("workbench lifecycle service", () => {
 				"test",
 			]);
 			expect(created.status).toBe(0);
-			expect(created.stdout as string).toContain('hint="afol st T-01"');
+			expect(created.stdout as string).toContain('hint="afol st -S ');
 			const started = runKernel(root, ["st", "T-01"]);
 			expect(started.status).toBe(0);
-			expect(started.stdout as string).toContain('hint="afol d T-01 -x');
+			expect(started.stdout as string).toContain('hint="afol d -S ');
 			const invalid = runKernel(root, [
 				"d",
 				"T-01",
@@ -2292,7 +2292,7 @@ describe("workbench lifecycle service", () => {
 
 			expect(proc.status).toBe(0);
 			const stdout = proc.stdout as string;
-			expect(stdout).toContain('hint="afol d T-01 -x');
+			expect(stdout).toContain('hint="afol d -S ');
 			const lines = stdout.trim().split("\n");
 			expect(lines[0]).toBe("task started: T-01");
 			expect(lines.some((line) => line.startsWith("briefing:"))).toBe(true);
@@ -2322,7 +2322,7 @@ describe("workbench lifecycle service", () => {
 
 			expect(proc.status).toBe(0);
 			const stdout = proc.stdout as string;
-			expect(stdout).toContain('hint="afol d T-01 -x');
+			expect(stdout).toContain('hint="afol d -S ');
 			const lines = stdout.trim().split("\n");
 			expect(lines[0]).toBe("task started: T-01");
 			const briefing = JSON.parse(lines.slice(1, -1).join("\n")) as {
