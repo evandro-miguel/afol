@@ -37,6 +37,7 @@ const WORKBENCH_EVENT_TYPES = new Set([
 	"workbench.mark_done",
 	"workbench.append_log",
 	"workbench.close",
+	"workbench.discard",
 	"workbench.archive",
 	"workbench.restore",
 ]);

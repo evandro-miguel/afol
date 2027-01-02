@@ -54,6 +54,7 @@ export type CloseArgs = {
 	json: boolean;
 	allowNoReport: boolean;
 	carryOpen: boolean;
+	discard: boolean;
 	reason: string;
 	summary: string;
 	admitLegacyBaseline: boolean;

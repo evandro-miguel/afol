@@ -1,4 +1,10 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { findUnquotedShellOperator } from "../core/command-line";
 import { envelopeErr, envelopeOk, stringifyEnvelope } from "../core/envelope";
@@ -31,6 +37,7 @@ import {
 	type TaskCompletionLease,
 	withTaskCompletionLock,
 } from "../services/workbench/completion-lock";
+import { checkDiscardEligible } from "../services/workbench/discard";
 import { evidenceWorktreeReusable } from "../services/workbench/evidence-freshness";
 import {
 	appendTimelineEntry,
@@ -49,6 +56,7 @@ import {
 	NEW_SESSION_LOCK_SESSION,
 	newWorkstream,
 	prepareVerificationRun,
+	readTaskRows,
 	recordClosedTaskReverification,
 	recordEvidence,
 	recordVerificationRunStep,
@@ -65,6 +73,7 @@ import {
 	bindCurrentContextSession,
 	removeBinding,
 } from "../services/workbench/session-context";
+import { readTaskLifecycleState } from "../services/workbench/session-lifecycle-state";
 import {
 	type briefingUnavailable,
 	briefingUnavailableFor,
@@ -223,6 +232,51 @@ function appendPendingSpecWarning(
 	);
 }
 
+function findEmptyDuplicateSession(
+	root: string,
+	theme: string,
+): { session: string; birthtimeMs: number } | null {
+	let wbDir: string;
+	try {
+		wbDir = join(root, ".afol", "wb");
+	} catch {
+		return null;
+	}
+	let entries: string[];
+	try {
+		entries = readdirSync(wbDir);
+	} catch {
+		return null;
+	}
+	const now = Date.now();
+	for (const entry of entries) {
+		if (
+			!entry.endsWith(`_${theme}`) &&
+			!new RegExp(
+				`_${theme.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}_[0-9a-f]{4}$`,
+			).test(entry)
+		)
+			continue;
+		const sessionDir = join(wbDir, entry);
+		let birthtimeMs = 0;
+		try {
+			birthtimeMs = statSync(sessionDir).birthtimeMs;
+		} catch {
+			continue;
+		}
+		if (now - birthtimeMs > 120_000) continue;
+		const paths = sessionPaths(root, entry);
+		try {
+			if (readTaskLifecycleState(paths.taskPath, entry).kind !== "open") {
+				continue;
+			}
+			if (!checkDiscardEligible(root, entry).eligible) continue;
+			return { session: entry, birthtimeMs };
+		} catch {}
+	}
+	return null;
+}
+
 export async function runNewCommand(
 	args: string[],
 	root: string = process.cwd(),
@@ -250,6 +304,39 @@ export async function runNewCommand(
 			}
 		}
 		governance = resolveGovernance(parsed.metadata);
+		if (!parsed.metadata.forceDuplicate) {
+			const duplicate = findEmptyDuplicateSession(root, parsed.theme);
+			if (duplicate) {
+				const ageSeconds = Math.max(
+					0,
+					Math.round((Date.now() - duplicate.birthtimeMs) / 1000),
+				);
+				const message = [
+					`session already open: ${duplicate.session} (same theme, created ${ageSeconds}s ago, no work in it)`,
+					`use it as-is, or pass --force to create a second session`,
+				].join("\n");
+				if (parsed.json) {
+					console.log(
+						stringifyEnvelope(
+							envelopeOk(
+								{
+									session: duplicate.session,
+									status: "duplicate_open_empty",
+									next_command: nextCommandHint("start", {
+										session: duplicate.session,
+										taskId: "T-01",
+									}),
+								},
+								{ action: "workbench.new" },
+							),
+						),
+					);
+				} else {
+					console.log(message);
+				}
+				return 0;
+			}
+		}
 		const created = newWorkstream(root, parsed.theme, parsed.metadata, {
 			afterActiveSessionWrite: (session) => {
 				bindCurrentContextSession(root, session);

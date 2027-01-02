@@ -388,11 +388,13 @@ export type NewWorkstreamMetadata = {
 	pendingSpecReason?: string;
 	task?: string;
 	tasks?: string[];
+	forceDuplicate?: boolean;
 };
 
 export type CloseSessionOptions = {
 	allowNoReport?: boolean;
 	carryOpen?: boolean;
+	discard?: boolean;
 	onContinuationCreated?: (session: string) => void;
 	onContinuationRollback?: () => void;
 	reason?: string;
@@ -898,7 +900,7 @@ function parseTaskRowsFromContent(
 	return rows;
 }
 
-function readTaskRows(taskPath: string): IndexedTaskRow[] {
+export function readTaskRows(taskPath: string): IndexedTaskRow[] {
 	if (!existsSync(taskPath)) {
 		throw new Error(`Task file not found: ${taskPath}`);
 	}
@@ -3175,9 +3177,9 @@ export function closeSession(
 				assertReplacementMetadata(paths.logPath);
 			if (reportStatus === "missing" && !options.allowNoReport)
 				assertReplacementMetadata(reportPath);
-			const blockingRows = taskRows.filter((row) =>
-				BLOCKING_STATES.has(row.state),
-			);
+			const blockingRows = options.discard
+				? []
+				: taskRows.filter((row) => BLOCKING_STATES.has(row.state));
 			if (blockingRows.length > 0) {
 				if (options.carryOpen) {
 					const reason = options.reason?.trim();
@@ -3286,7 +3288,7 @@ export function closeSession(
 					!verification.issues.some(isBlockingVerifyIssue);
 			}
 			pushChecklistCloseWarnings(checklistCloseWarnings, verification);
-			if (!verification.allCompleted) {
+			if (!verification.allCompleted && !options.discard) {
 				const message =
 					verification.issues.map((issue) => issue.message).join("; ") ||
 					"strict verification failed";

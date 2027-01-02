@@ -157,6 +157,7 @@ export function parseNewArgs(args: string[]): NewCommandArgs {
 	const metadata: NewWorkstreamMetadata = {};
 	let json = false;
 	let noSpecRequired = false;
+	let force = false;
 	for (let index = 0; index < args.length; index += 1) {
 		const arg = args[index];
 		const value = args[index + 1];
@@ -204,6 +205,10 @@ export function parseNewArgs(args: string[]): NewCommandArgs {
 			noSpecRequired = true;
 			continue;
 		}
+		if (arg === "--force") {
+			force = true;
+			continue;
+		}
 		if (arg === "--reason") {
 			if (!value) {
 				throw new Error(
@@ -244,11 +249,15 @@ export function parseNewArgs(args: string[]): NewCommandArgs {
 			"--no-spec-required",
 			"--reason",
 			"--task",
+			"--force",
 		]);
 		throw new Error(
 			`Unknown new argument: ${rest[0]}` +
 				(close ? `; did you mean ${close}?` : ""),
 		);
+	}
+	if (force) {
+		metadata.forceDuplicate = true;
 	}
 	if (metadata.noSpecRequiredReason && !noSpecRequired) {
 		throw new Error("Missing --no-spec-required for new reason.");
@@ -274,6 +283,7 @@ export function parseCloseArgs(args: string[], root: string): CloseArgs {
 	let json = false;
 	let allowNoReport = false;
 	let carryOpen = false;
+	let discard = false;
 	let reason = "";
 	let summary = "";
 	let admitLegacyBaseline = false;
@@ -298,6 +308,10 @@ export function parseCloseArgs(args: string[], root: string): CloseArgs {
 		}
 		if (arg === "--carry-open") {
 			carryOpen = true;
+			continue;
+		}
+		if (arg === "--discard") {
+			discard = true;
 			continue;
 		}
 		if (arg === "--admit-legacy-baseline") {
@@ -331,8 +345,16 @@ export function parseCloseArgs(args: string[], root: string): CloseArgs {
 		}
 		throw new Error(`Unknown close argument: ${arg}${closeHint}`);
 	}
-	if (reason.trim() && !allowNoReport && !carryOpen) {
+	if (reason.trim() && !allowNoReport && !carryOpen && !discard) {
 		throw new Error("Missing --allow-no-report for close reason.");
+	}
+	if (discard && !reason.trim()) {
+		throw new Error("Missing --reason for close --discard.");
+	}
+	if (discard && (allowNoReport || carryOpen || summary.trim())) {
+		throw new Error(
+			"Cannot combine --discard with --allow-no-report, --carry-open, or --summary.",
+		);
 	}
 	if (allowNoReport && !reason.trim()) {
 		throw new Error("Missing --reason for close allow-no-report.");
@@ -351,6 +373,7 @@ export function parseCloseArgs(args: string[], root: string): CloseArgs {
 		json,
 		allowNoReport,
 		carryOpen,
+		discard,
 		reason,
 		summary,
 		admitLegacyBaseline,
