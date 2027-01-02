@@ -1,9 +1,15 @@
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
+import { describe, expect, test } from "bun:test";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "bun:test";
-import { checkTemplateUpdate } from "../services/update/check";
 import { DEFAULT_TEMPLATE_FILES } from "../generated/template";
+import { checkTemplateUpdate } from "../services/update/check";
 
 function templateText(path: string): string {
 	const entry = (
@@ -30,20 +36,6 @@ function mkRootWithModernManifest(): string {
 		`${JSON.stringify(manifest, null, 2)}\n`,
 	);
 	return root;
-}
-
-function manifestOf(root: string): {
-	ownership: Record<string, string[]>;
-} {
-	return JSON.parse(
-		Buffer.from(
-			readFileSyncText(join(root, ".agents", "manifest.json")),
-		).toString(),
-	) as never;
-}
-import { readFileSync } from "node:fs";
-function readFileSyncText(path: string): string {
-	return readFileSync(path, "utf8");
 }
 
 describe("owner release rules", () => {

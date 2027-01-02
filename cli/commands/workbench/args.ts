@@ -482,7 +482,7 @@ function encodeForSplitterDoubleQuotes(raw: string): string {
 			let run = 0;
 			while (raw[index + run] === "\\") run += 1;
 			if (raw[index + run] === '"') {
-				out += "\\".repeat(2 * run + 1) + '"';
+				out += `${"\\".repeat(2 * run + 1)}"`;
 				index += run + 1;
 				continue;
 			}
