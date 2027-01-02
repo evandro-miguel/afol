@@ -71,9 +71,25 @@ export function taskStartTimeMs(
 
 const FILEISH_TOKEN = /^[^\s;&|<>(){}"']+$/;
 
+// The check itself means scripts and test files — not every data file a
+// check reads. `test -f notes.md` flagging the notes the agent just wrote
+// would be noise on nearly every task.
+const SCRIPT_OR_TEST_FILE = /\.(sh|bash|zsh|py|js|ts|mjs|cjs|rb|pl|ps1|cmd|bat)$/i;
+const TESTISH_PATH = /(^|\/|\\)(tests?|spec|scripts?|checks?)(\/|\\)/i;
+const TESTISH_NAME = /(test|spec|check|validate|verify)[^/\\]*\.[A-Za-z0-9]{1,6}$/i;
+
+function isCheckFile(token: string): boolean {
+	return (
+		SCRIPT_OR_TEST_FILE.test(token) ||
+		(TESTISH_PATH.test(token) && /\.[A-Za-z0-9]{1,6}$/.test(token)) ||
+		TESTISH_NAME.test(token)
+	);
+}
+
 function tokenToProjectFile(root: string, token: string): string | null {
 	if (!FILEISH_TOKEN.test(token)) return null;
 	if (!token.includes("/") && !/\.[A-Za-z0-9]{1,6}$/.test(token)) return null;
+	if (!isCheckFile(token)) return null;
 	const cleaned = token.replace(/\\ /g, " ");
 	const full = isAbsolute(cleaned) ? cleaned : join(root, cleaned);
 	try {
