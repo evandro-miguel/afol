@@ -716,6 +716,9 @@ describe("event ledger batch room scaling", () => {
 });
 
 describe("event ledger warning read cost", () => {
+	// strace-instrumented CLI runs are slow under full-suite load on small
+	// machines; the read-count assertions are deterministic, so this test gets
+	// 30s instead of the default 5s timeout.
 	test("start, close and strict do not add whole-ledger reads", () => {
 		if (!existsSync("/usr/bin/strace")) return;
 		const root = tempProject("read-count");
@@ -823,5 +826,5 @@ describe("event ledger warning read cost", () => {
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
-	});
+	}, 30000);
 });

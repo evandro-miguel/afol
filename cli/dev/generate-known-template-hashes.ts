@@ -103,16 +103,41 @@ export function collectKnownTemplateHashes(
 	);
 }
 
+/**
+ * Regeneration only ever adds: hashes already in the file survive even when
+ * their commits are no longer reachable from any ref, because old projects
+ * still carry those exact bytes. Existing entries keep their first-seen
+ * provenance.
+ */
+export function mergePreservedHashes(
+	generated: Record<string, Record<string, string>>,
+	existing: Record<string, Record<string, string>>,
+): Record<string, Record<string, string>> {
+	const merged: Record<string, Record<string, string>> = {};
+	for (const [path, hashes] of Object.entries(generated)) {
+		merged[path] = { ...hashes };
+	}
+	for (const [path, hashes] of Object.entries(existing)) {
+		const target = merged[path] ?? {};
+		merged[path] = target;
+		for (const [hex, commit] of Object.entries(hashes)) {
+			target[hex] = commit;
+		}
+	}
+	return Object.fromEntries(
+		Object.entries(merged).sort(([a], [b]) => a.localeCompare(b)),
+	);
+}
+
 export function serializeKnownTemplateHashes(
 	data: Record<string, Record<string, string>>,
 ): string {
-	return `${JSON.stringify({ version: 1, paths: data }, null, 2)}\n`;
+	return `${JSON.stringify({ version: 1, paths: data }, null, "\t")}\n`;
 }
 
 if (import.meta.main) {
 	const check = process.argv.includes("--check");
 	const data = collectKnownTemplateHashes(extraHistoryRepos());
-	const serialized = serializeKnownTemplateHashes(data);
 	if (check) {
 		const current = JSON.parse(readFileSync(OUT_PATH, "utf8")) as {
 			paths: Record<string, Record<string, string>>;
@@ -132,6 +157,18 @@ if (import.meta.main) {
 		}
 		console.log("known-template-hashes.json is complete for current history");
 	} else {
+		let existing: Record<string, Record<string, string>> = {};
+		try {
+			existing = (
+				JSON.parse(readFileSync(OUT_PATH, "utf8")) as {
+					paths: Record<string, Record<string, string>>;
+				}
+			).paths;
+		} catch {
+			existing = {};
+		}
+		const preserved = mergePreservedHashes(data, existing);
+		const serialized = serializeKnownTemplateHashes(preserved);
 		writeFileSync(OUT_PATH, serialized);
 		const bytes = Buffer.byteLength(serialized);
 		const entries = Object.values(data).reduce(

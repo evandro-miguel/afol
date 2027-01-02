@@ -307,6 +307,26 @@ function collectCurrentManifestEntries(
 		return manifest;
 	}
 
+	const ownershipMatches = (ownerName: string): Record<string, true> => {
+		const matched: Record<string, true> = {};
+		const rawPaths = (ownership as Record<string, unknown>)[ownerName];
+		if (!Array.isArray(rawPaths)) return matched;
+		for (const rawPath of rawPaths) {
+			if (typeof rawPath !== "string") continue;
+			const patterns = manifestTemplatePatterns(rawPath);
+			for (const templatePath of targetPaths) {
+				if (
+					patterns.some((pattern) => isTemplatePathMatch(pattern, templatePath))
+				) {
+					matched[templatePath] = true;
+				}
+			}
+		}
+		return matched;
+	};
+	const generatedMatched = ownershipMatches("generated");
+	const projectOwnedMatched = ownershipMatches("project-owned");
+
 	for (const [ownerName, rawPaths] of Object.entries(ownership)) {
 		if (!isManagedOwnership(ownerName) || !Array.isArray(rawPaths)) {
 			continue;
@@ -315,10 +335,6 @@ function collectCurrentManifestEntries(
 			if (typeof rawPath !== "string") {
 				continue;
 			}
-			const exactOwnershipPath = resolveManifestTemplatePath(
-				rawPath,
-				templatePathSet,
-			);
 			const patterns = manifestTemplatePatterns(rawPath);
 			for (const templatePath of targetPaths) {
 				if (
@@ -328,10 +344,7 @@ function collectCurrentManifestEntries(
 				) {
 					continue;
 				}
-				if (
-					manifest[templatePath]?.hash &&
-					(ownerName === "managed" || exactOwnershipPath !== templatePath)
-				) {
+				if (manifest[templatePath]?.hash && ownerName === "managed") {
 					continue;
 				}
 				manifest[templatePath] =
@@ -339,6 +352,14 @@ function collectCurrentManifestEntries(
 						? { ...manifest[templatePath], owner: ownerName }
 						: { owner: ownerName };
 			}
+		}
+	}
+
+	for (const templatePath of targetPaths) {
+		if (generatedMatched[templatePath] && projectOwnedMatched[templatePath]) {
+			// Generated paths are rebuilt by AFOL and can never be kept; the
+			// mark is refused as a conflict instead of accepted and overwritten.
+			manifest[templatePath] = { owner: "conflict" };
 		}
 	}
 
@@ -544,11 +565,68 @@ function hasUnsafeManifestEdits(
 	return false;
 }
 
-function safeManagedContent(
+export function safeManagedContent(
 	path: UpdateFilePath,
 	currentText: string,
 	sourceText: string,
 ): string {
+	if (path === ".agents/manifest.json") {
+		let source: RawManifest | null = null;
+		let current: RawManifest | null = null;
+		try {
+			source = JSON.parse(sourceText) as RawManifest;
+		} catch {
+			return sourceText;
+		}
+		try {
+			current = JSON.parse(currentText) as RawManifest;
+		} catch {
+			return sourceText;
+		}
+		if (
+			!source ||
+			typeof source !== "object" ||
+			Array.isArray(source) ||
+			!current ||
+			typeof current !== "object" ||
+			Array.isArray(current)
+		) {
+			return sourceText;
+		}
+		// Carry over the owner's project-owned additions that name template
+		// paths; nothing else from the old manifest survives the write.
+		const templatePaths = new Set(Object.keys(DEFAULT_TEMPLATE_FILES));
+		const sourceOwnership = isObject(source.ownership) ? source.ownership : {};
+		const currentOwnership = isObject(current.ownership)
+			? current.ownership
+			: {};
+		const sourceOwned = Array.isArray(sourceOwnership["project-owned"])
+			? (sourceOwnership["project-owned"] as unknown[])
+			: [];
+		const currentOwned = Array.isArray(currentOwnership["project-owned"])
+			? (currentOwnership["project-owned"] as unknown[])
+			: [];
+		const carried = currentOwned.filter(
+			(entry): entry is string =>
+				typeof entry === "string" &&
+				!sourceOwned.includes(entry) &&
+				manifestTemplatePatterns(entry).some((pattern) =>
+					[...templatePaths].some((templatePath) =>
+						isTemplatePathMatch(pattern, templatePath),
+					),
+				),
+		);
+		if (carried.length > 0) {
+			if (!isObject(source.ownership)) source.ownership = {};
+			const ownershipOut = source.ownership as Record<string, unknown>;
+			const base = Array.isArray(ownershipOut["project-owned"])
+				? (ownershipOut["project-owned"] as unknown[])
+				: [];
+			ownershipOut["project-owned"] = [...base, ...carried];
+		}
+		return `${JSON.stringify(source, null, 2)}
+`;
+	}
 	if (path === ".agents/lock.json") {
 		let source: RawManifest | null = null;
 		let current: RawManifest | null = null;
@@ -1031,6 +1109,34 @@ export function checkTemplateUpdate(
 	const sourceLock = readJsonText(sourceLockContent);
 	const sourceManifest = readJsonText(sourceManifestContent);
 
+	const generatedOverlapPaths = new Set<string>();
+	const ownershipRaw = currentManifest?.ownership;
+	if (isObject(ownershipRaw)) {
+		const generatedRaw = ownershipRaw.generated;
+		const projectOwnedRaw = ownershipRaw["project-owned"];
+		if (Array.isArray(generatedRaw) && Array.isArray(projectOwnedRaw)) {
+			for (const templatePath of updateTargets) {
+				const generatedHit = generatedRaw.some(
+					(entry) =>
+						typeof entry === "string" &&
+						manifestTemplatePatterns(entry).some((pattern) =>
+							isTemplatePathMatch(pattern, templatePath),
+						),
+				);
+				const projectOwnedHit = projectOwnedRaw.some(
+					(entry) =>
+						typeof entry === "string" &&
+						manifestTemplatePatterns(entry).some((pattern) =>
+							isTemplatePathMatch(pattern, templatePath),
+						),
+				);
+				if (generatedHit && projectOwnedHit) {
+					generatedOverlapPaths.add(templatePath);
+				}
+			}
+		}
+	}
+
 	const operations = planUpdateOperations(
 		currentManifest,
 		currentLock,
@@ -1041,6 +1147,14 @@ export function checkTemplateUpdate(
 	)
 		.concat(collectRemovedTemplateOperations(projectRoot, removedPaths))
 		.concat(planCompletionLockGitignore(projectRoot));
+	for (const operation of operations) {
+		if (
+			operation.kind === "conflict" &&
+			generatedOverlapPaths.has(operation.path)
+		) {
+			operation.reason = "project-owned-mark-on-generated-path";
+		}
+	}
 
 	const hasSource = updateTargets.length > 0;
 	const currentRevision = revisionOf(currentLock);
@@ -1257,7 +1371,20 @@ export function formatUpdateCheck(
 			lines.push(
 				"next step: nothing was written; no resolve command exists yet. One line per conflict below; full how-to ships in this project at docs/standards/update-conflicts.md. Then rerun afol update apply.",
 			);
+			const conflictReasons = new Map(
+				result.operations
+					.filter((operation) => operation.kind === "conflict")
+					.map((operation) => [operation.path, operation.reason] as const),
+			);
 			for (const path of conflictPaths) {
+				if (
+					conflictReasons.get(path) === "project-owned-mark-on-generated-path"
+				) {
+					lines.push(
+						`conflict-fix ${path}: this path is generated by AFOL and cannot be kept: remove it from ownership.project-owned in .agents/manifest.json; AFOL rebuilds it from the template.`,
+					);
+					continue;
+				}
 				if (path === ".agents/manifest.json") {
 					lines.push(
 						`conflict-fix ${path}: copy the incoming template manifest as the base (afol update preview --verbose), remove its managed_hashes object, keep your ownership.project-owned additions, rerun apply.`,
