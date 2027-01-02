@@ -241,7 +241,7 @@ function requireApplyContext(
 					guidance = `\n${buildNextStepLines(projectRoot, {
 						command: "update apply",
 						session,
-						tail: "--reason <why>",
+						tail: "--reason \"<why>\"",
 					}).join("\n")}`;
 				} else {
 					guidance =
