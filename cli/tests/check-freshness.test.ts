@@ -81,7 +81,7 @@ describe("check freshness detection", () => {
 	test("a script created during the task is noted as new", () => {
 		const { root, session } = setup("newfile");
 		writeFileSync(join(root, "check.sh"), "#!/bin/sh\nexit 0\n");
-		const run = runKernel(root, ["done", "T-01", "-x", "sh check.sh"]);
+		const run = runKernel(root, ["done", "T-01", "--session", session, "-x", "sh check.sh"]);
 		expect(run.status).toBe(0);
 		const ev = entries(root, session).find((e) => e.result === "passed");
 		const changed = ev?.check_changed_in_task as
@@ -98,7 +98,7 @@ describe("check freshness detection", () => {
 		const { root, session } = setup("oldfile");
 		writeFileSync(join(root, "check.sh"), "#!/bin/sh\nexit 0\n");
 		ageFile(join(root, "check.sh"));
-		const run = runKernel(root, ["done", "T-01", "-x", "sh check.sh"]);
+		const run = runKernel(root, ["done", "T-01", "--session", session, "-x", "sh check.sh"]);
 		expect(run.status).toBe(0);
 		const ev = entries(root, session).find((e) => e.result === "passed");
 		expect(ev?.check_changed_in_task).toBeUndefined();
@@ -110,7 +110,7 @@ describe("check freshness detection", () => {
 		ageFile(join(root, "check.sh"));
 		// simulate an edit during the task: rewrite content, fresh mtime
 		writeFileSync(join(root, "check.sh"), "#!/bin/sh\nexit 0 # edited\n");
-		const run = runKernel(root, ["done", "T-01", "-x", "sh check.sh"]);
+		const run = runKernel(root, ["done", "T-01", "--session", session, "-x", "sh check.sh"]);
 		expect(run.status).toBe(0);
 		const ev = entries(root, session).find((e) => e.result === "passed");
 		const changed = ev?.check_changed_in_task as
@@ -126,7 +126,7 @@ describe("check freshness detection", () => {
 			join(root, "runner.sh"),
 			"#!/bin/sh\npython3 inner.py\nexit 0\n",
 		);
-		const run = runKernel(root, ["done", "T-01", "-x", "sh runner.sh"]);
+		const run = runKernel(root, ["done", "T-01", "--session", session, "-x", "sh runner.sh"]);
 		expect(run.status).toBe(0);
 		const ev = entries(root, session).find((e) => e.result === "passed");
 		const changed = ev?.check_changed_in_task as
@@ -137,7 +137,7 @@ describe("check freshness detection", () => {
 
 	test("a command naming no file produces no note and no field", () => {
 		const { root, session } = setup("nofile");
-		const run = runKernel(root, ["done", "T-01", "-x", "bun --version"]);
+		const run = runKernel(root, ["done", "T-01", "--session", session, "-x", "bun --version"]);
 		expect(run.status).toBe(0);
 		const ev = entries(root, session).find((e) => e.result === "passed");
 		expect(ev?.check_changed_in_task).toBeUndefined();
@@ -150,6 +150,8 @@ describe("check freshness detection", () => {
 		const run = runKernel(root, [
 			"done",
 			"T-01",
+			"--session",
+			session,
 			"--test-shell",
 			"sh 'my dir/check.sh'",
 		]);
@@ -161,7 +163,7 @@ describe("check freshness detection", () => {
 	test("close prints the summary line with count and paths", () => {
 		const { root, session } = setup("closesum");
 		writeFileSync(join(root, "check.sh"), "#!/bin/sh\nexit 0\n");
-		runKernel(root, ["done", "T-01", "-x", "sh check.sh"]);
+		runKernel(root, ["done", "T-01", "--session", session, "-x", "sh check.sh"]);
 		const close = runKernel(root, [
 			"close",
 			"--session",
@@ -179,7 +181,7 @@ describe("check freshness detection", () => {
 		const { root, session } = setup("closeclean");
 		writeFileSync(join(root, "check.sh"), "#!/bin/sh\nexit 0\n");
 		ageFile(join(root, "check.sh"));
-		runKernel(root, ["done", "T-01", "-x", "sh check.sh"]);
+		runKernel(root, ["done", "T-01", "--session", session, "-x", "sh check.sh"]);
 		const close = runKernel(root, [
 			"close",
 			"--session",

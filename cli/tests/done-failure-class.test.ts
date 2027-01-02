@@ -74,7 +74,7 @@ describe("round-29 failure class recording", () => {
 	test("failed observed check records ran-and-failed class, exit code and duration", () => {
 		const { root, session } = setup("ranfail");
 		writeFileSync(join(root, "fail.js"), "process.exit(3)\n", "utf8");
-		const run = runKernel(root, ["done", "T-01", "-x", "bun fail.js"]);
+		const run = runKernel(root, ["done", "T-01", "--session", session, "-x", "bun fail.js"]);
 		expect(run.status).not.toBe(0);
 		const entries = evidenceEntries(root, session);
 		const failed = entries.find((e) => e.result === "failed");
@@ -89,13 +89,13 @@ describe("round-29 failure class recording", () => {
 	});
 
 	test("tail file holds last output lines, is git-ignored, message points there", () => {
-		const { root } = setup("tail");
+		const { root, session } = setup("tail");
 		writeFileSync(
 			join(root, "loud.js"),
 			"for (let i = 0; i < 100; i++) console.log(`line-${i}`);process.exit(1)\n",
 			"utf8",
 		);
-		const run = runKernel(root, ["done", "T-01", "-x", "bun loud.js"]);
+		const run = runKernel(root, ["done", "T-01", "--session", session, "-x", "bun loud.js"]);
 		expect(run.status).not.toBe(0);
 		const stderr = `${run.stdout ?? ""}${run.stderr ?? ""}`;
 		expect(stderr).toContain("verification-last-output.txt");
@@ -114,6 +114,8 @@ describe("round-29 failure class recording", () => {
 		const run = runKernel(root, [
 			"done",
 			"T-01",
+			"--session",
+			session,
 			"-x",
 			"definitely-not-a-real-cmd-xqz --whatever",
 		]);
@@ -134,6 +136,8 @@ describe("round-29 failure class recording", () => {
 		const run = runKernel(root, [
 			"done",
 			"T-01",
+			"--session",
+			session,
 			"--test-shell",
 			"X=1 bun ok.js",
 		]);
@@ -141,9 +145,9 @@ describe("round-29 failure class recording", () => {
 	});
 
 	test("real commands still pass and builtins are not refused", () => {
-		const { root } = setup("realok");
+		const { root, session } = setup("realok");
 		writeFileSync(join(root, "ok.js"), "process.exit(0)\n", "utf8");
-		const run = runKernel(root, ["done", "T-01", "-x", "bun ok.js"]);
+		const run = runKernel(root, ["done", "T-01", "--session", session, "-x", "bun ok.js"]);
 		expect(run.status).toBe(0);
 	});
 
@@ -152,6 +156,8 @@ describe("round-29 failure class recording", () => {
 		const run = runKernel(root, [
 			"done",
 			"T-01",
+			"--session",
+			session,
 			"-x",
 			"./missing-bin-xyz arg1",
 		]);
