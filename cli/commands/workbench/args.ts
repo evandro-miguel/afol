@@ -404,8 +404,14 @@ export function parseSessionTaskArgs(
 	if (!taskId && options.allowAutoTask) {
 		try {
 			taskId = selectSingleOpenTask(root, resolvedSession);
-		} catch {
-			taskId = "";
+		} catch (error) {
+			const lines = buildNextStepLines(root, {
+				command: commandName,
+				session: resolvedSession,
+			});
+			const message =
+				error instanceof Error ? error.message : String(error);
+			throw new Error(`${message}\n${lines.join("\n")}`);
 		}
 	}
 	if (!taskId) {
