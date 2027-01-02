@@ -486,3 +486,128 @@ describe("owner-upgrade-all", () => {
 		}
 	});
 });
+
+describe("owner-upgrade-all concurrency and failure safety", () => {
+	test("two simultaneous runs: one upgrade commit, one clear refusal", async () => {
+		const parent = mkdtempSync(join(tmpdir(), "oua-race-"));
+		try {
+			const proj = makeOldProject(parent, "racer");
+			const spawnRun = () =>
+				spawnSync("bun", [scriptPath, parent, "--afol", NEW_AFOL, "--apply"], {
+					cwd: parent,
+					encoding: "utf8",
+					env: { ...process.env, AFOL_TEST: "1" },
+					timeout: 180_000,
+				});
+			// start both as close together as spawnSync allows: use async spawn
+			const { spawn } = await import("node:child_process");
+			const runAsync = () =>
+				new Promise<string>((resolvePromise) => {
+					const child = spawn(
+						"bun",
+						[scriptPath, parent, "--afol", NEW_AFOL, "--apply"],
+						{ cwd: parent, env: { ...process.env, AFOL_TEST: "1" } },
+					);
+					let out = "";
+					child.stdout.on("data", (d) => (out += d));
+					child.stderr.on("data", (d) => (out += d));
+					child.on("close", () => resolvePromise(out));
+				});
+			const [out1, out2] = await Promise.all([runAsync(), runAsync()]);
+			const combined = `${out1}\n${out2}`;
+			expect(combined).toContain("another upgrade is running");
+			// exactly one upgrade commit beyond HEAD on the upgrade branch
+			const branches = (
+				spawnSync("git", ["branch", "--list", "afol-upgrade-*"], {
+					cwd: proj,
+					encoding: "utf8",
+				}).stdout ?? ""
+			).trim();
+			expect(branches).not.toBe("");
+			const head = (
+				spawnSync("git", ["rev-parse", "HEAD"], {
+					cwd: proj,
+					encoding: "utf8",
+				}).stdout ?? ""
+			).trim();
+			const count = (
+				spawnSync(
+					"git",
+					["rev-list", "--count", `${head}..afol-upgrade-${head.slice(0, 8)}`],
+					{ cwd: proj, encoding: "utf8" },
+				).stdout ?? ""
+			).trim();
+			expect(count).toBe("1");
+		} finally {
+			rmSync(parent, { recursive: true, force: true });
+		}
+	});
+
+	test("failure before commit removes the branch this run created", () => {
+		const parent = mkdtempSync(join(tmpdir(), "oua-fail-"));
+		try {
+			const proj = makeOldProject(parent, "fragile");
+			const headBefore = (
+				spawnSync("git", ["rev-parse", "HEAD"], {
+					cwd: proj,
+					encoding: "utf8",
+				}).stdout ?? ""
+			).trim();
+			const refsBefore = (
+				spawnSync("git", ["for-each-ref", "--format=%(refname)"], {
+					cwd: proj,
+					encoding: "utf8",
+				}).stdout ?? ""
+			).trim();
+			// a stub afol that fails on update apply, so the run dies mid-upgrade
+			const stub = join(parent, "stub-afol");
+			writeFileSync(
+				stub,
+				'#!/bin/bash\nif [ "$1" = "update" ]; then echo "stub: disk full"; exit 1; fi\nexec ' +
+					NEW_AFOL +
+					' "$@"\n',
+				"utf8",
+			);
+			spawnSync("chmod", ["+x", stub]);
+			const r = script([parent, "--afol", stub, "--apply"], parent);
+			expect(r.out).toMatch(/fragile/);
+			// the upgrade branch this run created must be gone
+			const refsAfter = (
+				spawnSync("git", ["for-each-ref", "--format=%(refname)"], {
+					cwd: proj,
+					encoding: "utf8",
+				}).stdout ?? ""
+			).trim();
+			expect(refsAfter).toBe(refsBefore);
+			const headAfter = (
+				spawnSync("git", ["rev-parse", "HEAD"], {
+					cwd: proj,
+					encoding: "utf8",
+				}).stdout ?? ""
+			).trim();
+			expect(headAfter).toBe(headBefore);
+			// no leftover lock either
+			expect(existsSync(join(proj, ".git", "afol-upgrade.lock"))).toBe(false);
+		} finally {
+			rmSync(parent, { recursive: true, force: true });
+		}
+	});
+
+	test("a lock whose pid is dead is taken over", () => {
+		const parent = mkdtempSync(join(tmpdir(), "oua-deadlock-"));
+		try {
+			makeOldProject(parent, "zombie");
+			const proj = join(parent, "zombie");
+			writeFileSync(
+				join(proj, ".git", "afol-upgrade.lock"),
+				"pid=999999 started=0\n",
+				"utf8",
+			);
+			const r = script([parent, "--afol", NEW_AFOL, "--apply"], parent);
+			expect(r.status).toBe(0);
+			expect(r.out).toMatch(/zombie.*upgraded/);
+		} finally {
+			rmSync(parent, { recursive: true, force: true });
+		}
+	});
+});

@@ -43,10 +43,12 @@ bun ~/afol-repo/scripts/owner-upgrade-all.ts ~/projects --afol ~/afol-repo/afol 
 Good: a table where every project says `upgraded` or `already current`, plus merge/discard lines.
 What it does per project: nothing is ever written to the branch you are on. Each upgrade happens in a temporary git worktree on a branch `afol-upgrade-<sha>`; the worktree is removed afterwards. Your branch stays byte for byte the same — the upgrade is a branch you can look at, merge, or throw away.
 
-- `needs you` means the apply could not finish cleanly; the project is exactly as before, and the line says why in plain words.
+- `needs you` means the apply could not finish cleanly; the branch this run created is removed again and the line says why in plain words. (A crash so hard the script itself dies can still loose dangling git objects — harmless garbage `git gc` cleans up, never lost work.)
 - Conflicts the upgrade can resolve itself are resolved by the printed paste block, which the script pastes for you.
 - Running it again changes nothing: finished projects are reported as `upgraded earlier`.
 - Stopping it halfway (Ctrl-C, crash) leaves each project either untouched or finished; rerun the same line and it picks up the rest.
+- Two runs at the same time in one project are impossible: the second one says `another upgrade is running here` and changes nothing. A lock left behind by a crashed run is taken over automatically.
+- Git hooks: upgrade commits run inside a git worktree, so your project's hooks apply exactly as in a normal commit. A hook that blocks the commit marks the project `needs you` instead of half-finishing.
 
 Total typed so far: **4 lines for all projects** (3 once the script is on main).
 

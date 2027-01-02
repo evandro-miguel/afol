@@ -14,6 +14,7 @@
 import { spawnSync } from "node:child_process";
 import {
 	existsSync,
+	writeFileSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
@@ -21,7 +22,7 @@ import {
 	rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 
 type Row = {
 	name: string;
@@ -58,6 +59,77 @@ function git(cwd: string, args: string[]): { status: number; out: string } {
 /** POSIX single-quote escaping; safe for spaces, accents and quotes. */
 function shq(value: string): string {
 	return `'${value.replaceAll("'", "'\\''")}'`;
+}
+
+function lockPathFor(dir: string): string {
+	const common = git(dir, ["rev-parse", "--git-common-dir"]).out.trim();
+	const base = common
+		? isAbsolute(common)
+			? common
+			: resolve(dir, common)
+		: join(dir, ".git");
+	return join(base, "afol-upgrade.lock");
+}
+
+function pidStartTime(pid: number): string {
+	try {
+		const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+		const afterComm = stat.slice(stat.lastIndexOf(")") + 2);
+		return afterComm.split(" ")[19] ?? "";
+	} catch {
+		return "";
+	}
+}
+
+function acquireLock(
+	dir: string,
+): { held: boolean; path: string; reason: string } {
+	const path = lockPathFor(dir);
+	const body = `pid=${process.pid} started=${pidStartTime(process.pid)}\n`;
+	for (let attempt = 0; attempt < 2; attempt += 1) {
+		try {
+			writeFileSync(path, body, { flag: "wx" });
+			return { held: true, path, reason: "" };
+		} catch {
+			// exists: read and decide
+		}
+		let pid = 0;
+		let started = "";
+		try {
+			const text = readFileSync(path, "utf8");
+			pid = Number((text.match(/pid=(\d+)/) ?? [])[1] ?? 0);
+			started = (text.match(/started=(\d+)/) ?? [])[1] ?? "";
+		} catch {
+			// unreadable: treat as live, refuse
+		}
+		const alive = pid > 0 && pidStartTime(pid) !== "" && pidStartTime(pid) === started;
+		if (alive) {
+			return {
+				held: false,
+				path,
+				reason: "another upgrade is running here (pid " + pid + ")",
+			};
+		}
+		// dead or stale: take over
+		try {
+			rmSync(path, { force: true });
+		} catch {
+			// retry loop handles
+		}
+	}
+	return {
+		held: false,
+		path,
+		reason: "another upgrade is running here",
+	};
+}
+
+function releaseLock(path: string): void {
+	try {
+		rmSync(path, { force: true });
+	} catch {
+		// best effort
+	}
 }
 
 function isGitRepo(dir: string): boolean {
@@ -203,6 +275,15 @@ function upgradeOne(name: string, dir: string, afol: string): Row {
 	base.mergeLine = `cd ${shq(dir)} && git merge --no-ff ${branch}`;
 	base.discardLine = `cd ${shq(dir)} && git branch -D ${branch}`;
 
+	const lock = acquireLock(dir);
+	if (!lock.held) {
+		base.status = "skip";
+		base.reason = lock.reason;
+		return finish();
+	}
+	let createdBranch = false;
+	let commitFinished = false;
+
 	const workParent = mkdtempSync(
 		join(tmpdir(), `oua-${name.replace(/[^A-Za-z0-9]/g, "_")}-`),
 	);
@@ -291,6 +372,8 @@ function upgradeOne(name: string, dir: string, afol: string): Row {
 			}
 		}
 
+		createdBranch = true;
+
 		const strictBefore = strictFailures(afol, worktree);
 
 		const created = run(
@@ -372,7 +455,7 @@ function upgradeOne(name: string, dir: string, afol: string): Row {
 		git(worktree, ["add", "-A"]);
 		const diff = git(worktree, ["diff", "--cached", "--quiet"]);
 		if (diff.status !== 0) {
-			git(worktree, [
+			const commit = git(worktree, [
 				"-c",
 				"user.email=afol-upgrade@local",
 				"-c",
@@ -381,7 +464,16 @@ function upgradeOne(name: string, dir: string, afol: string): Row {
 				"-qm",
 				"afol upgrade",
 			]);
+			if (commit.status !== 0) {
+				git(dir, ["worktree", "remove", "--force", worktree]);
+				git(dir, ["worktree", "prune"]);
+				base.status = "needs-you";
+				base.reason =
+					"the commit failed — a project git hook may have blocked it; nothing was written to your branch";
+				return finish();
+			}
 		}
+		commitFinished = true;
 		git(dir, ["worktree", "remove", "--force", worktree]);
 		git(dir, ["worktree", "prune"]);
 
@@ -390,6 +482,11 @@ function upgradeOne(name: string, dir: string, afol: string): Row {
 		return finish();
 	} finally {
 		rmSync(workParent, { recursive: true, force: true });
+		if (createdBranch && !commitFinished) {
+			git(dir, ["worktree", "prune"]);
+			git(dir, ["branch", "-D", branch]);
+		}
+		releaseLock(lock.path);
 	}
 }
 
@@ -555,6 +652,10 @@ function main(): number {
 	}
 	const upgraded = results.filter((row) => row.status === "upgraded");
 	if (upgraded.length > 0) {
+		console.log("");
+		console.log(
+			"note: upgrade commits run inside a git worktree, so your project's git hooks apply exactly as in a normal commit — a hook that blocks the commit marks the project needs-you instead.",
+		);
 		console.log("");
 		console.log("for each finished project — merge it, or throw it away:");
 		for (const row of upgraded) {
