@@ -222,7 +222,6 @@ export async function runNewCommand(
 					`hint: ${governance.resolutionHint.replace("<session>", created.session)}; next time waive in one step: afol n <theme> --no-spec-required --reason "<reason>"`,
 				);
 			}
-			lines.push(formatHintLine(nextCommand));
 			console.log(lines.join("\n"));
 		}
 		return 0;
