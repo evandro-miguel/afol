@@ -12,8 +12,40 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const scriptPath = `${process.cwd()}/scripts/owner-upgrade-all.ts`;
-const OLD_AFOL = "/tmp/r23oldafol/afol";
-const NEW_AFOL = "/tmp/r24baseafol/afol";
+
+/**
+ * The fixtures are real AFOL revisions extracted from this repository's own
+ * history, so the tests run anywhere the full history is present (CI clones
+ * with fetch-depth 0): 6861ca1 is the old installed revision the owner
+ * upgrades from, b2998db7 the release candidate upgraded to.
+ */
+function extractRevision(sha: string, dest: string): void {
+	mkdirSync(dest, { recursive: true });
+	const archive = spawnSync("git", ["archive", sha], {
+		cwd: process.cwd(),
+		encoding: "buffer",
+		maxBuffer: 64 * 1024 * 1024,
+	});
+	if (archive.status !== 0) {
+		throw new Error(`git archive ${sha} failed: ${archive.stderr}`);
+	}
+	const untar = spawnSync("tar", ["-x", "-C", dest], {
+		input: archive.stdout,
+		encoding: "buffer",
+		maxBuffer: 64 * 1024 * 1024,
+	});
+	if (untar.status !== 0) {
+		throw new Error(`tar extract ${sha} failed: ${untar.stderr}`);
+	}
+}
+
+const fixtureRoot = mkdtempSync(join(tmpdir(), "oua-fixtures-"));
+const oldDir = join(fixtureRoot, "old");
+const newDir = join(fixtureRoot, "new");
+extractRevision("6861ca1", oldDir);
+extractRevision("b2998db7", newDir);
+const OLD_AFOL = join(oldDir, "afol");
+const NEW_AFOL = join(newDir, "afol");
 
 function run(
 	args: string[],
@@ -633,27 +665,15 @@ describe("round-29 reviewer findings", () => {
 		const parent = mkdtempSync(join(tmpdir(), "oua-noexec-"));
 		try {
 			// break the extensionless wrapper: AFOL must launch through cli/main.ts
-			const probe = spawnSync(
-				"bash",
-				[
-					"-c",
-					"chmod -x /tmp/r24baseafol/afol 2>/dev/null; ls -l /tmp/r24baseafol/afol",
-				],
-				{ encoding: "utf8" },
-			);
-			void probe;
+			spawnSync("chmod", ["-x", NEW_AFOL], { encoding: "utf8" });
 			makeOldProject(parent, "noexecproj");
 			const r = script([parent, "--afol", NEW_AFOL, "--apply"], parent);
 			expect(r.status).toBe(0);
 			expect(r.out).toMatch(/noexecproj/);
 			expect(r.out).not.toContain("spawn failed");
-			spawnSync("bash", ["-c", "chmod +x /tmp/r24baseafol/afol"], {
-				encoding: "utf8",
-			});
+			spawnSync("chmod", ["+x", NEW_AFOL], { encoding: "utf8" });
 		} finally {
-			spawnSync("bash", ["-c", "chmod +x /tmp/r24baseafol/afol"], {
-				encoding: "utf8",
-			});
+			spawnSync("chmod", ["+x", NEW_AFOL], { encoding: "utf8" });
 			rmSync(parent, { recursive: true, force: true });
 		}
 	});
