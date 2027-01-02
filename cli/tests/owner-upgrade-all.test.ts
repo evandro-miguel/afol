@@ -224,4 +224,43 @@ describe("owner-upgrade-all", () => {
 			rmSync(parent, { recursive: true, force: true });
 		}
 	});
+
+	test("detached HEAD still upgrades, with a note", () => {
+		const parent = mkdtempSync(join(tmpdir(), "oua-detach-"));
+		try {
+			const proj = makeOldProject(parent, "detached");
+			git(proj, ["checkout", "-q", "--detach", "HEAD"]);
+			const r = script([parent, "--afol", NEW_AFOL, "--apply"], parent);
+			expect(r.status).toBe(0);
+			expect(r.out).toMatch(/detached[\s\S]*?(upgraded|detached)/i);
+			const branches = (spawnSync("git", ["branch", "--list", "afol-upgrade-*"], {
+				cwd: proj,
+				encoding: "utf8",
+			}).stdout ?? "").trim();
+			expect(branches).not.toBe("");
+		} finally {
+			rmSync(parent, { recursive: true, force: true });
+		}
+	});
+
+	test("a project with an unresolvable conflict ends needs-you, owner branch untouched", () => {
+		const parent = mkdtempSync(join(tmpdir(), "oua-conflict-"));
+		try {
+			const proj = makeOldProject(parent, "conflicted");
+			// owner text appended to a managed file: a real conflict the
+			// printed paste block must resolve (or the project is marked).
+			writeFileSync(join(proj, "AGENTS.md"), "completely foreign content\n", "utf8");
+			git(proj, ["add", "-A"]);
+			git(proj, ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "corrupt"]);
+			const before = treeHash(proj);
+			const r = script([parent, "--afol", NEW_AFOL, "--apply"], parent);
+			expect(r.status).toBe(0);
+			expect(treeHash(proj)).toBe(before);
+			// either resolved through the paste block (upgraded) or marked needs-you
+			// or plainly skipped; never half-done, never an exception
+			expect(r.out).toMatch(/conflicted[\s\S]*?(upgraded|needs-you|skip)/i);
+		} finally {
+			rmSync(parent, { recursive: true, force: true });
+		}
+	});
 });

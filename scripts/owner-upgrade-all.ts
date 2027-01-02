@@ -360,6 +360,15 @@ function main(): number {
 		const short = state.head.slice(0, 8);
 		row.mergeLine = `cd '${dir}' && git merge afol-upgrade-${short}`;
 		row.discardLine = `cd '${dir}' && git branch -D afol-upgrade-${short}`;
+		const upgradeBranch = `afol-upgrade-${short}`;
+		const branchSha =
+			git(dir, ["rev-parse", "--verify", "-q", upgradeBranch]).out.trim().split("\n")[0] ?? "";
+		if (branchSha && branchSha !== state.head) {
+			row.status = "upgraded";
+			row.reason = "upgrade branch finished in an earlier run — merge or discard it";
+			rows.push(row);
+			continue;
+		}
 		if (check.writes === 0 && check.conflicts === 0) {
 			row.status = "already-current";
 			row.reason = `nothing to write (revision ${check.revision})`;
@@ -385,6 +394,8 @@ function main(): number {
 			console.log(`${row.name}: ready — ${row.reason}`);
 		} else if (row.status === "already-current") {
 			console.log(`${row.name}: already current — ${row.reason}`);
+		} else if (row.status === "upgraded") {
+			console.log(`${row.name}: upgraded earlier — ${row.reason}`);
 		} else {
 			console.log(`${row.name}: skip, because ${row.reason}`);
 		}
