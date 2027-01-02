@@ -1,4 +1,7 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { findUnquotedShellOperator } from "../../core/command-line";
+import { resolveProjectPaths } from "../../services/project/paths";
 import type { NewWorkstreamMetadata } from "../../services/workbench/lifecycle";
 import { selectSingleOpenTask } from "../../services/workbench/lifecycle";
 import {
@@ -204,7 +207,9 @@ export function parseNewArgs(args: string[]): NewCommandArgs {
 		}
 		if (arg === "--reason") {
 			if (!value) {
-				throw new Error("Missing value for --reason in new.");
+				throw new Error(
+					'Missing value for --reason in new.\nnext: afol new "<put your theme here>" -t "T-01 <put your task here>" --no-spec-required --reason "<put your reason here>"',
+				);
 			}
 			metadata.noSpecRequiredReason = value;
 			index += 1;
@@ -212,7 +217,9 @@ export function parseNewArgs(args: string[]): NewCommandArgs {
 		}
 		if (arg === "--task") {
 			if (!value) {
-				throw new Error("Missing value for --task in new.");
+				throw new Error(
+					'Missing value for --task in new.\nnext: afol new "<put your theme here>" -t "T-01 <put your task here>" --no-spec-required --reason "<put your reason here>"',
+				);
 			}
 			metadata.task ??= value;
 			metadata.tasks ??= [];
@@ -224,7 +231,7 @@ export function parseNewArgs(args: string[]): NewCommandArgs {
 	}
 	if (!theme || theme === "--help" || theme === "-h") {
 		throw new Error(
-			'Missing theme for new workstream.\nnext: afol new "<theme>" -t "T-01 <task>" --no-spec-required --reason "<why>"',
+			'Missing theme for new workstream.\nnext: afol new "<put your theme here>" -t "T-01 <put your task here>" --no-spec-required --reason "<put your reason here>"',
 		);
 	}
 	if (rest.length > 0) {
@@ -396,7 +403,14 @@ export function parseSessionTaskArgs(
 		if (arg === "--task-id") {
 			const value = args[i + 1];
 			if (!value) {
-				throw new Error(`Missing value for --task-id in ${commandName}.`);
+				let hint = "";
+			try {
+				const resolved = resolveSessionDetailed(root, session, commandName);
+				hint = `\nnext: afol ${commandName} --session ${resolved.session} --task-id T-01`;
+			} catch {
+				hint = "";
+			}
+			throw new Error(`Missing value for --task-id in ${commandName}.${hint}`);
 			}
 			taskId = value;
 			i += 1;
@@ -901,7 +915,7 @@ export function parseDoneArgs(args: string[], root: string): DoneArgs {
 	].some(isNoopExecutionCommand);
 	if (noop) {
 		throw new DoneArgumentError(
-			`Verification is a shell no-op and cannot authorize done. Use afol d ${taskIds[0]} -x "<cmd>".`,
+			`Verification is a shell no-op and cannot authorize done.\nnext: afol done -S ${doneResolution.session} -T ${taskIds[0]} -x "<put your real verification command here>"`,
 		);
 	}
 	return {

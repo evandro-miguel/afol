@@ -1417,9 +1417,9 @@ export function declaredEvidenceCompletionCommand(
 	const trimmed = command?.trim();
 	if (trimmed) {
 		const escaped = trimmed.replace(/(["\\$`])/g, "\\$1");
-		return `afol d -S ${session} ${taskId} -x "${escaped}"`;
+		return `afol done -S ${session} -T ${taskId} -x "${escaped}"`;
 	}
-	return `afol d -S ${session} ${taskId} -x "<cmd>" (replace <cmd> with the real check)`;
+	return `afol done -S ${session} -T ${taskId} -x "<put your real verification command here>"`;
 }
 
 /**

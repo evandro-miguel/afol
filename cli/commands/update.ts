@@ -72,6 +72,7 @@ function resolveImplicitSession(root: string): { session: string } | null {
 		allowGlobalFallback: defaultAllowGlobalFallback(),
 	});
 }
+
 import {
 	backupPath as makeBackupPath,
 	normalizeHash,
@@ -213,7 +214,9 @@ function parseUpdateArgs(values: string[]): ParsedUpdateArgs {
 			index += 1;
 			continue;
 		}
-		throw new Error(`Unknown update argument: ${value}`);
+		throw new Error(
+			`Unknown update argument: ${value}\nnext: afol update check`,
+		);
 	}
 
 	return parsed;
@@ -234,18 +237,17 @@ function requireApplyContext(
 		let guidance = "";
 		if (projectRoot) {
 			try {
-				const resolved =
-					resolveImplicitSession(projectRoot)?.session ?? "";
+				const resolved = resolveImplicitSession(projectRoot)?.session ?? "";
 				const session = args.session.trim() || resolved;
 				if (session) {
 					guidance = `\n${buildNextStepLines(projectRoot, {
 						command: "update apply",
 						session,
-						tail: "--reason \"<why>\"",
+						tail: '--reason "<why>"',
 					}).join("\n")}`;
 				} else {
 					guidance =
-						"\nnext: afol new \"<theme>\" -t \"T-01 <task>\" --no-spec-required --reason \"<why>\"";
+						'\nnext: afol new "<theme>" -t "T-01 <task>" --no-spec-required --reason "<why>"';
 				}
 			} catch {
 				guidance = "";

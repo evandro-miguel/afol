@@ -227,3 +227,14 @@ export function listAllTaskRows(root: string, session: string): TaskRef[] {
 	}
 	return rows;
 }
+
+/**
+ * The canonical done template: a marked template, never pasteable as-is.
+ * The placeholder is said in words so nobody mistakes it for a real command.
+ */
+export function doneVerificationTemplate(
+	session: string,
+	taskId: string,
+): string {
+	return `afol done -S ${session} -T ${taskId} -x "<put your real verification command here>"`;
+}

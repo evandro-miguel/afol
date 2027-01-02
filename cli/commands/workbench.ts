@@ -277,14 +277,28 @@ export async function runStartCommand(
 			runtime,
 			ledgerWarnings,
 		);
-		const lifecycleWarnings =
-			parsed.taskIds.length === 1
-				? startTask(root, parsed, observedRuntime)
-				: startTasks(
-						root,
-						{ session: parsed.session, taskIds: parsed.taskIds },
-						observedRuntime,
-					);
+		let lifecycleWarnings: string[];
+		try {
+			lifecycleWarnings =
+				parsed.taskIds.length === 1
+					? startTask(root, parsed, observedRuntime)
+					: startTasks(
+							root,
+							{ session: parsed.session, taskIds: parsed.taskIds },
+							observedRuntime,
+						);
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			const already = message.match(
+				/Invalid task transition for (T-\d+): in_progress -> in_progress/,
+			);
+			if (already) {
+				throw new Error(
+					`Task ${already[1]} is already in progress in session ${parsed.session} — do not run start again; continue the work.\nnext: afol done -S ${parsed.session} -T ${already[1]} -x "<put your real verification command here>"`,
+				);
+			}
+			throw error;
+		}
 		const warnings = [...lifecycleWarnings, ...ledgerWarnings];
 		const warningCodes = eventLedgerNearLimitWarningCodes(warnings);
 		const warningCodeFields =
