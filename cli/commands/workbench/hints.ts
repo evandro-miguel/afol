@@ -48,7 +48,7 @@ export function nextCommandHint(
 				const escaped = command.replace(/(["\\$`])/g, "\\$1");
 				return `afol d ${taskId(ctx)} -x "${escaped}"`;
 			}
-			return `afol d ${taskId(ctx)} -x "<cmd>" (replace <cmd> with the real check)`;
+			return `afol d ${taskId(ctx)} -x "<put your real verification command here>"`;
 		}
 		case "done":
 			return "afol c";
@@ -56,7 +56,7 @@ export function nextCommandHint(
 		case "quick-task":
 			return "afol s";
 		case "log":
-			return `afol d ${taskId(ctx)} -x "<cmd>"`;
+			return `afol d ${taskId(ctx)} -x "<put your real verification command here>"`;
 		case "session-show":
 			return `afol session show --session ${sessionId(ctx)}`;
 	}
@@ -66,15 +66,16 @@ export function repairHintForStep(
 	step: LifecycleStep,
 	ctx: WorkbenchHintContext = {},
 ): string {
+	const session = ctx.session ? ` -S ${ctx.session}` : "";
 	switch (step) {
 		case "new":
 			return "afol n <theme> [-F <F-id>] [-P <spec-id>] [-t <summary>]";
 		case "start":
-			return `afol st ${taskId(ctx)}`;
+			return `afol st${session} ${taskId(ctx)}`;
 		case "evidence":
-			return `afol e ${taskId(ctx)} -c "<cmd>" -o passed`;
+			return `afol e${session} ${taskId(ctx)} -c "<put your real verification command here>" -o passed`;
 		case "done":
-			return `afol d ${taskId(ctx)} -x "<cmd>"`;
+			return `afol d${session} ${taskId(ctx)} -x "<put your real verification command here>"`;
 		case "close":
 			return "afol c";
 		case "log":

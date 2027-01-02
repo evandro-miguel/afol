@@ -945,7 +945,7 @@ describe("workbench lifecycle service", () => {
 				action: "workbench.new",
 			});
 			expect((missingEnvelope.error as Record<string, unknown>).message).toBe(
-				"Missing theme for new workstream.",
+				"Missing theme for new workstream.\nnext: afol new \"<put your theme here>\" -t \"T-01 <put your task here>\" --no-spec-required --reason \"<put your reason here>\"",
 			);
 		} finally {
 			rmSync(root, { recursive: true, force: true });
@@ -2270,7 +2270,7 @@ describe("workbench lifecycle service", () => {
 				`afol d -S ${created.session} T-01 -x`,
 			);
 			expect((proc.stdout as string).length).toBeLessThan(200);
-			expect(proc.stdout as string).toContain('hint="afol d T-01 -x');
+			expect(proc.stdout as string).toContain('hint="afol d -S ');
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
@@ -2625,7 +2625,7 @@ describe("workbench lifecycle service", () => {
 				`afol d -S ${created.session} T-01 -x`,
 			);
 			expect((proc.stdout as string).length).toBeLessThan(200);
-			expect(proc.stdout as string).toContain('hint="afol d T-01 -x');
+			expect(proc.stdout as string).toContain('hint="afol d -S ');
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
@@ -2864,7 +2864,7 @@ describe("workbench lifecycle service", () => {
 
 			expect(() =>
 				doneTask(root, { session: created.session, taskId: "T-01" }),
-			).toThrow("authorization must be observed with exit_code 0");
+			).toThrow("requires passed evidence observed with exit_code 0");
 			expect(readFileSync(created.taskPath, "utf8")).toContain(
 				"| T-01 | pending | worker |",
 			);
@@ -6873,8 +6873,8 @@ describe("task completion authorization and transitions", () => {
 				`afol d -S ${created.session} T-01..T-03 -x`,
 			);
 			expect(renderedOutput).toContain("tasks done: 3 (T-01..T-03)");
-			// Cap raised from 160: the mandated session-end close/commit hint adds one line.
-			expect(Buffer.byteLength(renderedOutput, "utf8")).toBeLessThan(260);
+			// Cap raised from 260: the worded verification placeholder lengthens the mandated done hint.
+			expect(Buffer.byteLength(renderedOutput, "utf8")).toBeLessThan(310);
 		} finally {
 			console.log = originalLog;
 			rmSync(root, { recursive: true, force: true });
@@ -7694,7 +7694,7 @@ describe("task completion authorization and transitions", () => {
 			});
 			expect(() =>
 				doneTask(root, { session: created.session, taskId: "T-01" }),
-			).toThrow("authorization must be observed with exit_code 0");
+			).toThrow("requires passed evidence observed with exit_code 0");
 
 			const observed = recordObservedSuccess(root, {
 				session: created.session,
