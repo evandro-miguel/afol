@@ -3,11 +3,12 @@ import {
 	existsSync,
 	lstatSync,
 	mkdirSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
 	statSync,
 } from "node:fs";
-import { dirname } from "node:path";
+import { basename, dirname, join } from "node:path";
 import {
 	envelopeErr,
 	envelopeOk,
@@ -19,7 +20,11 @@ import {
 	type OperationContext,
 	requiresApproval,
 } from "../core/operation-context";
-import { atomicWriteBytes, atomicWriteText } from "../services/io/atomic";
+import {
+	atomicWriteBytes,
+	atomicWriteText,
+	isAfolAtomicTempName,
+} from "../services/io/atomic";
 import {
 	syncDirectoryDurablyIfSupported,
 	syncFileDurably,
@@ -874,6 +879,41 @@ function assertTerminalOutcome(
 	}
 }
 
+/**
+ * Removes temporary files AFOL itself created for the batch targets and
+ * never renamed into place because the process died. Matches the exact
+ * atomic-write name pattern per target file — never a wide `*.tmp`.
+ */
+function removeAfolTempLeftovers(absolutePaths: string[]): void {
+	const byDir = new Map<string, Set<string>>();
+	for (const absolutePath of absolutePaths) {
+		const dir = dirname(absolutePath);
+		const names = byDir.get(dir) ?? new Set<string>();
+		names.add(basename(absolutePath));
+		byDir.set(dir, names);
+	}
+	for (const [dir, names] of byDir) {
+		let entries: string[] = [];
+		try {
+			entries = readdirSync(dir);
+		} catch {
+			continue;
+		}
+		for (const entry of entries) {
+			for (const name of names) {
+				if (!isAfolAtomicTempName(name, entry)) {
+					continue;
+				}
+				try {
+					rmSync(join(dir, entry), { force: true });
+				} catch {
+					// A leftover temp file never blocks recovery.
+				}
+			}
+		}
+	}
+}
+
 function recoverInterruptedUpdateBatches(
 	projectRoot: string,
 	requestedBatch?: string,
@@ -1057,6 +1097,7 @@ function recoverInterruptedUpdateBatches(
 							status: "rolled_back" as const,
 						})),
 					);
+					removeAfolTempLeftovers(planned.map((entry) => entry.absolutePath));
 				},
 			);
 		}
@@ -1545,6 +1586,7 @@ export async function runUpdateCommand(
 					io.stdout(
 						formatUpdateCheck(result, command, {
 							verbose: parsedArgs.verbose,
+							projectRoot,
 						}).trimEnd(),
 					);
 				}
@@ -1562,6 +1604,7 @@ export async function runUpdateCommand(
 					io.stdout(
 						formatUpdateCheck(result, "apply", {
 							verbose: parsedArgs.verbose,
+							projectRoot,
 						}).trimEnd(),
 					);
 				}
@@ -1574,6 +1617,7 @@ export async function runUpdateCommand(
 					io.stdout(
 						formatUpdateCheck(result, "apply", {
 							verbose: parsedArgs.verbose,
+							projectRoot,
 						}).trimEnd(),
 					);
 				}
