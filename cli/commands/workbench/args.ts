@@ -71,7 +71,10 @@ function resolveTaskWithGuidance(
 	throw new Error(`Missing --task-id for ${commandName}.\n${lines.join("\n")}`);
 }
 
-import { isNoopExecutionCommand } from "../../services/workbench/verify";
+import {
+	isNoopExecutionCommand,
+	unresolvableCommandWord,
+} from "../../services/workbench/verify";
 import { type FlagDef, parseFlagSpec } from "../flag-spec";
 import type {
 	CloseArgs,
@@ -924,6 +927,18 @@ export function parseDoneArgs(args: string[], root: string): DoneArgs {
 		throw new DoneArgumentError(
 			`Verification is a shell no-op and cannot authorize done.\nnext: afol done -S ${doneResolution.session} -T ${taskIds[0]} -x "<put your real verification command here>"`,
 		);
+	}
+	const allCommands = [
+		...parsed.testCommands,
+		...(parsed.testShellCommand ? [parsed.testShellCommand] : []),
+	];
+	for (const command of allCommands) {
+		const word = unresolvableCommandWord(command, root);
+		if (word) {
+			throw new DoneArgumentError(
+				`not a command: ${word} — the first word of a verification must be a real command, a shell builtin, or an existing path.\nnext: afol done -S ${doneResolution.session} -T ${taskIds[0]} -x "<put your real verification command here>"`,
+			);
+		}
 	}
 	return {
 		session: doneResolution.session,

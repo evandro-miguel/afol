@@ -200,6 +200,8 @@ export function parseEvidenceEntries(text: string): EvidenceEntry[] {
 				}
 				if (typeof parsed.command_digest === "string")
 					entry.command_digest = parsed.command_digest;
+				if (typeof parsed.failure_class === "string")
+					entry.failure_class = parsed.failure_class;
 				if (
 					Array.isArray(parsed.warnings) &&
 					parsed.warnings.every((warning) => typeof warning === "string")

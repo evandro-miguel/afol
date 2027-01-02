@@ -119,7 +119,32 @@ export type ObservedVerificationResult = {
 	signal?: string;
 	/** True when the runner output proves zero tests ran; never carries output text. */
 	zeroTestsRun?: boolean;
+	/** errno style code when the child could not start (ENOENT, EACCES, ...). */
+	spawnErrorCode?: string;
+	/**
+	 * Last lines of child output. Internal handoff only: never written to
+	 * events, evidence or any tracked file; the done flow writes it to a
+	 * git-ignored file under .afol/tmp and points the error line there.
+	 */
+	outputTail?: string;
 };
+
+/** Classify how an observed verification failed, for evidence records. */
+export function verificationFailureClass(
+	result: ObservedVerificationResult,
+	mode: "argv" | "shell",
+): string | null {
+	if (result.status === "passed") return null;
+	if (result.status === "timed_out") return "timeout";
+	if (result.status === "spawn_failed") {
+		if (result.spawnErrorCode === "ENOENT") {
+			return mode === "argv" ? "command not found" : "could not start";
+		}
+		if (result.spawnErrorCode === "EACCES") return "not executable";
+		return "could not start";
+	}
+	return "ran and failed";
+}
 
 export type RunVerificationAsyncOptions = {
 	timeoutMs?: number;
@@ -253,11 +278,14 @@ export function runVerificationAsync(
 		options.signal?.addEventListener("abort", abortHandler, { once: true });
 		const timeout = setTimeout(() => terminate("timed_out"), timeoutMs);
 		timeout.unref();
-		child.once("error", () => {
+		child.once("error", (error) => {
+			const code = (error as NodeJS.ErrnoException).code;
 			finish({
 				exitCode: 1,
 				status: forcedStatus ?? "spawn_failed",
 				durationMs: durationMs(),
+				...(code ? { spawnErrorCode: code as string } : {}),
+				outputTail,
 			});
 		});
 		child.once("close", (code, signal) => {
@@ -278,6 +306,7 @@ export function runVerificationAsync(
 				...(status === "passed" && detectZeroTestRun(outputTail)
 					? { zeroTestsRun: true }
 					: {}),
+					outputTail,
 			});
 		});
 	});

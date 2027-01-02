@@ -1,3 +1,5 @@
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { findUnquotedShellOperator } from "../core/command-line";
 import { envelopeErr, envelopeOk, stringifyEnvelope } from "../core/envelope";
 import {
@@ -97,10 +99,61 @@ import { writeJsonError } from "./workbench/shared";
 import type { DoneArgs, VerificationSpec } from "./workbench/types";
 import {
 	type ObservedVerificationStatus,
+	type ObservedVerificationResult,
 	resolveRequiredSpecCheck,
 	resolveSession,
 	runVerificationAsync,
+	verificationFailureClass,
 } from "./workbench/verify";
+
+
+const VERIFICATION_TMP_IGNORE_RULE = ".afol/tmp/";
+
+function ensureAfolTmpIgnored(root: string): void {
+	try {
+		const gitignorePath = join(root, ".gitignore");
+		let content = "";
+		try {
+			content = readFileSync(gitignorePath, "utf8");
+		} catch {
+			// missing file is fine
+		}
+		const lines = content.split("\n").map((line) => line.trim());
+		if (lines.includes(VERIFICATION_TMP_IGNORE_RULE)) return;
+		if (lines.includes(".afol/tmp")) return;
+		const next =
+			(content.endsWith("\n") || content.length === 0
+				? content
+				: `${content}\n`) + `${VERIFICATION_TMP_IGNORE_RULE}\n`;
+		writeFileSync(gitignorePath, next, "utf8");
+	} catch {
+		// ignore mutation is best-effort; the tail file is still written
+	}
+}
+
+/**
+ * Persist the last lines of a failed verification under .afol/tmp (git-ignored,
+ * overwritten each run) so the error line can point there without output ever
+ * entering events, evidence or tracked files. Returns the project-relative path.
+ */
+function writeVerificationOutputTail(
+	root: string,
+	verification: ObservedVerificationResult,
+): string | null {
+	if (verification.status === "passed" || !verification.outputTail) return null;
+	try {
+		ensureAfolTmpIgnored(root);
+		const rel = ".afol/tmp/verification-last-output.txt";
+		const target = join(root, rel);
+		mkdirSync(dirname(target), { recursive: true });
+		const lines = verification.outputTail.split("\n");
+		const tail = lines.slice(Math.max(0, lines.length - 40)).join("\n");
+		writeFileSync(target, tail, "utf8");
+		return rel;
+	} catch {
+		return null;
+	}
+}
 
 function assertWorkbenchMutationAllowed(
 	ctx: OperationContext,
@@ -1062,6 +1115,7 @@ type DoneVerificationFacts = {
 	cwd: string;
 	shell: boolean;
 	command: string;
+	outputTailPath?: string;
 };
 
 type DoneLockedFailure = {
@@ -1141,7 +1195,9 @@ function formatDoneVerificationFailure(facts: DoneVerificationFacts): string {
 	const signal = facts.signal ? ` signal=${facts.signal}` : "";
 	const lines = [
 		`${facts.route} failed: exit=${facts.exitCode} status=${facts.status}${signal} cwd=${facts.cwd} shell=${facts.shell ? "yes" : "no"}`,
-		`output hidden; run it yourself to see it: ${facts.command}`,
+		facts.outputTailPath
+			? `last output lines saved to ${facts.outputTailPath} (git-ignored, overwritten each run); output never enters evidence or events. full output: run it yourself: ${facts.command}`
+			: `output hidden; run it yourself to see it: ${facts.command}`,
 	];
 	if (!facts.shell && argvShellMisuseLikely(facts.command)) {
 		lines.push(
@@ -1485,6 +1541,17 @@ async function executeDoneLocked(
 					command,
 					exitCode: verification.exitCode,
 					...(verification.signal ? { signal: verification.signal } : {}),
+					...(verificationFailureClass(
+						verification,
+						verificationSpec.mode ?? "argv",
+					)
+						? {
+								failureClass: verificationFailureClass(
+									verification,
+									verificationSpec.mode ?? "argv",
+								) as string,
+							}
+						: {}),
 					...(parsed.artifact ? { artifact: parsed.artifact } : {}),
 					...(parsed.note ? { note: parsed.note } : {}),
 					...{
@@ -1498,13 +1565,17 @@ async function executeDoneLocked(
 				{ fencingCheck: lease.assertOwned },
 			);
 			if (verification.status !== "passed") {
-				const facts = doneVerificationFacts(
-					root,
-					"--test",
-					verificationSpec,
-					command,
-					verification,
-				);
+				const tailPath = writeVerificationOutputTail(root, verification);
+				const facts = {
+					...doneVerificationFacts(
+						root,
+						"--test",
+						verificationSpec,
+						command,
+						verification,
+					),
+					...(tailPath ? { outputTailPath: tailPath } : {}),
+				};
 				return {
 					ok: false,
 					message: formatDoneVerificationFailure(facts),
@@ -1555,6 +1626,14 @@ async function executeDoneLocked(
 					command: parsed.testShellCommand,
 					exitCode: verification.exitCode,
 					...(verification.signal ? { signal: verification.signal } : {}),
+					...(verificationFailureClass(verification, "shell")
+						? {
+								failureClass: verificationFailureClass(
+									verification,
+									"shell",
+								) as string,
+							}
+						: {}),
 					...(parsed.artifact ? { artifact: parsed.artifact } : {}),
 					...(parsed.note ? { note: parsed.note } : {}),
 					...{
@@ -1568,13 +1647,17 @@ async function executeDoneLocked(
 				{ fencingCheck: lease.assertOwned },
 			);
 			if (verification.status !== "passed") {
-				const facts = doneVerificationFacts(
-					root,
-					"--test-shell",
-					{ mode: "shell", command: parsed.testShellCommand },
-					parsed.testShellCommand,
-					verification,
-				);
+				const tailPath = writeVerificationOutputTail(root, verification);
+				const facts = {
+					...doneVerificationFacts(
+						root,
+						"--test-shell",
+						{ mode: "shell", command: parsed.testShellCommand },
+						parsed.testShellCommand,
+						verification,
+					),
+					...(tailPath ? { outputTailPath: tailPath } : {}),
+				};
 				return {
 					ok: false,
 					message: formatDoneVerificationFailure(facts),
@@ -1760,6 +1843,17 @@ async function runDoneBatch(
 						command,
 						exitCode: (observed as NonNullable<typeof observed>).exitCode,
 						approvalContext: ctx,
+						...(verificationFailureClass(
+							observed as NonNullable<typeof observed>,
+							verification.mode ?? "argv",
+						)
+							? {
+									failureClass: verificationFailureClass(
+										observed as NonNullable<typeof observed>,
+										verification.mode ?? "argv",
+									) as string,
+								}
+							: {}),
 						...((observed as NonNullable<typeof observed>).signal
 							? { signal: (observed as NonNullable<typeof observed>).signal }
 							: {}),
@@ -1780,13 +1874,17 @@ async function runDoneBatch(
 			}
 			const executedRun = observed as NonNullable<typeof observed>;
 			if (!batchReusable && executedRun.status !== "passed") {
-				const verificationFacts = doneVerificationFacts(
-					root,
-					parsed.testShellCommand ? "--test-shell" : "--test",
-					verification,
-					command,
-					executedRun,
-				);
+				const batchTailPath = writeVerificationOutputTail(root, executedRun);
+				const verificationFacts = {
+					...doneVerificationFacts(
+						root,
+						parsed.testShellCommand ? "--test-shell" : "--test",
+						verification,
+						command,
+						executedRun,
+					),
+					...(batchTailPath ? { outputTailPath: batchTailPath } : {}),
+				};
 				if (parsed.json) {
 					output.stdout(
 						stringifyEnvelope({

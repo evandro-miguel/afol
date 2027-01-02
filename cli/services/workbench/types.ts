@@ -40,6 +40,7 @@ export type EvidenceEntry = {
 	verification_status?: VerificationRunStatus;
 	duration_ms?: number;
 	command_digest?: string;
+	failure_class?: string;
 	warnings?: string[];
 	worktree?: {
 		head: string;

@@ -202,6 +202,11 @@ next: ${recoveryCommand}`,
 export type RecordEvidenceInput = WorkbenchTaskRef & {
 	command: string;
 	result: string;
+	/**
+	 * How an observed verification failed (timeout, command not found, ...).
+	 * Never output text — output can carry secrets and stays out of evidence.
+	 */
+	failureClass?: string;
 	exitCode?: number;
 	signal?: string;
 	artifact?: string;
@@ -1941,6 +1946,7 @@ export function recordEvidence(
 						command_digest: verificationCommandDigest(sanitizedCommand),
 					}
 				: {}),
+			...(input.failureClass ? { failure_class: input.failureClass } : {}),
 		};
 		if (provenance === "observed" && input.exitCode === 0) {
 			const worktree = captureEvidenceWorktree(root);

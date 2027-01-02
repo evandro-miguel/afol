@@ -1433,3 +1433,58 @@ export function declaredEvidenceCompletionNote(
 ): string {
 	return `evidence is declared, not observed: kept as a note, it does not complete ${taskId}; AFOL must run the check itself: ${declaredEvidenceCompletionCommand(session, taskId, command)}`;
 }
+
+const SHELL_BUILTINS_AND_KEYWORDS = new Set([
+	"if", "then", "else", "elif", "fi", "for", "while", "until", "do", "done",
+	"case", "esac", "in", "function", "select", "time", "coproc",
+	"cd", "echo", "exit", "export", "pwd", "readonly", "set", "shift", "test",
+	"umask", "wait", "eval", "exec", "trap", "type", "hash", "command",
+	"builtin", "local", "return", "break", "continue", "source", "declare",
+	"typeset", "let", "mapfile", "read", "printf", "unset", "shopt", "pushd",
+	"popd", "dirs", "jobs", "fg", "bg", "kill", "getopts", "true", "false",
+	"alias", "unalias", "enable", "help", "logout", "suspend", "ulimit",
+	"caller", "disown", "fc", "history", "compgen", "complete", "compopt",
+	".", ":", "[", "[[",
+]);
+
+function pathLookup(word: string, env: NodeJS.ProcessEnv): boolean {
+	const pathEnv = env.PATH ?? "";
+	for (const dir of pathEnv.split(":")) {
+		if (!dir) continue;
+		try {
+			if (statSync(`${dir}/${word}`).isFile()) return true;
+		} catch {
+			// keep looking
+		}
+	}
+	return false;
+}
+
+/**
+ * Decided pre-execution rule: the first word of a verification command must
+ * be able to exist. Lines starting with an assignment, a parenthesis, a
+ * brace, "!" or a quote skip the rule entirely and run as today.
+ * Returns the offending word when the command cannot exist, null otherwise.
+ */
+export function unresolvableCommandWord(
+	command: string,
+	root: string,
+	env: NodeJS.ProcessEnv = process.env,
+): string | null {
+	const trimmed = command.trimStart();
+	if (trimmed.length === 0) return null;
+	const first = trimmed[0] ?? "";
+	if (first === "(" || first === "{" || first === "!" || first === '"' || first === "'") {
+		return null;
+	}
+	if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(trimmed)) return null;
+	const word = (trimmed.split(/\s+/)[0] ?? "").trim();
+	if (!word) return null;
+	if (SHELL_BUILTINS_AND_KEYWORDS.has(word)) return null;
+	if (word.includes("/")) {
+		const full = word.startsWith("/") ? word : join(root, word);
+		return existsSync(full) ? null : word;
+	}
+	if (pathLookup(word, env)) return null;
+	return word;
+}
