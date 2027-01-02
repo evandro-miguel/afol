@@ -57,7 +57,7 @@ Total typed so far: **4 lines for all projects** (3 once the script is on main).
 For each `upgraded` project the script printed its own lines with the real path filled in — copy them exactly as printed, including the quotes (they survive spaces and accents). They look like this:
 
 ```bash
-cd '/home/you/projects/<name>' && git merge --no-ff afol-upgrade-<sha>
+cd ~/projects/<name> && git merge --no-ff afol-upgrade-<sha>
 ```
 
 Paste the merge line to keep the upgrade (one per project you want; only these count as extra lines).
@@ -69,7 +69,7 @@ To throw an upgrade away instead, paste the discard line (`git branch -D ...`). 
 Because the merge line always uses `--no-ff`, undo is always the same form — a revert, never a reset. It touches only tracked files; your ignored files (`.env`, databases, caches) and uncommitted work are never deleted.
 
 ```bash
-cd '/home/you/projects/<name>' && git revert -m 1 --no-edit HEAD
+cd ~/projects/<name> && git revert -m 1 --no-edit HEAD
 ```
 
 The script prints this line per project, ready to paste. It works when run right after the merge, while the merge commit is still the newest one. If you committed other work after the merge, find the merge commit with `git log --oneline` and run `git revert -m 1 --no-edit <that sha>` instead — same form, different sha.
