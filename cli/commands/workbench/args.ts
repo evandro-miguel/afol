@@ -404,13 +404,15 @@ export function parseSessionTaskArgs(
 			const value = args[i + 1];
 			if (!value) {
 				let hint = "";
-			try {
-				const resolved = resolveSessionDetailed(root, session, commandName);
-				hint = `\nnext: afol ${commandName} --session ${resolved.session} --task-id T-01`;
-			} catch {
-				hint = "";
-			}
-			throw new Error(`Missing value for --task-id in ${commandName}.${hint}`);
+				try {
+					const resolved = resolveSessionDetailed(root, session, commandName);
+					hint = `\nnext: afol ${commandName} --session ${resolved.session} --task-id T-01`;
+				} catch {
+					hint = "";
+				}
+				throw new Error(
+					`Missing value for --task-id in ${commandName}.${hint}`,
+				);
 			}
 			taskId = value;
 			i += 1;

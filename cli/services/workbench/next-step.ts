@@ -23,7 +23,8 @@ export function listLiveSessions(root: string): string[] {
 			.filter(
 				(entry) =>
 					entry.isDirectory() &&
-					existsSync(join(wbDir, entry.name, `${entry.name}_plan_01.md`)),
+					existsSync(join(wbDir, entry.name, `${entry.name}_plan_01.md`)) &&
+					!existsSync(join(wbDir, entry.name, `${entry.name}_report_01.md`)),
 			)
 			.map((entry) => entry.name)
 			.slice(0, 5);
@@ -118,7 +119,35 @@ export function buildNextStepLines(
 	if (session) {
 		parts.push("--session", quoteArg(session));
 	}
-	const tasks = session ? listOpenTasks(root, session) : [];
+	const allTasks = session ? listOpenTasks(root, session) : [];
+	// the suggested command must fit the task state: start needs a pending
+	// task, done/evidence/close need a started one; never suggest starting an
+	// already-started task or finishing a pending one.
+	const startish = input.command === "start" || input.command === "st";
+	const fitting = startish
+		? allTasks.filter((row) => row.state === "pending")
+		: input.command === "done" ||
+				input.command === "d" ||
+				input.command === "evidence" ||
+				input.command === "e"
+			? allTasks.filter((row) => row.state === "in_progress")
+			: allTasks;
+	const tasks = fitting.length > 0 ? fitting : allTasks;
+	if (startish && fitting.length === 0 && allTasks.length > 0) {
+		// every open task is already started: the truthful next step is not
+		// start again but finishing the started one.
+		const started =
+			allTasks.find((row) => row.state === "in_progress") ?? allTasks[0];
+		if (started && session) {
+			lines.push(
+				`next: afol done -S ${session} -T ${started.taskId} -x "<put your real verification command here>"`,
+			);
+			lines.push(
+				`${started.taskId} is already in progress — do not run start again; continue the work.`,
+			);
+			return lines;
+		}
+	}
 	const single = tasks.length === 1 ? tasks[0] : null;
 	if (input.includeTaskId !== false) {
 		if (single) {

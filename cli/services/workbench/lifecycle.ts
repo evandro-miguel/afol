@@ -75,6 +75,7 @@ import {
 	evaluateCloseEvidenceFreshness,
 	type TaskEvidenceFreshness,
 } from "./evidence-freshness";
+import { listLiveSessions } from "./next-step";
 import { readArchivedSessionState } from "./session-archive-state";
 import {
 	isSessionClosed,
@@ -92,7 +93,6 @@ import {
 	type TaskIntentState,
 	validateTaskIntentOwner,
 } from "./task-intent";
-import { listLiveSessions } from "./next-step";
 import type { EvidenceEntry, EvidenceProvenance, TaskState } from "./types";
 
 export type { SessionLifecycleState } from "./session-lifecycle-state";
