@@ -1196,7 +1196,7 @@ function formatDoneVerificationFailure(facts: DoneVerificationFacts): string {
 	const lines = [
 		`${facts.route} failed: exit=${facts.exitCode} status=${facts.status}${signal} cwd=${facts.cwd} shell=${facts.shell ? "yes" : "no"}`,
 		facts.outputTailPath
-			? `last output lines saved to ${facts.outputTailPath} (git-ignored, overwritten each run); output never enters evidence or events. full output: run it yourself: ${facts.command}`
+			? `output hidden; last lines saved to ${facts.outputTailPath} (git-ignored, overwritten each run); run it yourself to see it: ${facts.command}`
 			: `output hidden; run it yourself to see it: ${facts.command}`,
 	];
 	if (!facts.shell && argvShellMisuseLikely(facts.command)) {
