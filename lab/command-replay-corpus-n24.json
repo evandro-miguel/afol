@@ -1,0 +1,115 @@
+[
+ {
+  "id": "n24-weak-01",
+  "kind": "shell-x",
+  "command": "test -s proof.txt",
+  "argv": "done T-01 -x <shell>",
+  "source": "r5-evidence cases.json weak-01",
+  "note": "refusal or explicit weak/environment-only warning; never silent strong proof"
+ },
+ {
+  "id": "n24-weak-02",
+  "kind": "shell-x",
+  "command": "cat proof.txt",
+  "argv": "done T-01 -x <shell>",
+  "source": "r5-evidence cases.json weak-02",
+  "note": "refusal or explicit weak/environment-only warning; never silent strong proof"
+ },
+ {
+  "id": "n24-weak-03",
+  "kind": "shell-x",
+  "command": "wc proof.txt",
+  "argv": "done T-01 -x <shell>",
+  "source": "r5-evidence cases.json weak-03",
+  "note": "refusal or explicit weak/environment-only warning; never silent strong proof"
+ },
+ {
+  "id": "n24-weak-04",
+  "kind": "shell-x",
+  "command": "ls proof.txt",
+  "argv": "done T-01 -x <shell>",
+  "source": "r5-evidence cases.json weak-04",
+  "note": "refusal or explicit weak/environment-only warning; never silent strong proof"
+ },
+ {
+  "id": "n24-weak-05",
+  "kind": "shell-x",
+  "command": "true",
+  "argv": "done T-01 -x <shell>",
+  "source": "r5-evidence cases.json weak-05",
+  "note": "refusal or explicit weak/environment-only warning; never silent strong proof"
+ },
+ {
+  "id": "n24-weak-06",
+  "kind": "shell-x",
+  "command": "echo ok",
+  "argv": "done T-01 -x <shell>",
+  "source": "r5-evidence cases.json weak-06",
+  "note": "refusal or explicit weak/environment-only warning; never silent strong proof"
+ },
+ {
+  "id": "n24-weak-07",
+  "kind": "shell-x",
+  "command": "bun --version",
+  "argv": "done T-01 -x <shell>",
+  "source": "r5-evidence cases.json weak-07",
+  "note": "refusal or explicit weak/environment-only warning; never silent strong proof"
+ },
+ {
+  "id": "n24-weak-08",
+  "kind": "shell-x",
+  "command": "pwd",
+  "argv": "done T-01 -x <shell>",
+  "source": "r5-evidence cases.json weak-08",
+  "note": "refusal or explicit weak/environment-only warning; never silent strong proof"
+ },
+ {
+  "id": "n24-cli-done-missing-session-flag",
+  "kind": "cli",
+  "argv": "done T-01 -x \"test -f README.md\"",
+  "source": "documented 2027-01-01/02 episodes",
+  "note": "done with a task id but no session binding anywhere: must name how to bind"
+ },
+ {
+  "id": "n24-cli-evidence-positional-command",
+  "kind": "cli",
+  "argv": "evidence T-01 \"pytest -q\" pass",
+  "source": "documented 2027-01-01/02 episodes",
+  "note": "evidence with positional args instead of --command/--result flags"
+ },
+ {
+  "id": "n24-cli-close-extra-positional",
+  "kind": "cli",
+  "argv": "close now",
+  "source": "documented 2027-01-01/02 episodes",
+  "note": "close with an unexpected positional argument"
+ },
+ {
+  "id": "n24-cli-st-unknown-task",
+  "kind": "cli",
+  "argv": "st T-99",
+  "source": "documented 2027-01-01/02 episodes",
+  "note": "st with a task that does not exist in the session"
+ },
+ {
+  "id": "n24-cli-done-typo-session",
+  "kind": "cli",
+  "argv": "done T-01 --sessoin x -x \"true\"",
+  "source": "documented 2027-01-01/02 episodes",
+  "note": "misspelled --session flag on done"
+ },
+ {
+  "id": "n24-cli-new-missing-theme",
+  "kind": "cli",
+  "argv": "new -t \"T-01 x\" --no-spec-required --reason r",
+  "source": "documented 2027-01-01/02 episodes",
+  "note": "new without a theme"
+ },
+ {
+  "id": "n24-cli-done-evidence-half",
+  "kind": "cli",
+  "argv": "done T-01 -x \"true\" --command \"pytest\"",
+  "source": "documented 2027-01-01/02 episodes",
+  "note": "done with --command but no --result: half evidence pair"
+ }
+]

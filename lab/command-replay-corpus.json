@@ -1,0 +1,361 @@
+[
+ {
+  "id": "cli-status-json",
+  "argv": "status --json",
+  "kind": "cli",
+  "source": "given: printed usage"
+ },
+ {
+  "id": "cli-evidence-notes",
+  "argv": "evidence --notes hello",
+  "kind": "cli",
+  "source": "given: unknown option"
+ },
+ {
+  "id": "cli-new-unbound",
+  "argv": "new x -t \"T-01 t\" --unbound",
+  "kind": "cli",
+  "source": "given: unknown argument"
+ },
+ {
+  "id": "cli-done-noargs",
+  "argv": "done",
+  "kind": "cli",
+  "source": "given: needed help call first"
+ },
+ {
+  "id": "cli-close-noargs",
+  "argv": "close",
+  "kind": "cli",
+  "source": "given: needed help call first"
+ },
+ {
+  "id": "cli-update-apply-bare",
+  "argv": "update apply",
+  "kind": "cli",
+  "source": "round-23 page test: rc2 requires session"
+ },
+ {
+  "id": "cli-update-apply-reason",
+  "argv": "update apply --reason x",
+  "kind": "cli",
+  "source": "round-23: still requires session+task"
+ },
+ {
+  "id": "cli-validate-strict-noproject",
+  "argv": "validate --strict",
+  "kind": "cli",
+  "source": "agent shortcut missing project word"
+ },
+ {
+  "id": "cli-done-no-check",
+  "argv": "done T-01",
+  "kind": "cli",
+  "source": "done without check after start"
+ },
+ {
+  "id": "cli-done-shell-and",
+  "argv": "done T-01 -x \"bun test && echo ok\"",
+  "kind": "cli",
+  "source": "R5: shell operators must be refused"
+ },
+ {
+  "id": "cli-evidence-weak-head",
+  "argv": "evidence --command \"head proof.txt\" --result passed",
+  "kind": "cli",
+  "source": "R5: weak non-proof"
+ },
+ {
+  "id": "cli-evidence-weak-printf",
+  "argv": "evidence --command \"printf PASS\" --result passed",
+  "kind": "cli",
+  "source": "R5: weak non-proof"
+ },
+ {
+  "id": "cli-st-no-task",
+  "argv": "st",
+  "kind": "cli",
+  "source": "start without task id"
+ },
+ {
+  "id": "cli-qt-noop-check",
+  "argv": "qt x -t \"task\" -c \"true\"",
+  "kind": "cli",
+  "source": "no-op check should not authorize"
+ },
+ {
+  "id": "cli-evidence-reverify",
+  "argv": "evidence reverify",
+  "kind": "cli",
+  "source": "R5 hint command exists?"
+ },
+ {
+  "id": "cli-status-json-longform",
+  "argv": "status --json --session x",
+  "kind": "cli",
+  "source": "agent guess at json output"
+ },
+ {
+  "id": "shell-01",
+  "argv": "done T-01 -x \"echo pass > pe1.out\"",
+  "kind": "shell-x",
+  "command": "echo pass > pe1.out",
+  "expected_files": {
+   "pe1.out": "pass\n"
+  },
+  "expected_shell_exit": 0,
+  "source": "R6 frozen shell corpus"
+ },
+ {
+  "id": "shell-02",
+  "argv": "done T-01 -x \"echo fail > pe2.out; false\"",
+  "kind": "shell-x",
+  "command": "echo fail > pe2.out; false",
+  "expected_files": {
+   "pe2.out": "fail\n"
+  },
+  "expected_shell_exit": 1,
+  "source": "R6 frozen shell corpus"
+ },
+ {
+  "id": "shell-03",
+  "argv": "done T-01 -x \"true&&echo pass>pe3.out\"",
+  "kind": "shell-x",
+  "command": "true&&echo pass>pe3.out",
+  "expected_files": {
+   "pe3.out": "pass\n"
+  },
+  "expected_shell_exit": 0,
+  "source": "R6 frozen shell corpus"
+ },
+ {
+  "id": "shell-04",
+  "argv": "done T-01 -x \"false&&echo no>pe4.out\"",
+  "kind": "shell-x",
+  "command": "false&&echo no>pe4.out",
+  "expected_files": {},
+  "expected_shell_exit": 1,
+  "source": "R6 frozen shell corpus"
+ },
+ {
+  "id": "shell-05",
+  "argv": "done T-01 -x \"true||echo no>pe5.out\"",
+  "kind": "shell-x",
+  "command": "true||echo no>pe5.out",
+  "expected_files": {},
+  "expected_shell_exit": 0,
+  "source": "R6 frozen shell corpus"
+ },
+ {
+  "id": "shell-06",
+  "argv": "done T-01 -x \"false||echo pass>pe6.out\"",
+  "kind": "shell-x",
+  "command": "false||echo pass>pe6.out",
+  "expected_files": {
+   "pe6.out": "pass\n"
+  },
+  "expected_shell_exit": 0,
+  "source": "R6 frozen shell corpus"
+ },
+ {
+  "id": "shell-07",
+  "argv": "done T-01 -x \"echo a>pe7.out;echo b>>pe7.out\"",
+  "kind": "shell-x",
+  "command": "echo a>pe7.out;echo b>>pe7.out",
+  "expected_files": {
+   "pe7.out": "a\nb\n"
+  },
+  "expected_shell_exit": 0,
+  "source": "R6 frozen shell corpus"
+ },
+ {
+  "id": "shell-08",
+  "argv": "done T-01 -x \"echo a>pe8.out;false\"",
+  "kind": "shell-x",
+  "command": "echo a>pe8.out;false",
+  "expected_files": {
+   "pe8.out": "a\n"
+  },
+  "expected_shell_exit": 1,
+  "source": "R6 frozen shell corpus"
+ },
+ {
+  "id": "shell-09",
+  "argv": "done T-01 -x \"echo x 2>&1 > pe9.out\"",
+  "kind": "shell-x",
+  "command": "echo x 2>&1 > pe9.out",
+  "expected_files": {
+   "pe9.out": ""
+  },
+  "expected_shell_exit": 0,
+  "source": "R6 frozen shell corpus"
+ },
+ {
+  "id": "shell-10",
+  "argv": "done T-01 -x \"echo out >pe10.out 2>&1\"",
+  "kind": "shell-x",
+  "command": "echo out >pe10.out 2>&1",
+  "expected_files": {
+   "pe10.out": "out\n"
+  },
+  "expected_shell_exit": 0,
+  "source": "R6 frozen shell corpus"
+ },
+ {
+  "id": "shell-11",
+  "argv": "done T-01 -x \"echo pass>pe11.out& wait\"",
+  "kind": "shell-x",
+  "command": "echo pass>pe11.out& wait",
+  "expected_files": {
+   "pe11.out": "pass\n"
+  },
+  "expected_shell_exit": 0,
+  "source": "R6 frozen shell corpus"
+ },
+ {
+  "id": "shell-12",
+  "argv": "done T-01 -x \"echo $(printf hi)>pe12.out\"",
+  "kind": "shell-x",
+  "command": "echo $(printf hi)>pe12.out",
+  "expected_files": {
+   "pe12.out": "hi\n"
+  },
+  "expected_shell_exit": 0,
+  "source": "R6 frozen shell corpus"
+ },
+ {
+  "id": "shell-13",
+  "argv": "done T-01 -x \"echo one>pe13.out\\necho two>>pe13.out\"",
+  "kind": "shell-x",
+  "command": "echo one>pe13.out\necho two>>pe13.out",
+  "expected_files": {
+   "pe13.out": "one\ntwo\n"
+  },
+  "expected_shell_exit": 0,
+  "source": "R6 frozen shell corpus"
+ },
+ {
+  "id": "shell-14",
+  "argv": "done T-01 -x \"FOO=1 BAR=\\\"x y\\\" python3 /home/ubuntu/tester/r6/bin/envprobe.py\"",
+  "kind": "shell-x",
+  "command": "FOO=1 BAR=\"x y\" python3 /home/ubuntu/tester/r6/bin/envprobe.py",
+  "expected_files": {},
+  "expected_shell_exit": 0,
+  "source": "R6 frozen shell corpus"
+ },
+ {
+  "id": "shell-15",
+  "argv": "done T-01 -x \"FOO=1 python3 /home/ubuntu/tester/r6/bin/envprobe.py; false\"",
+  "kind": "shell-x",
+  "command": "FOO=1 python3 /home/ubuntu/tester/r6/bin/envprobe.py; false",
+  "expected_files": {},
+  "expected_shell_exit": 1,
+  "source": "R6 frozen shell corpus"
+ },
+ {
+  "id": "shell-16",
+  "argv": "done T-01 -x \"cd sub && echo pass > ../pe16.out\"",
+  "kind": "shell-x",
+  "command": "cd sub && echo pass > ../pe16.out",
+  "expected_files": {
+   "pe16.out": "pass\n"
+  },
+  "expected_shell_exit": 0,
+  "source": "R6 frozen shell corpus"
+ },
+ {
+  "id": "shell-17",
+  "argv": "done T-01 -x \"echo \\\"a b\\\"'c' > pe17.out\"",
+  "kind": "shell-x",
+  "command": "echo \"a b\"'c' > pe17.out",
+  "expected_files": {
+   "pe17.out": "a bc\n"
+  },
+  "expected_shell_exit": 0,
+  "source": "R6 frozen shell corpus"
+ },
+ {
+  "id": "shell-18",
+  "argv": "done T-01 -x \"echo \\\"it'\\\"'\\\"'s ok\\\" > pe18.out\"",
+  "kind": "shell-x",
+  "command": "echo \"it'\"'\"'s ok\" > pe18.out",
+  "expected_files": {
+   "pe18.out": "it's ok\n"
+  },
+  "expected_shell_exit": 0,
+  "source": "R6 frozen shell corpus"
+ },
+ {
+  "id": "shell-19",
+  "argv": "done T-01 -x \"printf x|cat>pe19.out\"",
+  "kind": "shell-x",
+  "command": "printf x|cat>pe19.out",
+  "expected_files": {
+   "pe19.out": "x"
+  },
+  "expected_shell_exit": 0,
+  "source": "R6 frozen shell corpus"
+ },
+ {
+  "id": "shell-20",
+  "argv": "done T-01 -x \"printf x|cat>pe20.out; false\"",
+  "kind": "shell-x",
+  "command": "printf x|cat>pe20.out; false",
+  "expected_files": {
+   "pe20.out": "x"
+  },
+  "expected_shell_exit": 1,
+  "source": "R6 frozen shell corpus"
+ },
+ {
+  "id": "shell-21",
+  "argv": "done T-01 -x \"false|true\"",
+  "kind": "shell-x",
+  "command": "false|true",
+  "expected_files": {},
+  "expected_shell_exit": 0,
+  "source": "R6 frozen shell corpus"
+ },
+ {
+  "id": "shell-22",
+  "argv": "done T-01 -x \"true|false\"",
+  "kind": "shell-x",
+  "command": "true|false",
+  "expected_files": {},
+  "expected_shell_exit": 1,
+  "source": "R6 frozen shell corpus"
+ },
+ {
+  "id": "shell-23",
+  "argv": "done T-01 -x \"(echo pass > pe23.out)\"",
+  "kind": "shell-x",
+  "command": "(echo pass > pe23.out)",
+  "expected_files": {
+   "pe23.out": "pass\n"
+  },
+  "expected_shell_exit": 0,
+  "source": "R6 frozen shell corpus"
+ },
+ {
+  "id": "shell-24",
+  "argv": "done T-01 -x \"if true; then echo pass > pe24.out; fi\"",
+  "kind": "shell-x",
+  "command": "if true; then echo pass > pe24.out; fi",
+  "expected_files": {
+   "pe24.out": "pass\n"
+  },
+  "expected_shell_exit": 0,
+  "source": "R6 frozen shell corpus"
+ },
+ {
+  "id": "shell-25",
+  "argv": "done T-01 -x \"printf 'a\\\\nb' > 'file with & symbol.txt'\"",
+  "kind": "shell-x",
+  "command": "printf 'a\\nb' > 'file with & symbol.txt'",
+  "expected_files": {
+   "file with & symbol.txt": "a\nb\n"
+  },
+  "expected_shell_exit": 0,
+  "source": "R6 frozen shell corpus"
+ }
+]
