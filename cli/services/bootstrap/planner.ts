@@ -14,7 +14,18 @@ export type ManagedOwnership =
 export type BootstrapManifestEntry = {
 	owner: ManagedOwnership;
 	hash?: string;
+	exactOwnership?: boolean;
 };
+
+/**
+ * Generated paths AFOL itself rewrites continually as runtime data. Content
+ * there is never owner text, so unrecognized bytes are not conflicts. Static
+ * template docs (the README files) are never in this list.
+ */
+export const SELF_REWRITTEN_GENERATED_PATHS: ReadonlySet<string> = new Set([
+	".afol/data/events/events.jsonl",
+	".afol/data/index/local-state-index.json",
+]);
 
 export type BootstrapOperationKind =
 	| "create"
@@ -198,6 +209,20 @@ export function planBootstrapOperations(
 		).toString("utf8");
 
 		if (typeof currentContent !== "string") {
+			if (
+				manifestEntry?.owner === "project-owned" &&
+				manifestEntry.exactOwnership
+			) {
+				// The owner marked this exact path and the file is gone: the
+				// deletion is theirs and stays.
+				operations.push({
+					kind: "preserve-project-owned",
+					path,
+					reason: "manifest-owner-project-owned-missing",
+					owner: "project-owned",
+				});
+				continue;
+			}
 			const preserveOperation = buildPreserveProjectOwnedOperation(
 				path,
 				manifestEntry?.owner,
@@ -266,6 +291,25 @@ export function planBootstrapOperations(
 		}
 
 		if (manifestEntry?.owner === "generated") {
+			const recognized =
+				manifestEntry.hash === currentHash ||
+				isKnownLegacyTemplateHash(path, currentHash) ||
+				SELF_REWRITTEN_GENERATED_PATHS.has(path);
+			if (!recognized) {
+				// AFOL never overwrites text it does not recognise without saying
+				// so first — generated paths included.
+				operations.push(
+					buildOperationWithPatch(
+						"conflict",
+						path,
+						"generated-unrecognized-content",
+						"conflict",
+						currentContent,
+						templateContent,
+					),
+				);
+				continue;
+			}
 			operations.push(
 				buildOperationWithPatch(
 					"update-managed",
