@@ -1,0 +1,281 @@
+{
+ "round": 24,
+ "base": "b2998db7",
+ "branch": "lab/next-step-errors",
+ "frozen41": {
+  "counts_new_branch": {
+   "correct": 34,
+   "wrong": 1,
+   "weak-error": 6
+  },
+  "worse_than_base": 0,
+  "silent_lies": 0,
+  "rows": [
+   {
+    "id": "cli-status-json",
+    "base23": "correct",
+    "r24": "correct",
+    "cmp": "same"
+   },
+   {
+    "id": "cli-evidence-notes",
+    "base23": "wrong",
+    "r24": "correct",
+    "cmp": "better"
+   },
+   {
+    "id": "cli-new-unbound",
+    "base23": "wrong",
+    "r24": "wrong",
+    "cmp": "same"
+   },
+   {
+    "id": "cli-done-noargs",
+    "base23": "wrong",
+    "r24": "correct",
+    "cmp": "better"
+   },
+   {
+    "id": "cli-close-noargs",
+    "base23": "weak-error",
+    "r24": "weak-error",
+    "cmp": "same"
+   },
+   {
+    "id": "cli-update-apply-bare",
+    "base23": "weak-error",
+    "r24": "weak-error",
+    "cmp": "same"
+   },
+   {
+    "id": "cli-update-apply-reason",
+    "base23": "weak-error",
+    "r24": "weak-error",
+    "cmp": "same"
+   },
+   {
+    "id": "cli-validate-strict-noproject",
+    "base23": "correct",
+    "r24": "correct",
+    "cmp": "same"
+   },
+   {
+    "id": "cli-done-no-check",
+    "base23": "weak-error",
+    "r24": "correct",
+    "cmp": "better"
+   },
+   {
+    "id": "cli-done-shell-and",
+    "base23": "weak-error",
+    "r24": "correct",
+    "cmp": "better"
+   },
+   {
+    "id": "cli-evidence-weak-head",
+    "base23": "wrong",
+    "r24": "correct",
+    "cmp": "better"
+   },
+   {
+    "id": "cli-evidence-weak-printf",
+    "base23": "wrong",
+    "r24": "correct",
+    "cmp": "better"
+   },
+   {
+    "id": "cli-st-no-task",
+    "base23": "wrong",
+    "r24": "weak-error",
+    "cmp": "better"
+   },
+   {
+    "id": "cli-qt-noop-check",
+    "base23": "weak-error",
+    "r24": "weak-error",
+    "cmp": "same"
+   },
+   {
+    "id": "cli-evidence-reverify",
+    "base23": "wrong",
+    "r24": "weak-error",
+    "cmp": "better"
+   },
+   {
+    "id": "cli-status-json-longform",
+    "base23": "correct",
+    "r24": "correct",
+    "cmp": "same"
+   },
+   {
+    "id": "shell-01",
+    "base23": "correct",
+    "r24": "correct",
+    "cmp": "same"
+   },
+   {
+    "id": "shell-02",
+    "base23": "correct",
+    "r24": "correct",
+    "cmp": "same"
+   },
+   {
+    "id": "shell-03",
+    "base23": "correct",
+    "r24": "correct",
+    "cmp": "same"
+   },
+   {
+    "id": "shell-04",
+    "base23": "correct",
+    "r24": "correct",
+    "cmp": "same"
+   },
+   {
+    "id": "shell-05",
+    "base23": "correct",
+    "r24": "correct",
+    "cmp": "same"
+   },
+   {
+    "id": "shell-06",
+    "base23": "correct",
+    "r24": "correct",
+    "cmp": "same"
+   },
+   {
+    "id": "shell-07",
+    "base23": "correct",
+    "r24": "correct",
+    "cmp": "same"
+   },
+   {
+    "id": "shell-08",
+    "base23": "correct",
+    "r24": "correct",
+    "cmp": "same"
+   },
+   {
+    "id": "shell-09",
+    "base23": "correct",
+    "r24": "correct",
+    "cmp": "same"
+   },
+   {
+    "id": "shell-10",
+    "base23": "correct",
+    "r24": "correct",
+    "cmp": "same"
+   },
+   {
+    "id": "shell-11",
+    "base23": "correct",
+    "r24": "correct",
+    "cmp": "same"
+   },
+   {
+    "id": "shell-12",
+    "base23": "correct",
+    "r24": "correct",
+    "cmp": "same"
+   },
+   {
+    "id": "shell-13",
+    "base23": "correct",
+    "r24": "correct",
+    "cmp": "same"
+   },
+   {
+    "id": "shell-14",
+    "base23": "correct",
+    "r24": "correct",
+    "cmp": "same"
+   },
+   {
+    "id": "shell-15",
+    "base23": "correct",
+    "r24": "correct",
+    "cmp": "same"
+   },
+   {
+    "id": "shell-16",
+    "base23": "correct",
+    "r24": "correct",
+    "cmp": "same"
+   },
+   {
+    "id": "shell-17",
+    "base23": "correct",
+    "r24": "correct",
+    "cmp": "same"
+   },
+   {
+    "id": "shell-18",
+    "base23": "wrong",
+    "r24": "correct",
+    "cmp": "better"
+   },
+   {
+    "id": "shell-19",
+    "base23": "correct",
+    "r24": "correct",
+    "cmp": "same"
+   },
+   {
+    "id": "shell-20",
+    "base23": "correct",
+    "r24": "correct",
+    "cmp": "same"
+   },
+   {
+    "id": "shell-21",
+    "base23": "correct",
+    "r24": "correct",
+    "cmp": "same"
+   },
+   {
+    "id": "shell-22",
+    "base23": "correct",
+    "r24": "correct",
+    "cmp": "same"
+   },
+   {
+    "id": "shell-23",
+    "base23": "correct",
+    "r24": "correct",
+    "cmp": "same"
+   },
+   {
+    "id": "shell-24",
+    "base23": "correct",
+    "r24": "correct",
+    "cmp": "same"
+   },
+   {
+    "id": "shell-25",
+    "base23": "correct",
+    "r24": "correct",
+    "cmp": "same"
+   }
+  ],
+  "wrong_or_unhelpful": 1
+ },
+ "new15": {
+  "base_counts": {
+   "correct-or-legit": 10,
+   "wrong-or-unhelpful": 5
+  },
+  "branch_counts": {
+   "correct-or-legit": 11,
+   "wrong-or-unhelpful": 4
+  },
+  "notes": [
+   "weak-01..08 rc0 on BOTH versions: weak-evidence acceptance unchanged by design (proof rules untouched)",
+   "n24-cli-done-typo-session: base wrong, branch correct (did you mean --session?)",
+   "evidence-positional, close-extra-positional, st-unknown-task, new-missing-theme: same unhelpful error on both versions"
+  ]
+ },
+ "paste_verified": "5 of 5 across done/evidence/update-apply/st/new surfaces",
+ "two_sessions": "4 of 4: done without task id never closes the other session task",
+ "json": "no field removed or renamed (2 projects, base vs branch)"
+}
