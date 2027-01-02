@@ -291,7 +291,7 @@ function runResolveSpecCommand(
 ): number {
 	const parsed = parseResolveSpecArgs(args);
 	const session = parsed.session || resolveDefaultSession(root);
-	let entry;
+	let entry: ReturnType<typeof resolvePendingSpec>;
 	try {
 		entry = resolvePendingSpec(root, {
 			session,

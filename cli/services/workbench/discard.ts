@@ -16,7 +16,7 @@ function changedProjectFiles(root: string, sinceMs: number): string[] {
 	let capped = false;
 	const walk = (dir: string): void => {
 		if (capped) return;
-		let entries;
+		let entries: import("node:fs").Dirent[];
 		try {
 			entries = readdirSync(dir, { withFileTypes: true });
 		} catch {
@@ -72,10 +72,8 @@ export function checkDiscardEligible(
 		findings.push(`task ${row.taskId} is done`);
 	}
 	let passing = 0;
-	let evidenceCount = 0;
 	try {
 		for (const entry of loadEvidenceEntries(paths.evidencePath)) {
-			evidenceCount += 1;
 			if (entry.result === "passed") passing += 1;
 		}
 	} catch {
