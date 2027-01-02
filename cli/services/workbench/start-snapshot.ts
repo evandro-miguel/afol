@@ -109,7 +109,9 @@ export function compareStartSnapshot(
 ): SnapshotDrift {
 	const findings: string[] = [];
 	if (snapshot.capped) {
-		findings.push("project scan incomplete — emptiness unverified; close the session normally");
+		findings.push(
+			"project scan incomplete — emptiness unverified; close the session normally",
+		);
 		return { drifted: true, findings };
 	}
 	const head = headCommit(root);
@@ -118,7 +120,9 @@ export function compareStartSnapshot(
 	}
 	const now = scanProjectFiles(root);
 	if (now.capped) {
-		findings.push("project scan incomplete — emptiness unverified; close the session normally");
+		findings.push(
+			"project scan incomplete — emptiness unverified; close the session normally",
+		);
 		return { drifted: true, findings };
 	}
 	const missing: string[] = [];
