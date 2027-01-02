@@ -109,11 +109,11 @@ describe("shell-shaped -x commands refuse before starting with a working form", 
 
 describe("quoted operators are never refused", () => {
 	const QUOTED: string[] = [
-		'rg "a && b"',
+		'grep "a && b" file',
 		'bun test -t "x | y"',
 		'grep "a;b" file',
 		'echo "a > b"',
-		"rg 'a && b'",
+		"grep 'a && b' file",
 		'node -e "console.log(1<2)"',
 		'bun test -t "x || y"',
 		'printf "100%"',
