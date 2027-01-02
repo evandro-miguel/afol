@@ -33,6 +33,7 @@ export type DoneArgs = SessionTaskBatchArgs & {
 	testShellCommand: string | null;
 	verifications: VerificationSpec[];
 	verificationTimeoutMs: number;
+	noReuse: boolean;
 	evidenceCommand: string | null;
 	evidenceResult: string | null;
 	requireSpecCheck: boolean;

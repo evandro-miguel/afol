@@ -781,6 +781,7 @@ type DoneFlagState = {
 	note: string;
 	json: boolean;
 	verificationTimeoutMs: number;
+	noReuse: boolean;
 };
 
 const DONE_FLAG_SPECS: FlagDef<DoneFlagState>[] = [
@@ -860,6 +861,7 @@ const DONE_FLAG_SPECS: FlagDef<DoneFlagState>[] = [
 	{ names: ["--command"], kind: "value", key: "evidenceCommand" },
 	{ names: ["--result"], kind: "value", key: "evidenceResult" },
 	{ names: ["--require-spec-check"], kind: "flag", key: "requireSpecCheck" },
+	{ names: ["--no-reuse"], kind: "flag", key: "noReuse" },
 	{ names: ["--artifact"], kind: "value", key: "artifact" },
 	{ names: ["--note"], kind: "value", key: "note" },
 ];
@@ -874,6 +876,7 @@ export function parseDoneArgs(args: string[], root: string): DoneArgs {
 		evidenceCommand: null,
 		evidenceResult: null,
 		requireSpecCheck: false,
+		noReuse: false,
 		artifact: "",
 		note: "",
 		json: false,
@@ -930,6 +933,7 @@ export function parseDoneArgs(args: string[], root: string): DoneArgs {
 		testShellCommand: parsed.testShellCommand,
 		verifications: parsed.verifications,
 		verificationTimeoutMs: parsed.verificationTimeoutMs,
+		noReuse: parsed.noReuse,
 		evidenceCommand: parsed.evidenceCommand,
 		evidenceResult: parsed.evidenceResult,
 		...(parsed.artifact ? { artifact: parsed.artifact } : {}),
