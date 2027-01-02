@@ -204,6 +204,8 @@ export type RecordEvidenceInput = WorkbenchTaskRef & {
 	result: string;
 	/** Verification wall-clock duration; stored as duration_ms on evidence. */
 	durationMs?: number;
+	/** Files the check depends on that were created/changed inside this task. */
+	checkChangedInTask?: readonly { path: string; kind: string }[];
 	/**
 	 * How an observed verification failed (timeout, command not found, ...).
 	 * Never output text — output can carry secrets and stays out of evidence.
@@ -1949,6 +1951,14 @@ export function recordEvidence(
 					}
 				: {}),
 			...(input.failureClass ? { failure_class: input.failureClass } : {}),
+		...(input.checkChangedInTask && input.checkChangedInTask.length > 0
+			? {
+					check_changed_in_task: input.checkChangedInTask.map((entry) => ({
+						path: entry.path,
+						kind: entry.kind,
+					})),
+				}
+			: {}),
 		};
 		if (provenance === "observed" && input.exitCode === 0) {
 			const worktree = captureEvidenceWorktree(root);

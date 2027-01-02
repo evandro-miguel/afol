@@ -97,6 +97,7 @@ import {
 } from "./workbench/hints";
 import { writeJsonError } from "./workbench/shared";
 import type { DoneArgs, VerificationSpec } from "./workbench/types";
+import { detectCheckChangedInTask } from "../services/workbench/check-freshness";
 import {
 	type ObservedVerificationStatus,
 	type ObservedVerificationResult,
@@ -153,6 +154,26 @@ function writeVerificationOutputTail(
 	} catch {
 		return null;
 	}
+}
+
+
+function checkChangedNote(
+	root: string,
+	session: string,
+	taskId: string,
+	command: string,
+): { input: { path: string; kind: string }[]; note: string | null } {
+	const entries = detectCheckChangedInTask(root, session, taskId, command);
+	if (entries.length === 0) return { input: [], note: null };
+	const shown = entries
+		.slice(0, 3)
+		.map((entry) => `${entry.path} (${entry.kind})`)
+		.join(", ");
+	const more = entries.length > 3 ? ` and ${entries.length - 3} more` : "";
+	return {
+		input: entries,
+		note: `the check itself is new/changed in this task: ${shown}${more}`,
+	};
 }
 
 function assertWorkbenchMutationAllowed(
@@ -1532,6 +1553,12 @@ async function executeDoneLocked(
 				});
 		lease.assertOwned();
 		if (verification) {
+			const checkNote = checkChangedNote(
+				root,
+				parsed.session,
+				parsed.taskId,
+				command,
+			);
 			observedCompletion = completeObservedTask(
 				root,
 				{
@@ -1541,6 +1568,9 @@ async function executeDoneLocked(
 					command,
 					exitCode: verification.exitCode,
 					durationMs: verification.durationMs,
+					...(checkNote.input.length > 0
+						? { checkChangedInTask: checkNote.input }
+						: {}),
 					...(verification.signal ? { signal: verification.signal } : {}),
 					...(verificationFailureClass(
 						verification,
@@ -1556,11 +1586,14 @@ async function executeDoneLocked(
 					...(parsed.artifact ? { artifact: parsed.artifact } : {}),
 					...(parsed.note ? { note: parsed.note } : {}),
 					...{
-						warnings: donePassedWarnings(
-							strengthWarning,
-							verification,
-							command,
-						),
+						warnings: [
+							...donePassedWarnings(
+								strengthWarning,
+								verification,
+								command,
+							),
+							...(checkNote.note ? [checkNote.note] : []),
+						],
 					},
 				},
 				{ fencingCheck: lease.assertOwned },
@@ -1618,6 +1651,12 @@ async function executeDoneLocked(
 				);
 		lease.assertOwned();
 		if (verification) {
+			const shellCheckNote = checkChangedNote(
+				root,
+				parsed.session,
+				parsed.taskId,
+				parsed.testShellCommand,
+			);
 			observedCompletion = completeObservedTask(
 				root,
 				{
@@ -1636,14 +1675,20 @@ async function executeDoneLocked(
 								) as string,
 							}
 						: {}),
+					...(shellCheckNote.input.length > 0
+						? { checkChangedInTask: shellCheckNote.input }
+						: {}),
 					...(parsed.artifact ? { artifact: parsed.artifact } : {}),
 					...(parsed.note ? { note: parsed.note } : {}),
 					...{
-						warnings: donePassedWarnings(
-							strengthWarning,
-							verification,
-							parsed.testShellCommand,
-						),
+						warnings: [
+							...donePassedWarnings(
+								strengthWarning,
+								verification,
+								parsed.testShellCommand,
+							),
+							...(shellCheckNote.note ? [shellCheckNote.note] : []),
+						],
 					},
 				},
 				{ fencingCheck: lease.assertOwned },
@@ -1846,6 +1891,21 @@ async function runDoneBatch(
 						exitCode: (observed as NonNullable<typeof observed>).exitCode,
 						durationMs: (observed as NonNullable<typeof observed>).durationMs,
 						approvalContext: ctx,
+						...(checkChangedNote(
+							root,
+							parsed.session,
+							parsed.taskIds[0] ?? "",
+							command,
+						).input.length > 0
+							? {
+									checkChangedInTask: checkChangedNote(
+										root,
+										parsed.session,
+										parsed.taskIds[0] ?? "",
+										command,
+									).input,
+								}
+							: {}),
 						...(verificationFailureClass(
 							observed as NonNullable<typeof observed>,
 							verification.mode ?? "argv",
@@ -1863,11 +1923,28 @@ async function runDoneBatch(
 						...(parsed.artifact ? { artifact: parsed.artifact } : {}),
 						...(parsed.note ? { note: parsed.note } : {}),
 						...{
-							warnings: donePassedWarnings(
-								strengthWarning,
-								observed as NonNullable<typeof observed>,
-								command,
-							),
+							warnings: [
+								...donePassedWarnings(
+									strengthWarning,
+									observed as NonNullable<typeof observed>,
+									command,
+								),
+								...(checkChangedNote(
+									root,
+									parsed.session,
+									parsed.taskIds[0] ?? "",
+									command,
+								).note
+									? [
+											checkChangedNote(
+												root,
+												parsed.session,
+												parsed.taskIds[0] ?? "",
+												command,
+											).note as string,
+										]
+									: []),
+							],
 						},
 					},
 					{ fencingCheck: assertOwned },
