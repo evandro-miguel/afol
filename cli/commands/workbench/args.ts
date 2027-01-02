@@ -62,9 +62,8 @@ function resolveTaskWithGuidance(
 	const started = listStartedTasks(root, resolution.session);
 	if (started.length === 1 && resolution.source !== "global") {
 		const task = started[0];
-		const label = task?.title ? ` (${task.title})` : "";
 		console.error(
-			`using task ${task?.taskId}${label}: the only started task in session ${resolution.session}`,
+			`using task ${task?.taskId}: the only started task in session ${resolution.session}`,
 		);
 		return task?.taskId ?? "";
 	}
@@ -708,7 +707,7 @@ export function bashShellWrappedForm(raw: string): string | null {
 
 function argvShellRepairHint(raw: string): string {
 	const wrapped = bashShellWrappedForm(raw);
-	if (wrapped) return `Working form: ${wrapped} (or one -x per step).`;
+	if (wrapped) return `Working form: ${wrapped}.`;
 	return 'Fix: one -x per step, or local --test-shell "<cmd>".';
 }
 

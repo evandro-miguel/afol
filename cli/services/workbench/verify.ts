@@ -659,7 +659,7 @@ export function evidenceStrengthWarning(
 	const suffix =
 		classification === "environment_probe"
 			? "; run a task-specific check."
-			: "; run the real check through -x (limit 600000 ms).";
+			: "; run the real check through -x.";
 	const commandLabel = commands.join(" ; ").replace(/\s+/g, " ").trim();
 	const fixedBytes = Buffer.byteLength(`${prefix}""${suffix}`, "utf8");
 	const truncated = truncateUtf8(commandLabel, 200 - fixedBytes);
