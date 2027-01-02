@@ -1254,14 +1254,20 @@ export function formatUpdateCheck(
 			const conflictPaths = result.operations
 				.filter((operation) => operation.kind === "conflict")
 				.map((operation) => operation.path);
-			const shown = conflictPaths.slice(0, 10).join(", ");
-			const more =
-				conflictPaths.length > 10
-					? ` and ${conflictPaths.length - 10} more`
-					: "";
 			lines.push(
-				`next step: nothing was written; no resolve command exists yet. Conflicts: ${shown}${more}. Compare each one with afol update preview --verbose, then edit the file at its project path by hand: keep the project version or copy the incoming template content, and rerun afol update apply.`,
+				"next step: nothing was written; no resolve command exists yet. One line per conflict below; full how-to ships in this project at docs/standards/update-conflicts.md. Then rerun afol update apply.",
 			);
+			for (const path of conflictPaths) {
+				if (path === ".agents/manifest.json") {
+					lines.push(
+						`conflict-fix ${path}: copy the incoming template manifest as the base (afol update preview --verbose), remove its managed_hashes object, keep your ownership.project-owned additions, rerun apply.`,
+					);
+					continue;
+				}
+				lines.push(
+					`conflict-fix ${path}: keep yours by adding this exact path to ownership.project-owned in .agents/manifest.json (cost: no later AFOL fixes), or copy the incoming template content over it and re-add your lines.`,
+				);
+			}
 		}
 	}
 

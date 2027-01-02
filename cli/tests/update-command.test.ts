@@ -1615,9 +1615,15 @@ describe("update command", () => {
 				.find((line) => line.startsWith("next step:"));
 			expect(nextStep).toBeDefined();
 			expect(nextStep).toContain("nothing was written");
-			expect(nextStep).toContain("project path");
+			expect(nextStep).toContain("docs/standards/update-conflicts.md");
 			// Honest today: no adopt or resolve command exists.
 			expect(nextStep).toContain("no resolve command exists");
+			const fixLines = out
+				.split("\n")
+				.filter((line) => line.startsWith("conflict-fix "));
+			expect(fixLines.length).toBeGreaterThan(0);
+			expect(fixLines[0]).toContain("ownership.project-owned");
+			expect(out).not.toContain("and 1 more");
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
