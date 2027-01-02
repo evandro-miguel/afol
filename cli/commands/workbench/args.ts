@@ -442,14 +442,93 @@ function assertNonEmptyVerificationCommand(
 	}
 }
 
+function undoPasteSingleQuoting(quoted: string): string | null {
+	if (!quoted.startsWith("'")) return null;
+	let out = "";
+	let index = 1;
+	while (index < quoted.length) {
+		const char = quoted[index] ?? "";
+		if (char !== "'") {
+			out += char;
+			index += 1;
+			continue;
+		}
+		if (quoted.slice(index, index + 4) === "'\\''") {
+			out += "'";
+			index += 4;
+			continue;
+		}
+		if (index === quoted.length - 1) return out;
+		return null;
+	}
+	return null;
+}
+
+/**
+ * Encode raw so AFOL's own splitter reconstructs it byte for byte from inside
+ * a double-quoted section. The splitter keeps backslashes inside quotes
+ * literally except before a quote, where a run of k backslashes followed by a
+ * quote decodes as floor(k/2) backslashes plus, for odd k, a literal quote.
+ * Emitting 2k+1 backslashes before each quote therefore round-trips both the
+ * backslash run and the quote. `$` and backticks stay unescaped on purpose:
+ * bash -c must still run the original substitutions.
+ */
+function encodeForSplitterDoubleQuotes(raw: string): string {
+	let out = "";
+	let index = 0;
+	while (index < raw.length) {
+		const char = raw[index] ?? "";
+		if (char === "\\") {
+			let run = 0;
+			while (raw[index + run] === "\\") run += 1;
+			if (raw[index + run] === '"') {
+				out += "\\".repeat(2 * run + 1) + '"';
+				index += run + 1;
+				continue;
+			}
+			out += "\\".repeat(run);
+			index += run;
+			continue;
+		}
+		if (char === '"') {
+			out += '\\"';
+			index += 1;
+			continue;
+		}
+		out += char;
+		index += 1;
+	}
+	return out;
+}
+
 /**
  * The original command re-quoted so it survives as one bash -c argument:
  * the suggested form can be pasted back into a POSIX shell as is.
+ * Before printing, the form is undone through the same outer quoting and
+ * AFOL's own splitter; only a byte-exact round-trip is printed. A missing
+ * hint is better than a wrong one.
  */
 export function bashShellWrappedForm(raw: string): string | null {
-	if (raw.includes("'") || raw.includes("\0")) return null;
-	const escaped = raw.replace(/(["\\$`])/g, "\\$1");
-	return `-x 'bash -c "${escaped}"'`;
+	if (raw.includes("\0")) return null;
+	const payload = `bash -c "${encodeForSplitterDoubleQuotes(raw)}"`;
+	const quoted = `'${payload.replace(/'/g, "'\\''")}'`;
+	const undone = undoPasteSingleQuoting(quoted);
+	if (undone === null) return null;
+	let argv: string[] = [];
+	try {
+		argv = splitCommandLine(undone);
+	} catch {
+		return null;
+	}
+	if (
+		argv.length !== 3 ||
+		argv[0] !== "bash" ||
+		argv[1] !== "-c" ||
+		argv[2] !== raw
+	) {
+		return null;
+	}
+	return `-x ${quoted}`;
 }
 
 function argvShellRepairHint(raw: string): string {
