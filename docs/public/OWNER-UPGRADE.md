@@ -1,83 +1,59 @@
-# Owner upgrade: one command for every project
+# Owner upgrade for PR #103
 
-One page. Every typed line was tested by copying it exactly on Linux. Windows is **not tested on Windows yet** — the script's printed merge/discard lines are written to parse in both POSIX shells and PowerShell 5.1, but only Linux ran end to end.
-`~/afol-repo` means your AFOL repository checkout — use your real path.
-`~/projects` means the folder directly holding your AFOL projects — use your real path.
+One page, for one pull request: <https://github.com/evandro-miguel/afol/pull/103>.
+`~/afol-repo` means your AFOL repository checkout, `~/projects` the folder directly holding your AFOL projects — use your real paths.
+Not verified: the full upgrade has never run on Windows, only Linux. It needs Bun 1.4.5 or newer (`bun --version`).
 
-## 1. Merge the release candidate (once, on GitHub)
+## What changes for you
 
-Open <https://github.com/evandro-miguel/afol/pull/99> and press **Merge** (it is a draft: mark ready first).
-Good: the pull request shows "Merged". If GitHub reports conflicts, stop — the merge was tested clean, so something else changed; keep the message.
+1. Everyday agent work costs fewer, smaller AFOL commands, and agents get pasteable next steps instead of dead ends.
+2. A mistaken empty session can be discarded honestly; an upgrade can be undone without breaking your projects.
+3. Everything arrives in one merge — the older draft PRs it replaces can be closed.
 
-## 2. Merge the upgrade script (once, on GitHub)
+## Before the merge: delete 6 branches (once, on GitHub)
 
-Open <https://github.com/evandro-miguel/afol/pull/100> and choose **Squash and merge** — squashing keeps the intermediate commit states of the review branch out of main's history.
-Good: the pull request shows "Merged". This must land after #99; its base is the release candidate branch.
+The red **quality** check on the PR is these branches and nothing else — the audit reads them. Delete exactly these 6, one count, on <https://github.com/evandro-miguel/afol/branches>:
 
-## 3. Update your installed afol (line 1 of 3)
+- `lab/after-99`
+- `lab/friction-from-events`
+- `lab/next-step-errors`
+- `lab/owner-upgrade-page`
+- `lab/two-calls`
+- `lab/real-scoreboard`
 
-```bash
-cd ~/afol-repo && git fetch origin && git checkout main && git pull --ff-only origin main && bun install --frozen-lockfile && ./afol --version
-```
+Deleting them also closes their draft PRs (#99, #100, #101, #102) — that is intended, #103 replaces them.
 
-Good: prints `afol 0.1.0-alpha.1`, exit 0. If `git pull` says it cannot fast-forward, your checkout has local commits — run `git status`, keep the output, stop; do not force anything.
+## Merge (once, on GitHub)
 
-The script now comes from main — both merges above include it, so there is nothing extra to fetch.
+1. Open <https://github.com/evandro-miguel/afol/pull/103>. It is a draft: press **Ready for review** first.
+2. Press **Squash and merge**, then confirm.
+3. What must be green afterwards: the next quality run on main shows all checks green, because the 6 branches are gone. The red quality on the PR itself is expected — it is the audit reading those branches, and the post-deletion state was rehearsed green.
 
-## 4. Look before you leap (line 2 of 3)
-
-```bash
-bun ~/afol-repo/scripts/owner-upgrade-all.ts ~/projects --afol ~/afol-repo/afol
-```
-
-Good: one line per project — `ready`, `already current`, or `skip, because ...` — and "dry run — nothing written".
-Read the skips first: a project with uncommitted files, or a merge under way, needs you to finish that work before rerunning. Nothing was written yet.
-If the script stops immediately naming a Bun version, your Bun is older than the AFOL minimum (1.4.5): upgrade Bun first, then rerun.
-
-## 5. Upgrade everything (line 3 of 3)
+## Update your installed afol (type once)
 
 ```bash
-bun ~/afol-repo/scripts/owner-upgrade-all.ts ~/projects --afol ~/afol-repo/afol --apply
+cd ~/afol-repo && git fetch origin && git checkout main && git pull --ff-only origin main && bun install --frozen-lockfile
 ```
 
-Good: a table where every project says `upgraded` or `already current`, plus merge/discard lines.
-What it does per project: nothing is ever written to the branch you are on. Each upgrade happens in a temporary git worktree on a branch `afol-upgrade-<sha>`; the worktree is removed afterwards. Your branch stays byte for byte the same — the upgrade is a branch you can look at, merge, or throw away.
+Good: no error. If `git pull` refuses to fast-forward, stop and keep the message — do not force anything.
 
-- `needs you` means the apply could not finish cleanly; the branch this run created is removed again (only if it has no commit of its own) and the line says why in plain words. (A crash so hard the script itself dies can still leave dangling git objects — harmless garbage `git gc` cleans up, never lost work.)
-- Conflicts the upgrade can resolve itself are resolved by the printed paste block, which the script pastes for you.
-- Running it again changes nothing: finished projects are reported as `upgraded earlier`.
-- Stopping it halfway (Ctrl-C, crash) leaves each project either untouched or finished; rerun the same line and it picks up the rest. Empty temporary `oua-*` folders from killed runs are cleaned on the next run.
-- Two runs at the same time in one project are impossible: the second one says `another upgrade is running here` and changes nothing. A lock left behind by a crashed run is taken over automatically.
-- Git hooks: upgrade commits run inside a git worktree, so your project's hooks apply exactly as in a normal commit. A hook that blocks the commit marks the project `needs you` instead of half-finishing.
-
-Total typed so far: **3 lines for all projects**.
-
-## 6. Keep or throw away, per project
-
-For each `upgraded` project the script printed its own lines with the real path filled in — copy them exactly as printed, including the quotes (they survive spaces and accents). They are single git commands that parse in both bash and PowerShell 5.1, and look like this:
+## Upgrade ONE project first
 
 ```bash
-git -C '~/projects/<name>' merge --no-ff afol-upgrade-<sha>
+bun ~/afol-repo/scripts/owner-upgrade-all.ts ~/projects --afol ~/afol-repo/afol --only <name>
 ```
 
-Paste the merge line to keep the upgrade (one per project you want; only these count as extra lines).
-Good: merge succeeds and `git log` shows a merge commit. Look at the diff first with `git -C '~/projects/<name>' diff HEAD afol-upgrade-<sha>` if you want.
-To throw an upgrade away instead, paste the discard line (`git -C ... branch -D ...`). Nothing is lost either way until you choose — the branches just sit there.
-If a path contains a single quote the script prints two labelled forms — use the one for your shell.
+Good: one line for that project — `ready` or `already current` — and "dry run — nothing written". Then for real, same line plus `--apply`. The project should say `upgraded`, and the script prints a merge line with the real path filled in — copy it exactly as printed. Nothing is written to the branch you are on: the upgrade is a branch `afol-upgrade-<sha>` you can inspect first (`git -C '~/projects/<name>' diff HEAD afol-upgrade-<sha>`). Use the project for a while before doing the rest.
 
-## 7. Undo after merging
+## Then the rest
 
-Because the merge line always uses `--no-ff`, undo is always the same form — a revert, never a reset. It touches only tracked files; your ignored files (`.env`, databases, caches) and uncommitted work are never deleted.
+Same two commands without `--only`: first the dry run, read the skips, then `--apply`. Paste one merge line per project you keep.
 
-```bash
-git -C '~/projects/<name>' revert -m 1 --no-edit HEAD
-```
+## Undo
 
-The script prints this line per project, ready to paste. It works when run right after the merge, while the merge commit is still the newest one. If you committed other work after the merge, find the merge commit with `git log --oneline` and run `git revert -m 1 --no-edit <that sha>` instead — same form, different sha.
+One project, before merging its upgrade branch: paste the discard line the script printed (`git -C ... branch -D ...`). After merging it: `git -C '~/projects/<name>' revert -m 1 --no-edit HEAD` — a new commit puts the tracked files back; ignored files and uncommitted work are never touched. Never use `git reset --hard` for this.
+The whole merge: on the merged PR page press **Revert** and merge the pull request GitHub creates. Projects already upgraded keep working — the old afol reads the new ledger format (verified on the project copies).
 
-Good: a new commit appears that puts the tracked files back exactly as they were before the upgrade, and `git status` shows your own files untouched.
-If git refuses with "your local changes would be overwritten", **nothing was changed**: you have uncommitted edits in files the revert needs to touch. Either commit them or set them aside with `git stash`, paste the revert line again, then `git stash pop`. Never use `git reset --hard` or `git clean` for this — they delete uncommitted and ignored files for good.
+## Old PRs you can close
 
-## 8. Leftover files after interrupted upgrades
-
-If an upgrade is ever killed mid-write (crash, power), small orphan `.tmp` files can remain under the project — the script's worktree design means they never reach your branch. After a crash, rerun line 3 of 3; stale worktrees and empty temporary folders are cleaned up automatically.
+#74 to #98 and #99 to #102 — all replaced by #103. #73 stays separate (benchmark scaffolding), and #65, #69, #71 are still separate work.
