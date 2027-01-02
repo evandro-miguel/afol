@@ -37,6 +37,7 @@ import {
 	doneTask,
 	failVerificationRun,
 	type LifecycleAuxiliaryRuntime,
+	loadEvidenceEntries,
 	NEW_SESSION_LOCK_SESSION,
 	newWorkstream,
 	prepareVerificationRun,
@@ -44,6 +45,7 @@ import {
 	recordEvidence,
 	recordVerificationRunStep,
 	sanitizeEvidenceText,
+	sessionPaths,
 	startTask,
 	startTasks,
 	type TaskState,
@@ -1445,102 +1447,139 @@ async function executeDoneLocked(
 	}
 
 	let observedCompletion: ReturnType<typeof completeObservedTask> | null = null;
+	const reuseWarnings: string[] = [];
 	if (parsed.verifications.length === 1) {
 		const snapshot = taskAttemptSnapshot(root, parsed);
 		const verificationSpec = parsed.verifications[0] as VerificationSpec;
 		const command =
 			parsed.testCommands[0] ?? formatVerificationCommand(verificationSpec);
-		const verification = await runVerificationAsync(root, verificationSpec, {
-			signal: lease.signal,
-			timeoutMs: parsed.verificationTimeoutMs,
-		});
-		lease.assertOwned();
-		observedCompletion = completeObservedTask(
+		const reused = reusableObservedEvidence(
 			root,
-			{
-				session: parsed.session,
-				taskId: parsed.taskId,
-				taskAttemptSnapshot: snapshot,
-				command,
-				exitCode: verification.exitCode,
-				...(verification.signal ? { signal: verification.signal } : {}),
-				...(parsed.artifact ? { artifact: parsed.artifact } : {}),
-				...(parsed.note ? { note: parsed.note } : {}),
-				...{
-					warnings: donePassedWarnings(strengthWarning, verification, command),
-				},
-			},
-			{ fencingCheck: lease.assertOwned },
+			parsed.session,
+			parsed.taskId,
+			snapshot,
+			command,
 		);
-		if (verification.status !== "passed") {
-			const facts = doneVerificationFacts(
-				root,
-				"--test",
-				verificationSpec,
-				command,
-				verification,
+		if (reused) {
+			reuseWarnings.push(
+				`reusing ${reused.id}: the identical check already passed observed for this attempt; not re-executed`,
 			);
-			return {
-				ok: false,
-				message: formatDoneVerificationFailure(facts),
-				legacyMessage: `--test failed with exit code ${verification.exitCode}`,
-				status: verification.status,
-				exitCode: 1,
-				evidenceIds: [observedCompletion.evidence.id],
-				warnings: observedCompletion.warnings,
-				verification: facts,
-			};
+		}
+		const verification = reused
+			? null
+			: await runVerificationAsync(root, verificationSpec, {
+					signal: lease.signal,
+					timeoutMs: parsed.verificationTimeoutMs,
+				});
+		lease.assertOwned();
+		if (verification) {
+			observedCompletion = completeObservedTask(
+				root,
+				{
+					session: parsed.session,
+					taskId: parsed.taskId,
+					taskAttemptSnapshot: snapshot,
+					command,
+					exitCode: verification.exitCode,
+					...(verification.signal ? { signal: verification.signal } : {}),
+					...(parsed.artifact ? { artifact: parsed.artifact } : {}),
+					...(parsed.note ? { note: parsed.note } : {}),
+					...{
+						warnings: donePassedWarnings(
+							strengthWarning,
+							verification,
+							command,
+						),
+					},
+				},
+				{ fencingCheck: lease.assertOwned },
+			);
+			if (verification.status !== "passed") {
+				const facts = doneVerificationFacts(
+					root,
+					"--test",
+					verificationSpec,
+					command,
+					verification,
+				);
+				return {
+					ok: false,
+					message: formatDoneVerificationFailure(facts),
+					legacyMessage: `--test failed with exit code ${verification.exitCode}`,
+					status: verification.status,
+					exitCode: 1,
+					evidenceIds: [observedCompletion.evidence.id],
+					warnings: observedCompletion.warnings,
+					verification: facts,
+				};
+			}
 		}
 	}
 	if (parsed.testShellCommand) {
 		const snapshot = taskAttemptSnapshot(root, parsed);
-		const verification = await runVerificationAsync(
+		const reusedShell = reusableObservedEvidence(
 			root,
-			{ mode: "shell", command: parsed.testShellCommand },
-			{
-				signal: lease.signal,
-				timeoutMs: parsed.verificationTimeoutMs,
-			},
+			parsed.session,
+			parsed.taskId,
+			snapshot,
+			parsed.testShellCommand,
 		);
-		lease.assertOwned();
-		observedCompletion = completeObservedTask(
-			root,
-			{
-				session: parsed.session,
-				taskId: parsed.taskId,
-				taskAttemptSnapshot: snapshot,
-				command: parsed.testShellCommand,
-				exitCode: verification.exitCode,
-				...(verification.signal ? { signal: verification.signal } : {}),
-				...(parsed.artifact ? { artifact: parsed.artifact } : {}),
-				...(parsed.note ? { note: parsed.note } : {}),
-				...{
-					warnings: donePassedWarnings(
-						strengthWarning,
-						verification,
-						parsed.testShellCommand,
-					),
-				},
-			},
-			{ fencingCheck: lease.assertOwned },
-		);
-		if (verification.status !== "passed") {
-			const facts = doneVerificationFacts(
-				root,
-				"--test-shell",
-				{ mode: "shell", command: parsed.testShellCommand },
-				parsed.testShellCommand,
-				verification,
+		if (reusedShell) {
+			reuseWarnings.push(
+				`reusing ${reusedShell.id}: the identical check already passed observed for this attempt; not re-executed`,
 			);
-			return {
-				ok: false,
-				message: formatDoneVerificationFailure(facts),
-				legacyMessage: `--test-shell failed with exit code ${verification.exitCode}`,
-				status: verification.status,
-				exitCode: 1,
-				evidenceIds: [observedCompletion.evidence.id],
-				verification: facts,
-			};
+		}
+		const verification = reusedShell
+			? null
+			: await runVerificationAsync(
+					root,
+					{ mode: "shell", command: parsed.testShellCommand },
+					{
+						signal: lease.signal,
+						timeoutMs: parsed.verificationTimeoutMs,
+					},
+				);
+		lease.assertOwned();
+		if (verification) {
+			observedCompletion = completeObservedTask(
+				root,
+				{
+					session: parsed.session,
+					taskId: parsed.taskId,
+					taskAttemptSnapshot: snapshot,
+					command: parsed.testShellCommand,
+					exitCode: verification.exitCode,
+					...(verification.signal ? { signal: verification.signal } : {}),
+					...(parsed.artifact ? { artifact: parsed.artifact } : {}),
+					...(parsed.note ? { note: parsed.note } : {}),
+					...{
+						warnings: donePassedWarnings(
+							strengthWarning,
+							verification,
+							parsed.testShellCommand,
+						),
+					},
+				},
+				{ fencingCheck: lease.assertOwned },
+			);
+			if (verification.status !== "passed") {
+				const facts = doneVerificationFacts(
+					root,
+					"--test-shell",
+					{ mode: "shell", command: parsed.testShellCommand },
+					parsed.testShellCommand,
+					verification,
+				);
+				return {
+					ok: false,
+					message: formatDoneVerificationFailure(facts),
+					legacyMessage: `--test-shell failed with exit code ${verification.exitCode}`,
+					status: verification.status,
+					exitCode: 1,
+					evidenceIds: [observedCompletion.evidence.id],
+					verification: facts,
+				};
+			}
 		}
 	}
 	if (parsed.evidenceCommand && parsed.evidenceResult) {
@@ -1565,11 +1604,32 @@ async function executeDoneLocked(
 		doneTask(root, parsed, { fencingCheck: lease.assertOwned });
 	const warnings = [
 		...new Set([
+			...reuseWarnings,
 			...(observedCompletion?.warnings ?? []),
 			...(done.warnings ?? []),
 		]),
 	];
 	return { ok: true, done, warnings };
+}
+
+function reusableObservedEvidence(
+	root: string,
+	session: string,
+	taskId: string,
+	attempt: number,
+	command: string,
+): { id: string } | null {
+	const paths = sessionPaths(root, session);
+	for (const entry of loadEvidenceEntries(paths.evidencePath)) {
+		if (entry.task_id !== taskId) continue;
+		if ((entry.task_attempt ?? entry.attempt ?? 0) !== attempt) continue;
+		if (entry.provenance !== "observed") continue;
+		if (entry.command !== command) continue;
+		if (entry.exit_code !== 0) continue;
+		if (!evidenceResultIsSuccess(entry.result)) continue;
+		return { id: entry.id };
+	}
+	return null;
 }
 
 async function withTaskCompletionLocks<T>(
