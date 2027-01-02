@@ -1540,6 +1540,7 @@ async function executeDoneLocked(
 					taskAttemptSnapshot: snapshot,
 					command,
 					exitCode: verification.exitCode,
+					durationMs: verification.durationMs,
 					...(verification.signal ? { signal: verification.signal } : {}),
 					...(verificationFailureClass(
 						verification,
@@ -1625,6 +1626,7 @@ async function executeDoneLocked(
 					taskAttemptSnapshot: snapshot,
 					command: parsed.testShellCommand,
 					exitCode: verification.exitCode,
+					durationMs: verification.durationMs,
 					...(verification.signal ? { signal: verification.signal } : {}),
 					...(verificationFailureClass(verification, "shell")
 						? {
@@ -1842,6 +1844,7 @@ async function runDoneBatch(
 						taskAttemptSnapshots,
 						command,
 						exitCode: (observed as NonNullable<typeof observed>).exitCode,
+						durationMs: (observed as NonNullable<typeof observed>).durationMs,
 						approvalContext: ctx,
 						...(verificationFailureClass(
 							observed as NonNullable<typeof observed>,

@@ -202,6 +202,8 @@ next: ${recoveryCommand}`,
 export type RecordEvidenceInput = WorkbenchTaskRef & {
 	command: string;
 	result: string;
+	/** Verification wall-clock duration; stored as duration_ms on evidence. */
+	durationMs?: number;
 	/**
 	 * How an observed verification failed (timeout, command not found, ...).
 	 * Never output text — output can carry secrets and stays out of evidence.
@@ -1968,6 +1970,9 @@ export function recordEvidence(
 		}
 		if (input.signal) {
 			evidence.signal = input.signal;
+		}
+		if (typeof input.durationMs === "number" && evidence.duration_ms === undefined) {
+			evidence.duration_ms = input.durationMs;
 		}
 		if (completionPolicy === "artifact") {
 			if (!input.artifact?.trim())
