@@ -9,6 +9,8 @@
  * - `Missing value for <name> in <context>.`
  */
 
+import { closestFlag } from "../services/workbench/next-step";
+
 export interface FlagCommon {
 	/** First entry is the canonical name used in missing-value errors. */
 	names: readonly [string, ...string[]];
@@ -106,7 +108,12 @@ export function parseFlagSpec<S extends object>(
 		if (arg !== undefined) def = lookup.get(arg);
 		if (!def) {
 			if (program.positional?.(state, arg)) continue;
-			throw new Error(`Unknown ${program.context} argument: ${arg}`);
+			const valid = program.flags.flatMap((flag) => [...flag.names]);
+			const close = arg ? closestFlag(arg, valid) : "";
+			throw new Error(
+				`Unknown ${program.context} argument: ${arg}` +
+					(close ? `; did you mean ${close}?` : ""),
+			);
 		}
 		if (def.kind === "flag") {
 			if (def.apply) def.apply(state);

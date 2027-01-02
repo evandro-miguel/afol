@@ -8,23 +8,23 @@ describe("workbench hints", () => {
 	test("nextCommandHint prefers d -x after start and c after done", () => {
 		expect(nextCommandHint("new", { taskId: "T-01" })).toBe("afol st T-01");
 		expect(nextCommandHint("start", { taskId: "T-02" })).toBe(
-			'afol d T-02 -x "<cmd>"',
+			'afol d T-02 -x "<put your real verification command here>"',
 		);
 		expect(nextCommandHint("evidence", { taskId: "T-02" })).toBe(
-			'afol d T-02 -x "<cmd>" (replace <cmd> with the real check)',
+			'afol d T-02 -x "<put your real verification command here>"',
 		);
 		expect(nextCommandHint("done", { session: "s1" })).toBe("afol c");
 		expect(nextCommandHint("close")).toBe("afol s");
 		expect(nextCommandHint("quick-task")).toBe("afol s");
 		expect(nextCommandHint("log", { taskId: "T-03" })).toBe(
-			'afol d T-03 -x "<cmd>"',
+			'afol d T-03 -x "<put your real verification command here>"',
 		);
 	});
 
 	test("repairHintForStep leads with short forms", () => {
 		expect(repairHintForStep("start", { taskId: "T-01" })).toBe("afol st T-01");
 		expect(repairHintForStep("done", { taskId: "T-01" })).toBe(
-			'afol d T-01 -x "<cmd>"',
+			'afol d T-01 -x "<put your real verification command here>"',
 		);
 		expect(repairHintForStep("quick-task")).toContain("afol qt");
 		expect(repairHintForStep("quick-task")).toContain('-c "<cmd>"');

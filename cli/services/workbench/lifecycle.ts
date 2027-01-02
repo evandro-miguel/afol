@@ -75,6 +75,7 @@ import {
 	evaluateCloseEvidenceFreshness,
 	type TaskEvidenceFreshness,
 } from "./evidence-freshness";
+import { buildNextStepLines, listLiveSessions } from "./next-step";
 import { readArchivedSessionState } from "./session-archive-state";
 import {
 	isSessionClosed,
@@ -96,6 +97,27 @@ import type { EvidenceEntry, EvidenceProvenance, TaskState } from "./types";
 
 export type { SessionLifecycleState } from "./session-lifecycle-state";
 export { sessionLifecycleState } from "./session-lifecycle-state";
+
+function sessionNotFoundError(
+	root: string,
+	_session: string,
+	sessionDir: string,
+): Error {
+	const live = listLiveSessions(root);
+	if (live.length > 0) {
+		const lines = buildNextStepLines(root, {
+			command: "start",
+			session: live[0] as string,
+		});
+		return new Error(
+			`Session folder not found: ${sessionDir}. Live sessions: ${live.join(", ")}.\n${lines.join("\n")}`,
+		);
+	}
+	return new Error(
+		`Session folder not found: ${sessionDir}. No live session exists yet.\nnext: afol new "<put your theme here>" -t "T-01 <put your task here>" --no-spec-required --reason "<put your reason here>"`,
+	);
+}
+
 export { isSessionClosed };
 
 import {
@@ -163,8 +185,8 @@ export class DoneEvidenceAuthorizationError extends Error {
 			input.taskId,
 		);
 		super(
-			`Task ${input.taskId} requires passed evidence; authorization must be observed with exit_code 0: ${input.evidenceReason}.
-Next: ${recoveryCommand} (replace <cmd> with the real check).`,
+			`Task ${input.taskId} requires passed evidence observed with exit_code 0: ${input.evidenceReason}.
+next: ${recoveryCommand}`,
 		);
 		this.name = "DoneEvidenceAuthorizationError";
 		if (input.evidenceId) this.evidenceId = input.evidenceId;
@@ -815,7 +837,7 @@ function assertTaskInProgressLocked(
 ): void {
 	const paths = sessionPaths(root, session);
 	if (!existsSync(paths.sessionDir)) {
-		throw new Error(`Session folder not found: ${paths.sessionDir}`);
+		throw sessionNotFoundError(root, session, paths.sessionDir);
 	}
 	const row = ensureTaskExists(paths.taskPath, session, taskId);
 	if (row.state !== "in_progress") {
@@ -986,7 +1008,7 @@ function sanitizeCarryOpenReason(reason: string): string {
 function ensureSessionOpenForMutation(root: string, session: string): void {
 	const paths = sessionPaths(root, session);
 	if (!existsSync(paths.sessionDir)) {
-		throw new Error(`Session folder not found: ${paths.sessionDir}`);
+		throw sessionNotFoundError(root, session, paths.sessionDir);
 	}
 	if (!existsSync(paths.taskPath)) {
 		throw new Error(
@@ -1868,7 +1890,7 @@ export function recordEvidence(
 			ensureSessionOpenForMutation(root, input.session);
 		}
 		if (!existsSync(paths.sessionDir)) {
-			throw new Error(`Session folder not found: ${paths.sessionDir}`);
+			throw sessionNotFoundError(root, input.session, paths.sessionDir);
 		}
 		const now = new Date();
 		const sanitizedCommand = sanitizeEvidenceText(input.command);
@@ -2129,7 +2151,7 @@ export function appendTimelineEntry(
 		const paths = sessionPaths(root, session);
 		ensureSessionOpenForMutation(root, session);
 		if (!existsSync(paths.sessionDir)) {
-			throw new Error(`Session folder not found: ${paths.sessionDir}`);
+			throw sessionNotFoundError(root, session, paths.sessionDir);
 		}
 		if (!existsSync(paths.logPath)) {
 			throw new Error(`Log file not found: ${paths.logPath}`);
@@ -3193,12 +3215,12 @@ export function closeSession(
 					const first = blockingRows[0];
 					const next =
 						first?.state === "pending"
-							? `afol st ${first.taskId}`
+							? `afol start -S ${session} -T ${first.taskId}`
 							: first
-								? `afol d ${first.taskId} -x "<cmd>"`
+								? `afol done -S ${session} -T ${first.taskId} -x "<put your real verification command here>"`
 								: "afol s";
 					throw new Error(
-						`Session ${session} has blocking tasks: ${labels}. hint="${next}"`,
+						`Session ${session} has blocking tasks: ${labels}.\nnext: ${next}`,
 					);
 				}
 			} else if (options.carryOpen) {

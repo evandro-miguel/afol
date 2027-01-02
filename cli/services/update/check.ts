@@ -1666,7 +1666,7 @@ export function formatUpdateCheck(
 		);
 		const conflictCount = conflictOperations.length;
 		if (conflictCount > 0) {
-			const conflictReasons = new Map(
+			const _conflictReasons = new Map(
 				conflictOperations.map(
 					(operation) => [operation.path, operation.reason] as const,
 				),

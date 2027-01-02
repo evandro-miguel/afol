@@ -2,9 +2,75 @@ import { findUnquotedShellOperator } from "../../core/command-line";
 import type { NewWorkstreamMetadata } from "../../services/workbench/lifecycle";
 import { selectSingleOpenTask } from "../../services/workbench/lifecycle";
 import {
+	buildNextStepLines,
+	closestFlag,
+	listAllTaskRows,
+	listLiveSessions,
+	listStartedTasks,
+} from "../../services/workbench/next-step";
+import {
 	defaultAllowGlobalFallback,
 	resolveSession as resolveEffectiveSession,
 } from "../../services/workbench/session-context";
+
+type DetailedSessionResolution = {
+	session: string;
+	source: "explicit" | "env" | "context" | "global";
+};
+
+function resolveSessionDetailed(
+	root: string,
+	session: string,
+	commandName: string,
+): DetailedSessionResolution {
+	const resolved = resolveEffectiveSession(root, {
+		explicit: session,
+		allowGlobalFallback: defaultAllowGlobalFallback(),
+	});
+	if (resolved) {
+		return resolved;
+	}
+	// No session resolved: guide with the live sessions of this project.
+	const live = listLiveSessions(root);
+	if (live.length > 0) {
+		const lines = buildNextStepLines(root, {
+			command: commandName,
+			session: live[0] as string,
+		});
+		throw new Error(
+			`Missing --session for ${commandName}; set --session, AFOL_SESSION, or bind the current context with afol session bind.\n${lines.join("\n")}`,
+		);
+	}
+	throw new Error(
+		`Missing --session for ${commandName}; set --session, AFOL_SESSION, or bind the current context with afol session bind. No live session exists yet.\nnext: afol new "<theme>" -t "T-01 <task>" --no-spec-required --reason "<why>"`,
+	);
+}
+
+/**
+ * done/evidence may pick the task themselves only when exactly one task is
+ * started in that session AND the session came from --session, AFOL_SESSION
+ * or the branch/worktree binding — never from the shared global pointer.
+ */
+function resolveTaskWithGuidance(
+	root: string,
+	commandName: string,
+	resolution: DetailedSessionResolution,
+): string {
+	const started = listStartedTasks(root, resolution.session);
+	if (started.length === 1 && resolution.source !== "global") {
+		const task = started[0];
+		console.error(
+			`using task ${task?.taskId}: the only started task in session ${resolution.session}`,
+		);
+		return task?.taskId ?? "";
+	}
+	const lines = buildNextStepLines(root, {
+		command: commandName,
+		session: resolution.session,
+	});
+	throw new Error(`Missing --task-id for ${commandName}.\n${lines.join("\n")}`);
+}
+
 import { isNoopExecutionCommand } from "../../services/workbench/verify";
 import { type FlagDef, parseFlagSpec } from "../flag-spec";
 import type {
@@ -137,7 +203,9 @@ export function parseNewArgs(args: string[]): NewCommandArgs {
 		}
 		if (arg === "--reason") {
 			if (!value) {
-				throw new Error("Missing value for --reason in new.");
+				throw new Error(
+					'Missing value for --reason in new.\nnext: afol new "<put your theme here>" -t "T-01 <put your task here>" --no-spec-required --reason "<put your reason here>"',
+				);
 			}
 			metadata.noSpecRequiredReason = value;
 			index += 1;
@@ -145,7 +213,9 @@ export function parseNewArgs(args: string[]): NewCommandArgs {
 		}
 		if (arg === "--task") {
 			if (!value) {
-				throw new Error("Missing value for --task in new.");
+				throw new Error(
+					'Missing value for --task in new.\nnext: afol new "<put your theme here>" -t "T-01 <put your task here>" --no-spec-required --reason "<put your reason here>"',
+				);
 			}
 			metadata.task ??= value;
 			metadata.tasks ??= [];
@@ -156,10 +226,26 @@ export function parseNewArgs(args: string[]): NewCommandArgs {
 		rest.push(arg);
 	}
 	if (!theme || theme === "--help" || theme === "-h") {
-		throw new Error("Missing theme for new workstream.");
+		throw new Error(
+			'Missing theme for new workstream.\nnext: afol new "<put your theme here>" -t "T-01 <put your task here>" --no-spec-required --reason "<put your reason here>"',
+		);
 	}
 	if (rest.length > 0) {
-		throw new Error(`Unknown new argument: ${rest[0]}`);
+		const close = closestFlag(rest[0] ?? "", [
+			"--json",
+			"--research",
+			"--no-plan",
+			"--intent",
+			"--feature-id",
+			"--parent-spec",
+			"--no-spec-required",
+			"--reason",
+			"--task",
+		]);
+		throw new Error(
+			`Unknown new argument: ${rest[0]}` +
+				(close ? `; did you mean ${close}?` : ""),
+		);
 	}
 	if (metadata.noSpecRequiredReason && !noSpecRequired) {
 		throw new Error("Missing --no-spec-required for new reason.");
@@ -233,7 +319,14 @@ export function parseCloseArgs(args: string[], root: string): CloseArgs {
 			i += 1;
 			continue;
 		}
-		throw new Error(`Unknown close argument: ${arg}`);
+		let closeHint = "";
+		try {
+			const resolved = resolveSessionDetailed(root, session, "close");
+			closeHint = `\nnext: afol close --session ${resolved.session}`;
+		} catch {
+			closeHint = "";
+		}
+		throw new Error(`Unknown close argument: ${arg}${closeHint}`);
 	}
 	if (reason.trim() && !allowNoReport && !carryOpen) {
 		throw new Error("Missing --allow-no-report for close reason.");
@@ -306,7 +399,20 @@ export function parseSessionTaskArgs(
 		if (arg === "--task-id") {
 			const value = args[i + 1];
 			if (!value) {
-				throw new Error(`Missing value for --task-id in ${commandName}.`);
+				let hint = "";
+				try {
+					const resolved = resolveSessionDetailed(root, session, commandName);
+					const lines = buildNextStepLines(root, {
+						command: commandName,
+						session: resolved.session,
+					});
+					hint = `\n${lines.join("\n")}`;
+				} catch {
+					hint = "";
+				}
+				throw new Error(
+					`Missing value for --task-id in ${commandName}.${hint}`,
+				);
 			}
 			taskId = value;
 			i += 1;
@@ -318,14 +424,42 @@ export function parseSessionTaskArgs(
 		}
 		throw new Error(`Unknown ${commandName} argument: ${arg}`);
 	}
-	const resolvedSession = resolveSession(root, session, commandName);
+	const detailed = resolveSessionDetailed(root, session, commandName);
+	const resolvedSession = detailed.session;
 	if (!taskId && options.allowAutoTask) {
-		taskId = selectSingleOpenTask(root, resolvedSession);
+		try {
+			taskId = selectSingleOpenTask(root, resolvedSession);
+		} catch (error) {
+			const lines = buildNextStepLines(root, {
+				command: commandName,
+				session: resolvedSession,
+			});
+			const message = error instanceof Error ? error.message : String(error);
+			throw new Error(`${message}\n${lines.join("\n")}`);
+		}
 	}
 	if (!taskId) {
-		throw new Error(`Missing --task-id for ${commandName}.`);
+		const lines = buildNextStepLines(root, {
+			command: commandName,
+			session: resolvedSession,
+		});
+		throw new Error(
+			`Missing --task-id for ${commandName}.\n${lines.join("\n")}`,
+		);
 	}
 	const taskIds = parseTaskSelector(taskId);
+	if (taskIds.length === 1) {
+		const rows = listAllTaskRows(root, resolvedSession);
+		if (rows.length > 0 && !rows.some((row) => row.taskId === taskIds[0])) {
+			const lines = buildNextStepLines(root, {
+				command: commandName,
+				session: resolvedSession,
+			});
+			throw new Error(
+				`Task ${taskIds[0]} not found in session ${resolvedSession}.\n${lines.join("\n")}`,
+			);
+		}
+	}
 	return {
 		session: resolvedSession,
 		taskId: taskIds[0] ?? taskId,
@@ -340,6 +474,8 @@ export function parseSessionTaskArgs(
 export function parseEvidenceArgs(args: string[], root: string): EvidenceArgs {
 	let session = "";
 	let taskId = "";
+	let positionalCommand = "";
+	let positionalResult = "";
 	let command = "";
 	let result = "";
 	let artifact = "";
@@ -362,7 +498,9 @@ export function parseEvidenceArgs(args: string[], root: string): EvidenceArgs {
 		}
 		if (arg === "--task-id") {
 			if (!value) {
-				throw new Error("Missing value for --task-id in evidence.");
+				throw new Error(
+					'Missing value for --task-id in evidence.\nnext: afol evidence --session <put your session here> --task-id T-01 --command "<put your command here>" --result pass',
+				);
 			}
 			taskId = value;
 			i += 1;
@@ -404,11 +542,44 @@ export function parseEvidenceArgs(args: string[], root: string): EvidenceArgs {
 			taskId = arg;
 			continue;
 		}
-		throw new Error(`Unknown evidence argument: ${arg}`);
+		if (arg && !arg.startsWith("-") && taskId && !positionalCommand) {
+			positionalCommand = arg;
+			continue;
+		}
+		if (
+			arg &&
+			!arg.startsWith("-") &&
+			taskId &&
+			positionalCommand &&
+			!positionalResult
+		) {
+			positionalResult = arg;
+			continue;
+		}
+		const close = closestFlag(arg ?? "", [
+			"--json",
+			"--session",
+			"--task-id",
+			"--command",
+			"--result",
+			"--artifact",
+			"--note",
+		]);
+		throw new Error(
+			`Unknown evidence argument: ${arg}` +
+				(close ? `; did you mean ${close}?` : ""),
+		);
 	}
 
+	const evidenceResolution = resolveSessionDetailed(root, session, "evidence");
+	if (positionalCommand) {
+		const esc = positionalCommand.replace(/(["\\$`])/g, "\\$1");
+		throw new Error(
+			`evidence does not take positional command text.\nnext: afol evidence --session ${evidenceResolution.session} --task-id ${taskId || "T-01"} --command "${esc}" --result "${positionalResult || "pass"}"`,
+		);
+	}
 	if (!taskId) {
-		throw new Error("Missing --task-id for evidence.");
+		taskId = resolveTaskWithGuidance(root, "evidence", evidenceResolution);
 	}
 	if (!command) {
 		throw new Error("Missing --command for evidence.");
@@ -418,7 +589,7 @@ export function parseEvidenceArgs(args: string[], root: string): EvidenceArgs {
 	}
 
 	return {
-		session: resolveSession(root, session, "evidence"),
+		session: evidenceResolution.session,
 		taskId,
 		command,
 		result,
@@ -533,7 +704,7 @@ export function bashShellWrappedForm(raw: string): string | null {
 
 function argvShellRepairHint(raw: string): string {
 	const wrapped = bashShellWrappedForm(raw);
-	if (wrapped) return `Working form: ${wrapped} (or one -x per step).`;
+	if (wrapped) return `Working form: ${wrapped}.`;
 	return 'Fix: one -x per step, or local --test-shell "<cmd>".';
 }
 
@@ -721,8 +892,9 @@ export function parseDoneArgs(args: string[], root: string): DoneArgs {
 		},
 		initialState,
 	);
+	const doneResolution = resolveSessionDetailed(root, parsed.session, "done");
 	if (!parsed.taskId) {
-		throw new Error("Missing --task-id for done.");
+		parsed.taskId = resolveTaskWithGuidance(root, "done", doneResolution);
 	}
 	let taskIds: string[];
 	try {
@@ -747,11 +919,11 @@ export function parseDoneArgs(args: string[], root: string): DoneArgs {
 	].some(isNoopExecutionCommand);
 	if (noop) {
 		throw new DoneArgumentError(
-			`Verification is a shell no-op and cannot authorize done. Use afol d ${taskIds[0]} -x "<cmd>".`,
+			`Verification is a shell no-op and cannot authorize done.\nnext: afol done -S ${doneResolution.session} -T ${taskIds[0]} -x "<put your real verification command here>"`,
 		);
 	}
 	return {
-		session: resolveSession(root, parsed.session, "done"),
+		session: doneResolution.session,
 		taskId: taskIds[0] ?? parsed.taskId,
 		taskIds,
 		testCommands: parsed.testCommands,
