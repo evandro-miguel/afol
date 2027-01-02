@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { readdirSync, statSync } from "node:fs";
+import { lstatSync, readdirSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
 
 export const START_SNAPSHOT_FILE = ".start-snapshot.json";
@@ -15,10 +15,14 @@ const AFOL_OWNED_PREFIXES = [
 	".afol/tmp/",
 ];
 
+/** Each entry: [size, ctimeMs] for a regular file, or [0, ctimeMs, target]
+ * for a symlink. Symlinks are recorded as links (lstat + readlink), never
+ * followed: the target string is part of the comparison, so a retargeted
+ * link is drift even when both targets exist. */
 export type StartSnapshot = {
 	head: string | null;
 	capped: boolean;
-	files: Record<string, [size: number, ctimeMs: number]>;
+	files: Record<string, [size: number, ctimeMs: number, linkTarget?: string]>;
 };
 
 function isAfolOwned(rel: string): boolean {
@@ -40,10 +44,10 @@ function headCommit(root: string): string | null {
 }
 
 function scanProjectFiles(root: string): {
-	files: Record<string, [number, number]>;
+	files: StartSnapshot["files"];
 	capped: boolean;
 } {
-	const files: Record<string, [number, number]> = {};
+	const files: StartSnapshot["files"] = {};
 	let scanned = 0;
 	let capped = false;
 	const walk = (dir: string): void => {
@@ -62,16 +66,20 @@ function scanProjectFiles(root: string): {
 				walk(path);
 				continue;
 			}
-			if (!entry.isFile()) continue;
+			if (!entry.isFile() && !entry.isSymbolicLink()) continue;
 			scanned += 1;
 			if (scanned > SCAN_FILE_CAP) {
 				capped = true;
 				return;
 			}
 			try {
-				const stat = statSync(path);
+				const stat = lstatSync(path);
 				const rel = path.slice(root.length + 1).replaceAll("\\", "/");
-				files[rel] = [stat.size, stat.ctimeMs];
+				if (entry.isSymbolicLink()) {
+					files[rel] = [0, stat.ctimeMs, readlinkSync(path)];
+				} else {
+					files[rel] = [stat.size, stat.ctimeMs];
+				}
 			} catch {
 				// unreadable at scan time; treated as absent
 			}
@@ -101,7 +109,7 @@ export function compareStartSnapshot(
 ): SnapshotDrift {
 	const findings: string[] = [];
 	if (snapshot.capped) {
-		findings.push("project scan incomplete — emptiness unverified");
+		findings.push("project scan incomplete — emptiness unverified; close the session normally");
 		return { drifted: true, findings };
 	}
 	const head = headCommit(root);
@@ -110,17 +118,21 @@ export function compareStartSnapshot(
 	}
 	const now = scanProjectFiles(root);
 	if (now.capped) {
-		findings.push("project scan incomplete — emptiness unverified");
+		findings.push("project scan incomplete — emptiness unverified; close the session normally");
 		return { drifted: true, findings };
 	}
 	const missing: string[] = [];
 	const changed: string[] = [];
-	for (const [rel, [size, ctime]] of Object.entries(snapshot.files)) {
+	for (const [rel, [size, ctime, target]] of Object.entries(snapshot.files)) {
 		if (isAfolOwned(rel)) continue;
 		const current = now.files[rel];
 		if (!current) {
 			missing.push(rel);
-		} else if (current[0] !== size || current[1] !== ctime) {
+		} else if (
+			current[0] !== size ||
+			current[1] !== ctime ||
+			current[2] !== target
+		) {
 			changed.push(rel);
 		}
 	}

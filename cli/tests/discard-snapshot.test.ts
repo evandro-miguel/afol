@@ -5,6 +5,7 @@ import {
 	mkdtempSync,
 	renameSync,
 	rmSync,
+	symlinkSync,
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
@@ -152,6 +153,62 @@ describe("discard snapshot: the five tester holes", () => {
 
 	test("a truly empty session still discards in one call", () => {
 		const root = setup("clean");
+		emptySession(root);
+		const result = tryDiscard(root);
+		expect(result.status).toBe(0);
+		expect(out(result)).toContain("session discarded");
+	});
+
+	test("symlink retargeted during session is refused", () => {
+		const root = setup("link-retarget");
+		writeFileSync(join(root, "a.txt"), "a", "utf8");
+		writeFileSync(join(root, "b.txt"), "b", "utf8");
+		symlinkSync("a.txt", join(root, "link.txt"));
+		emptySession(root);
+		rmSync(join(root, "link.txt"));
+		symlinkSync("b.txt", join(root, "link.txt"));
+		const result = tryDiscard(root);
+		expect(result.status).not.toBe(0);
+		expect(out(result)).toContain("cannot discard");
+	});
+
+	test("symlink replaced by a file is refused", () => {
+		const root = setup("link-replaced");
+		writeFileSync(join(root, "a.txt"), "a", "utf8");
+		symlinkSync("a.txt", join(root, "link.txt"));
+		emptySession(root);
+		rmSync(join(root, "link.txt"));
+		writeFileSync(join(root, "link.txt"), "now a file", "utf8");
+		const result = tryDiscard(root);
+		expect(result.status).not.toBe(0);
+		expect(out(result)).toContain("cannot discard");
+	});
+
+	test("symlink added during session is refused", () => {
+		const root = setup("link-added");
+		writeFileSync(join(root, "a.txt"), "a", "utf8");
+		emptySession(root);
+		symlinkSync("a.txt", join(root, "link.txt"));
+		const result = tryDiscard(root);
+		expect(result.status).not.toBe(0);
+		expect(out(result)).toContain("cannot discard");
+	});
+
+	test("symlink deleted during session is refused", () => {
+		const root = setup("link-deleted");
+		writeFileSync(join(root, "a.txt"), "a", "utf8");
+		symlinkSync("a.txt", join(root, "link.txt"));
+		emptySession(root);
+		rmSync(join(root, "link.txt"));
+		const result = tryDiscard(root);
+		expect(result.status).not.toBe(0);
+		expect(out(result)).toContain("cannot discard");
+	});
+
+	test("an untouched symlink still discards", () => {
+		const root = setup("link-clean");
+		writeFileSync(join(root, "a.txt"), "a", "utf8");
+		symlinkSync("a.txt", join(root, "link.txt"));
 		emptySession(root);
 		const result = tryDiscard(root);
 		expect(result.status).toBe(0);
