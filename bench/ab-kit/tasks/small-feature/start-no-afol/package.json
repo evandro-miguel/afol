@@ -1,0 +1,7 @@
+{
+  "name": "media-catalog",
+  "scripts": {
+    "test": "bun test"
+  },
+  "devDependencies": {}
+}
