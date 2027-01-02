@@ -1,0 +1,21 @@
+{
+ "round": 26,
+ "job2": {
+  "blind20": {
+   "worked": 5,
+   "marked_template": 11,
+   "still_refused": 0,
+   "no_next_command": 0,
+   "accepted_initially": 4,
+   "baseline_was": "1 worked/5 refused/10 missing"
+  },
+  "driver": {
+   "calls": 6,
+   "failed": 2,
+   "bytes": 1912,
+   "note": "driver blind-pastes the marked template; a reading agent saves the call"
+  },
+  "frozen41": "pending-final",
+  "new15": "pending-final"
+ }
+}
