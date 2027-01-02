@@ -75,7 +75,7 @@ import {
 	evaluateCloseEvidenceFreshness,
 	type TaskEvidenceFreshness,
 } from "./evidence-freshness";
-import { listLiveSessions } from "./next-step";
+import { buildNextStepLines, listLiveSessions } from "./next-step";
 import { readArchivedSessionState } from "./session-archive-state";
 import {
 	isSessionClosed,
@@ -105,8 +105,12 @@ function sessionNotFoundError(
 ): Error {
 	const live = listLiveSessions(root);
 	if (live.length > 0) {
+		const lines = buildNextStepLines(root, {
+			command: "start",
+			session: live[0],
+		});
 		return new Error(
-			`Session folder not found: ${sessionDir}. Live sessions: ${live.join(", ")}.\nnext: afol start --session ${live[0]} --task-id T-01`,
+			`Session folder not found: ${sessionDir}. Live sessions: ${live.join(", ")}.\n${lines.join("\n")}`,
 		);
 	}
 	return new Error(

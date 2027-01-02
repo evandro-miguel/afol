@@ -406,7 +406,11 @@ export function parseSessionTaskArgs(
 				let hint = "";
 				try {
 					const resolved = resolveSessionDetailed(root, session, commandName);
-					hint = `\nnext: afol ${commandName} --session ${resolved.session} --task-id T-01`;
+					const lines = buildNextStepLines(root, {
+						command: commandName,
+						session: resolved.session,
+					});
+					hint = `\n${lines.join("\n")}`;
 				} catch {
 					hint = "";
 				}
@@ -498,7 +502,9 @@ export function parseEvidenceArgs(args: string[], root: string): EvidenceArgs {
 		}
 		if (arg === "--task-id") {
 			if (!value) {
-				throw new Error("Missing value for --task-id in evidence.");
+				throw new Error(
+					'Missing value for --task-id in evidence.\nnext: afol evidence --session <put your session here> --task-id T-01 --command "<put your command here>" --result pass',
+				);
 			}
 			taskId = value;
 			i += 1;
