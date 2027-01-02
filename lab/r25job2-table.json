@@ -1,0 +1,25 @@
+{
+ "round": 25,
+ "job2": {
+  "driver_unchanged": true,
+  "results": {
+   "dev-lab": {
+    "calls": 5,
+    "failed": 1,
+    "help": 0,
+    "bytes": 1928,
+    "closed": true
+   },
+   "Logs_Obsidian": {
+    "calls": 5,
+    "failed": 1,
+    "help": 0,
+    "bytes": 1928,
+    "closed": true
+   }
+  },
+  "frozen41": "0 verdict diffs vs 3af79e1",
+  "new15": "4 neither->named-next, 0 worse",
+  "weak_proof_count": "0 weak-proof-shaped real closes found in extractable seed archives (3 commands extractable, all real checks); extraction unreliable across heterogeneous markdown formats"
+ }
+}

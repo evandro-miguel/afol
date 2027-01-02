@@ -1,0 +1,92 @@
+[
+ {
+  "id": "n24-weak-01",
+  "verdict": "worked",
+  "rc": 0,
+  "out": " T-01\nauthorizing evidence: E-20270102092851392-caa8ad\nwarning: verification evidence only checks existence: \"test -s proof.txt\"; run the real check through -x (limit 600000 ms).\nhint=\"after the last edit: afol c, then one commit with code and .afol together\"\n"
+ },
+ {
+  "id": "n24-weak-02",
+  "verdict": "worked",
+  "rc": 0,
+  "out": "one: T-01\nauthorizing evidence: E-20270102092852358-b7605e\nwarning: verification evidence only checks existence: \"cat proof.txt\"; run the real check through -x (limit 600000 ms).\nhint=\"after the last edit: afol c, then one commit with code and .afol together\"\n"
+ },
+ {
+  "id": "n24-weak-03",
+  "verdict": "worked",
+  "rc": 0,
+  "out": "done: T-01\nauthorizing evidence: E-20270102092853513-811097\nwarning: verification evidence only checks existence: \"wc proof.txt\"; run the real check through -x (limit 600000 ms).\nhint=\"after the last edit: afol c, then one commit with code and .afol together\"\n"
+ },
+ {
+  "id": "n24-weak-04",
+  "verdict": "worked",
+  "rc": 0,
+  "out": "done: T-01\nauthorizing evidence: E-20270102092854306-cb41fe\nwarning: verification evidence only checks existence: \"ls proof.txt\"; run the real check through -x (limit 600000 ms).\nhint=\"after the last edit: afol c, then one commit with code and .afol together\"\n"
+ },
+ {
+  "id": "n24-weak-05",
+  "verdict": "neither",
+  "rc": 2,
+  "out": "Verification is a shell no-op and cannot authorize done. Use afol d T-01 -x \"<cmd>\".\n"
+ },
+ {
+  "id": "n24-weak-06",
+  "verdict": "worked",
+  "rc": 0,
+  "out": "task done: T-01\nauthorizing evidence: E-20270102092855705-592c1e\nwarning: verification evidence is environment-only: \"echo ok\"; run a task-specific check.\nhint=\"after the last edit: afol c, then one commit with code and .afol together\"\n"
+ },
+ {
+  "id": "n24-weak-07",
+  "verdict": "worked",
+  "rc": 0,
+  "out": "task done: T-01\nauthorizing evidence: E-20270102092856389-25a383\nwarning: verification evidence is environment-only: \"bun --version\"; run a task-specific check.\nhint=\"after the last edit: afol c, then one commit with code and .afol together\"\n"
+ },
+ {
+  "id": "n24-weak-08",
+  "verdict": "worked",
+  "rc": 0,
+  "out": "task done: T-01\nauthorizing evidence: E-20270102092857080-eb5042\nwarning: verification evidence is environment-only: \"pwd\"; run a task-specific check.\nhint=\"after the last edit: afol c, then one commit with code and .afol together\"\n"
+ },
+ {
+  "id": "n24-cli-done-missing-session-flag",
+  "verdict": "worked",
+  "rc": 0,
+  "out": " T-01\nauthorizing evidence: E-20270102092858052-0c2914\nwarning: verification evidence only checks existence: \"test -f README.md\"; run the real check through -x (limit 600000 ms).\nhint=\"after the last edit: afol c, then one commit with code and .afol together\"\n"
+ },
+ {
+  "id": "n24-cli-evidence-positional-command",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "evidence does not take positional command text.\nnext: afol evidence --session 270102_0928_rehearsal --task-id T-01 --command \"pytest -q\" --result \"pass\"\n"
+ },
+ {
+  "id": "n24-cli-close-extra-positional",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "Unknown close argument: now\nnext: afol close --session 270102_0928_rehearsal\n"
+ },
+ {
+  "id": "n24-cli-st-unknown-task",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "Task T-99 not found in session 270102_0928_rehearsal.\nnext: afol start --session 270102_0928_rehearsal --task-id T-01\n"
+ },
+ {
+  "id": "n24-cli-done-typo-session",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "Unknown done argument: --sessoin; did you mean --session?\n"
+ },
+ {
+  "id": "n24-cli-new-missing-theme",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "Missing theme for new workstream.\nnext: afol new \"<theme>\" -t \"T-01 <task>\" --no-spec-required --reason \"<why>\"\n"
+ },
+ {
+  "id": "n24-cli-done-evidence-half",
+  "verdict": "neither",
+  "rc": 2,
+  "out": "done requires both --command and --result when recording evidence.\n"
+ }
+]
