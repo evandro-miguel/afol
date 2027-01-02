@@ -725,13 +725,18 @@ describe("event ledger warning read cost", () => {
 		try {
 			writeFileSync(join(root, "app.ts"), "export const value = 1;\n");
 			const session = createSession(root, "read count");
+			// Trace artifacts live outside the project: inside it they are
+			// scanned into the files index, and because each run rewrites them
+			// the index goes stale nondeterministically (observed as a strict
+			// files_local_state_index failure under full-suite load).
+			const traceDir = mkdtempSync(join(tmpdir(), "afol-readcount-io-"));
 			const countReads = (args: string[]) => {
-				const trace = join(root, "strace.out");
+				const trace = join(traceDir, "strace.out");
 				// Redirect stdout/stderr to real files: under load a pipe's read
 				// end can vanish and the child's writes die with EPIPE, which
 				// corrupts both the captured output and the exit status.
-				const stdoutPath = join(root, "strace.stdout.txt");
-				const stderrPath = join(root, "strace.stderr.txt");
+				const stdoutPath = join(traceDir, "strace.stdout.txt");
+				const stderrPath = join(traceDir, "strace.stderr.txt");
 				const stdoutFd = openSync(stdoutPath, "w");
 				const stderrFd = openSync(stderrPath, "w");
 				let result: ReturnType<typeof spawnSync>;
