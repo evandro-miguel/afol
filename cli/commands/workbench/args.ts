@@ -157,6 +157,7 @@ export function parseNewArgs(args: string[]): NewCommandArgs {
 	const metadata: NewWorkstreamMetadata = {};
 	let json = false;
 	let noSpecRequired = false;
+	let force = false;
 	for (let index = 0; index < args.length; index += 1) {
 		const arg = args[index];
 		const value = args[index + 1];
@@ -204,6 +205,14 @@ export function parseNewArgs(args: string[]): NewCommandArgs {
 			noSpecRequired = true;
 			continue;
 		}
+		if (arg === "--force") {
+			force = true;
+			continue;
+		}
+		if (arg === "--start") {
+			metadata.startImmediately = true;
+			continue;
+		}
 		if (arg === "--reason") {
 			if (!value) {
 				throw new Error(
@@ -244,11 +253,16 @@ export function parseNewArgs(args: string[]): NewCommandArgs {
 			"--no-spec-required",
 			"--reason",
 			"--task",
+			"--force",
+			"--start",
 		]);
 		throw new Error(
 			`Unknown new argument: ${rest[0]}` +
 				(close ? `; did you mean ${close}?` : ""),
 		);
+	}
+	if (force) {
+		metadata.forceDuplicate = true;
 	}
 	if (metadata.noSpecRequiredReason && !noSpecRequired) {
 		throw new Error("Missing --no-spec-required for new reason.");
@@ -274,6 +288,7 @@ export function parseCloseArgs(args: string[], root: string): CloseArgs {
 	let json = false;
 	let allowNoReport = false;
 	let carryOpen = false;
+	let discard = false;
 	let reason = "";
 	let summary = "";
 	let admitLegacyBaseline = false;
@@ -298,6 +313,10 @@ export function parseCloseArgs(args: string[], root: string): CloseArgs {
 		}
 		if (arg === "--carry-open") {
 			carryOpen = true;
+			continue;
+		}
+		if (arg === "--discard") {
+			discard = true;
 			continue;
 		}
 		if (arg === "--admit-legacy-baseline") {
@@ -331,8 +350,16 @@ export function parseCloseArgs(args: string[], root: string): CloseArgs {
 		}
 		throw new Error(`Unknown close argument: ${arg}${closeHint}`);
 	}
-	if (reason.trim() && !allowNoReport && !carryOpen) {
+	if (reason.trim() && !allowNoReport && !carryOpen && !discard) {
 		throw new Error("Missing --allow-no-report for close reason.");
+	}
+	if (discard && !reason.trim()) {
+		throw new Error("Missing --reason for close --discard.");
+	}
+	if (discard && (allowNoReport || carryOpen || summary.trim())) {
+		throw new Error(
+			"Cannot combine --discard with --allow-no-report, --carry-open, or --summary.",
+		);
 	}
 	if (allowNoReport && !reason.trim()) {
 		throw new Error("Missing --reason for close allow-no-report.");
@@ -351,6 +378,7 @@ export function parseCloseArgs(args: string[], root: string): CloseArgs {
 		json,
 		allowNoReport,
 		carryOpen,
+		discard,
 		reason,
 		summary,
 		admitLegacyBaseline,
@@ -785,6 +813,7 @@ type DoneFlagState = {
 	json: boolean;
 	verificationTimeoutMs: number;
 	noReuse: boolean;
+	closeAfter: boolean;
 };
 
 const DONE_FLAG_SPECS: FlagDef<DoneFlagState>[] = [
@@ -865,6 +894,7 @@ const DONE_FLAG_SPECS: FlagDef<DoneFlagState>[] = [
 	{ names: ["--result"], kind: "value", key: "evidenceResult" },
 	{ names: ["--require-spec-check"], kind: "flag", key: "requireSpecCheck" },
 	{ names: ["--no-reuse"], kind: "flag", key: "noReuse" },
+	{ names: ["--close"], kind: "flag", key: "closeAfter" },
 	{ names: ["--artifact"], kind: "value", key: "artifact" },
 	{ names: ["--note"], kind: "value", key: "note" },
 ];
@@ -880,6 +910,7 @@ export function parseDoneArgs(args: string[], root: string): DoneArgs {
 		evidenceResult: null,
 		requireSpecCheck: false,
 		noReuse: false,
+		closeAfter: false,
 		artifact: "",
 		note: "",
 		json: false,
@@ -925,7 +956,7 @@ export function parseDoneArgs(args: string[], root: string): DoneArgs {
 	].some(isNoopExecutionCommand);
 	if (noop) {
 		throw new DoneArgumentError(
-			`Verification is a shell no-op and cannot authorize done.\nnext: afol done -S ${doneResolution.session} -T ${taskIds[0]} -x "<put your real verification command here>"`,
+			`Verification is a shell no-op and cannot authorize done.\nnext: afol done -S ${doneResolution.session} -T ${taskIds[0]} -x "<put your real verification command here>" --close`,
 		);
 	}
 	const allCommands = [
@@ -936,7 +967,7 @@ export function parseDoneArgs(args: string[], root: string): DoneArgs {
 		const word = unresolvableCommandWord(command, root);
 		if (word) {
 			throw new DoneArgumentError(
-				`not a command: ${word} — the first word of a verification must be a real command, a shell builtin, or an existing path.\nnext: afol done -S ${doneResolution.session} -T ${taskIds[0]} -x "<put your real verification command here>"`,
+				`not a command: ${word} — the first word of a verification must be a real command, a shell builtin, or an existing path.\nnext: afol done -S ${doneResolution.session} -T ${taskIds[0]} -x "<put your real verification command here>" --close`,
 			);
 		}
 	}
@@ -949,6 +980,7 @@ export function parseDoneArgs(args: string[], root: string): DoneArgs {
 		verifications: parsed.verifications,
 		verificationTimeoutMs: parsed.verificationTimeoutMs,
 		noReuse: parsed.noReuse,
+		closeAfter: parsed.closeAfter,
 		evidenceCommand: parsed.evidenceCommand,
 		evidenceResult: parsed.evidenceResult,
 		...(parsed.artifact ? { artifact: parsed.artifact } : {}),

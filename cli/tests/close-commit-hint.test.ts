@@ -371,6 +371,6 @@ describe("template guidance", () => {
 			"utf8",
 		);
 		expect(template).toContain("one commit");
-		expect(template).toContain("after the last edit");
+		expect(template).toContain("Then one commit, code and `.afol` together.");
 	});
 });

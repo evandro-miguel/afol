@@ -1,4 +1,10 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { findUnquotedShellOperator } from "../core/command-line";
 import { envelopeErr, envelopeOk, stringifyEnvelope } from "../core/envelope";
@@ -23,10 +29,15 @@ import {
 import { admitLegacyEvidenceIssues } from "../services/project/legacy-evidence-baseline";
 import { detectCheckChangedInTask } from "../services/workbench/check-freshness";
 import {
+	captureCloseLocalStateIndexPresence,
+	refreshCloseLocalStateIndexes,
+} from "../services/workbench/close-local-state";
+import {
 	TaskCompletionBusyError,
 	type TaskCompletionLease,
 	withTaskCompletionLock,
 } from "../services/workbench/completion-lock";
+import { checkDiscardEligible } from "../services/workbench/discard";
 import { evidenceWorktreeReusable } from "../services/workbench/evidence-freshness";
 import {
 	appendTimelineEntry,
@@ -45,6 +56,7 @@ import {
 	NEW_SESSION_LOCK_SESSION,
 	newWorkstream,
 	prepareVerificationRun,
+	readTaskRows,
 	recordClosedTaskReverification,
 	recordEvidence,
 	recordVerificationRunStep,
@@ -57,7 +69,11 @@ import {
 	transitionTask,
 	VerificationRunConflictError,
 } from "../services/workbench/lifecycle";
-import { bindCurrentContextSession } from "../services/workbench/session-context";
+import {
+	bindCurrentContextSession,
+	removeBinding,
+} from "../services/workbench/session-context";
+import { readTaskLifecycleState } from "../services/workbench/session-lifecycle-state";
 import {
 	type briefingUnavailable,
 	briefingUnavailableFor,
@@ -216,6 +232,51 @@ function appendPendingSpecWarning(
 	);
 }
 
+function findEmptyDuplicateSession(
+	root: string,
+	theme: string,
+): { session: string; birthtimeMs: number } | null {
+	let wbDir: string;
+	try {
+		wbDir = join(root, ".afol", "wb");
+	} catch {
+		return null;
+	}
+	let entries: string[];
+	try {
+		entries = readdirSync(wbDir);
+	} catch {
+		return null;
+	}
+	const now = Date.now();
+	for (const entry of entries) {
+		if (
+			!entry.endsWith(`_${theme}`) &&
+			!new RegExp(
+				`_${theme.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}_[0-9a-f]{4}$`,
+			).test(entry)
+		)
+			continue;
+		const sessionDir = join(wbDir, entry);
+		let birthtimeMs = 0;
+		try {
+			birthtimeMs = statSync(sessionDir).birthtimeMs;
+		} catch {
+			continue;
+		}
+		if (now - birthtimeMs > 120_000) continue;
+		const paths = sessionPaths(root, entry);
+		try {
+			if (readTaskLifecycleState(paths.taskPath, entry).kind !== "open") {
+				continue;
+			}
+			if (!checkDiscardEligible(root, entry).eligible) continue;
+			return { session: entry, birthtimeMs };
+		} catch {}
+	}
+	return null;
+}
+
 export async function runNewCommand(
 	args: string[],
 	root: string = process.cwd(),
@@ -243,6 +304,39 @@ export async function runNewCommand(
 			}
 		}
 		governance = resolveGovernance(parsed.metadata);
+		if (!parsed.metadata.forceDuplicate) {
+			const duplicate = findEmptyDuplicateSession(root, parsed.theme);
+			if (duplicate) {
+				const ageSeconds = Math.max(
+					0,
+					Math.round((Date.now() - duplicate.birthtimeMs) / 1000),
+				);
+				const message = [
+					`session already open: ${duplicate.session} (same theme, created ${ageSeconds}s ago, no work in it)`,
+					`use it as-is, or pass --force to create a second session`,
+				].join("\n");
+				if (parsed.json) {
+					console.log(
+						stringifyEnvelope(
+							envelopeOk(
+								{
+									session: duplicate.session,
+									status: "duplicate_open_empty",
+									next_command: nextCommandHint("start", {
+										session: duplicate.session,
+										taskId: "T-01",
+									}),
+								},
+								{ action: "workbench.new" },
+							),
+						),
+					);
+				} else {
+					console.log(message);
+				}
+				return 0;
+			}
+		}
 		const created = newWorkstream(root, parsed.theme, parsed.metadata, {
 			afterActiveSessionWrite: (session) => {
 				bindCurrentContextSession(root, session);
@@ -256,7 +350,20 @@ export async function runNewCommand(
 		}
 		const creationStatus =
 			created.warnings.length > 0 ? "created_with_warnings" : "created";
-		const nextCommand = nextCommandHint("new", { taskId: "T-01" });
+		let autoStarted = false;
+		if (
+			parsed.metadata.startImmediately &&
+			(parsed.metadata.tasks ?? []).length > 0
+		) {
+			startTask(root, { session: created.session, taskId: "T-01" }, {});
+			autoStarted = true;
+		}
+		const nextCommand = autoStarted
+			? nextCommandHint("start", {
+					session: created.session,
+					taskId: "T-01",
+				})
+			: nextCommandHint("new", { session: created.session, taskId: "T-01" });
 		if (parsed.json) {
 			console.log(
 				stringifyEnvelope(
@@ -281,15 +388,9 @@ export async function runNewCommand(
 				`session created: ${created.session}`,
 				`status: ${creationStatus}`,
 				`governance_status: ${governance.governanceStatus}`,
-				formatHintLine(
-					nextCommandHint(
-						"new",
-						envSession && envSession !== created.session
-							? { session: created.session }
-							: {},
-					),
-				),
 			];
+			if (autoStarted) lines.push("task started: T-01");
+			lines.push(formatHintLine(nextCommand));
 			lines.push(...created.warnings.map((warning) => `warning: ${warning}`));
 			if (governance.pendingSpec) {
 				lines.push(
@@ -368,7 +469,7 @@ export async function runStartCommand(
 			);
 			if (already) {
 				throw new Error(
-					`Task ${already[1]} is already in progress in session ${parsed.session} — do not run start again; continue the work.\nnext: afol done -S ${parsed.session} -T ${already[1]} -x "<put your real verification command here>"`,
+					`Task ${already[1]} is already in progress in session ${parsed.session} — do not run start again; continue the work.\nnext: afol done -S ${parsed.session} -T ${already[1]} -x "<put your real verification command here>" --close`,
 				);
 			}
 			throw error;
@@ -381,13 +482,11 @@ export async function runStartCommand(
 			parsed.taskIds.length === 1
 				? `task started: ${parsed.taskId}`
 				: `tasks started: ${parsed.taskIds.length} (${formatTaskSelection(parsed.taskIds)})`;
-		const nextHint = formatHintLine(
-			nextCommandHint("start", {
-				taskId: formatTaskSelection(parsed.taskIds),
-				...(args.includes("--session") ? { session: parsed.session } : {}),
-			}),
-		);
-		const nextCommand = nextCommandHint("start", { taskId: parsed.taskId });
+		const nextCommand = nextCommandHint("start", {
+			session: parsed.session,
+			taskId: formatTaskSelection(parsed.taskIds),
+		});
+		const nextHint = formatHintLine(nextCommand);
 		if (parsed.compact && !parsed.brief && !parsed.json) {
 			const lines = [
 				startedLabel,
@@ -2115,10 +2214,32 @@ export async function runDoneCommand(
 			return result.exitCode;
 		}
 		const completionWarnings = result.warnings;
+		const openTasks = countOpenTasks(root, doneArgs.session);
+		let closedSession = false;
+		let closeFailure: string | null = null;
+		if (doneArgs.closeAfter && openTasks === 0) {
+			const localStatePresence = captureCloseLocalStateIndexPresence(root);
+			try {
+				closeSession(root, doneArgs.session, {});
+				closedSession = true;
+				try {
+					removeBinding(root, doneArgs.session);
+				} catch {
+					// binding cleanup is best-effort after the durable close
+				}
+				try {
+					refreshCloseLocalStateIndexes(root, localStatePresence, {
+						workbenchOnly: true,
+					});
+				} catch {
+					// index refresh is best-effort after the durable close
+				}
+			} catch (error) {
+				closeFailure = error instanceof Error ? error.message : String(error);
+			}
+		}
 		const closeHint =
-			countOpenTasks(root, doneArgs.session) === 0
-				? DONE_CLOSE_COMMIT_HINT
-				: null;
+			!closedSession && openTasks === 0 ? DONE_CLOSE_COMMIT_HINT : null;
 		if (doneArgs.json) {
 			output.stdout(
 				stringifyEnvelope(
@@ -2139,9 +2260,12 @@ export async function runDoneCommand(
 										evidence_count: result.evidenceIds?.length ?? 0,
 									}
 								: {}),
+							...(closedSession ? { session_closed: true } : {}),
+							...(closeFailure ? { close_error: closeFailure } : {}),
 							...(closeHint
 								? {
 										next_command: nextCommandHint("done", {
+											session: doneArgs.session,
 											taskId: doneArgs.taskId,
 										}),
 										commit_hint: closeHint,
@@ -2165,6 +2289,19 @@ export async function runDoneCommand(
 			}
 			lines.push(...completionWarnings.map((warning) => `warning: ${warning}`));
 			appendPendingSpecWarning(lines, root, doneArgs.session, doneArgs.taskId);
+			if (closedSession) {
+				lines.push(`session closed: ${doneArgs.session}`);
+			} else if (closeFailure) {
+				lines.push(
+					`close did not run: ${closeFailure}`,
+					`next: afol c -S ${doneArgs.session}`,
+				);
+			} else if (doneArgs.closeAfter && openTasks > 0) {
+				lines.push(
+					`session stays open: ${openTasks} task(s) still open`,
+					`next: afol c -S ${doneArgs.session} after they are done`,
+				);
+			}
 			if (closeHint) lines.push(formatHintLine(closeHint));
 			output.stdout(lines.join("\n"));
 		}

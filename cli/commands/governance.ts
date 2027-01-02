@@ -291,12 +291,28 @@ function runResolveSpecCommand(
 ): number {
 	const parsed = parseResolveSpecArgs(args);
 	const session = parsed.session || resolveDefaultSession(root);
-	const entry = resolvePendingSpec(root, {
-		session,
-		...(parsed.featureId ? { featureId: parsed.featureId } : {}),
-		...(parsed.parentSpec ? { parentSpec: parsed.parentSpec } : {}),
-		...(parsed.noSpecRequired ? { noSpecRequiredReason: parsed.reason } : {}),
-	});
+	let entry: ReturnType<typeof resolvePendingSpec>;
+	try {
+		entry = resolvePendingSpec(root, {
+			session,
+			...(parsed.featureId ? { featureId: parsed.featureId } : {}),
+			...(parsed.parentSpec ? { parentSpec: parsed.parentSpec } : {}),
+			...(parsed.noSpecRequired ? { noSpecRequiredReason: parsed.reason } : {}),
+		});
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		if (message.includes("pending_spec entry not found")) {
+			const open = readPendingSpecIndex(root).entries.filter(
+				(candidate) => candidate.status === "open",
+			);
+			if (open.length === 1) {
+				throw new Error(
+					`${message}; the one open pending_spec is session ${open[0]?.session_id} — use: afol gov rs -S ${open[0]?.session_id} ...`,
+				);
+			}
+		}
+		throw error;
+	}
 	if (parsed.json) {
 		io.stdout(
 			stringifyEnvelope(
