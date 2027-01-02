@@ -2526,7 +2526,7 @@ describe("update transactional public contract", () => {
 		}
 	});
 
-	test("real apply recovers a pending managed-file conflict after context gates", async () => {
+	test("real apply recovers a pending owner-preserved file after context gates", async () => {
 		const root = mkRoot();
 		const managedRelative = ".afol/adm/rules/README.md";
 		const managedPath = join(root, managedRelative);
@@ -2612,11 +2612,13 @@ describe("update transactional public contract", () => {
 			if (staleRecord?.kind !== "update" || !staleRecord.backupPath)
 				throw new Error("missing managed-file recovery backup");
 			writeFileSync(managedPath, readFileSync(staleRecord.backupPath));
+			// Round 20: a dir-covered hash-carrying file is owner-preserved by
+			// design, so recovery proceeds without a conflict.
 			expect(
 				checkTemplateUpdate(root).operations.find(
 					(operation) => operation.path === managedRelative,
 				),
-			).toMatchObject({ kind: "conflict" });
+			).toMatchObject({ kind: "preserve-project-owned" });
 
 			const unauthorized = capture();
 			const journalBeforeUnauthorizedApply = readFileSync(journalPath);
