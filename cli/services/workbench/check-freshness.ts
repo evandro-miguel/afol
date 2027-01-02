@@ -107,13 +107,49 @@ function tokenToProjectFile(root: string, token: string): string | null {
 	return null;
 }
 
-/** Project files named directly by the command line. */
+// Interpreters and test runners: the file argument right after one of these
+// is executed or interpreted as part of the check. A file merely named as
+// data (test -f app.ts, grep x notes.md) is the work product, not the check.
+const RUNNERS = new Set([
+	"sh", "bash", "zsh", "dash", "python", "python3", "pytest", "node", "bun",
+	"tsx", "ts-node", "deno", "ruby", "perl", "pwsh", "powershell", "cmd",
+	"php", "lua", "rscript", "julia",
+]);
+
+/** Project files the check executes or interprets. */
 export function commandFileTokens(root: string, command: string): string[] {
 	const out = new Set<string>();
-	for (const raw of command.split(/\s+/)) {
-		if (!raw) continue;
-		const hit = tokenToProjectFile(root, raw);
-		if (hit) out.add(hit);
+	const words = command.split(/\s+/).filter((w) => w.length > 0);
+	let expectScript = false;
+	for (let i = 0; i < words.length; i++) {
+		const raw = words[i] ?? "";
+		const base = raw.split("/").pop()?.split("\\").pop() ?? raw;
+		if (i === 0) {
+			// first word: a path that is itself the executed script
+			if (!RUNNERS.has(base) && (raw.includes("/") || raw.includes("\\"))) {
+				const hit = tokenToProjectFile(root, raw);
+				if (hit) out.add(hit);
+			}
+			if (RUNNERS.has(base)) expectScript = true;
+			continue;
+		}
+		if (expectScript) {
+			// skip runner flags (and their values where obvious)
+			if (raw.startsWith("-")) {
+				if (raw === "-c" || raw === "-e") expectScript = false;
+				continue;
+			}
+			const hit = tokenToProjectFile(root, raw);
+			if (hit) out.add(hit);
+			expectScript = false;
+			continue;
+		}
+		// bare paths re-invoked later in pipelines still count when executed:
+		// `./x.sh` in any position is an execution form
+		if (raw.startsWith("./") || raw.startsWith(".\\")) {
+			const hit = tokenToProjectFile(root, raw);
+			if (hit) out.add(hit);
+		}
 	}
 	return [...out];
 }
