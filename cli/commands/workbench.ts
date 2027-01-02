@@ -2220,10 +2220,7 @@ export async function runDoneCommand(
 		if (doneArgs.closeAfter && openTasks === 0) {
 			const localStatePresence = captureCloseLocalStateIndexPresence(root);
 			try {
-				closeSession(root, doneArgs.session, {
-					allowNoReport: true,
-					reason: `verified in done: ${doneArgs.taskId}`,
-				});
+				closeSession(root, doneArgs.session, {});
 				closedSession = true;
 				try {
 					removeBinding(root, doneArgs.session);
