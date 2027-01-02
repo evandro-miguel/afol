@@ -321,9 +321,6 @@ export async function runStartCommand(
 				...warnings.map((warning) => `warning: ${warning}`),
 			];
 			appendPendingSpecWarning(lines, root, parsed.session, parsed.taskId);
-			if (parsed.taskIds.length === 1) {
-				lines.push(formatHintLine(nextCommand));
-			}
 			console.log(lines.join("\n"));
 			return 0;
 		}
@@ -335,9 +332,6 @@ export async function runStartCommand(
 					...warnings.map((warning) => `warning: ${warning}`),
 				];
 				appendPendingSpecWarning(lines, root, parsed.session, parsed.taskId);
-				if (parsed.taskIds.length === 1) {
-					lines.push(formatHintLine(nextCommand));
-				}
 				console.log(lines.join("\n"));
 			}
 			if (parsed.json) {

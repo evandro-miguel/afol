@@ -41,7 +41,7 @@ export function nextCommandHint(
 		case "new":
 			return `afol st${session} ${taskId(ctx)}`;
 		case "start":
-			return `afol d${session} ${taskId(ctx)} -x "<cmd>"`;
+			return `afol d${session} ${taskId(ctx)} -x "<put your real verification command here>"`;
 		case "evidence": {
 			const command = ctx.command?.trim();
 			if (command) {
