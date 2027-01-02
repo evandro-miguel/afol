@@ -647,18 +647,29 @@ describe("owner-upgrade-all concurrency and failure safety", () => {
 });
 
 describe("round-29 reviewer findings", () => {
-	test("A and B: the page orders #99 then #100 squash and never mentions lab branches", () => {
+	test("A and B, round-34 form: the page is for #103, names the 6 branches, the draft step and the squash", () => {
 		const page = readFileSync(
 			join(process.cwd(), "docs", "public", "OWNER-UPGRADE.md"),
 			"utf8",
 		);
-		expect(page).not.toContain("lab/owner-upgrade-page");
+		expect(page).toContain("pull/103");
 		expect(page).not.toContain("git checkout origin/lab");
-		expect(page).toContain("pull/99");
-		expect(page).toContain("pull/100");
+		// the merge order is one PR now: no #99-then-#100 sequencing remains
+		expect(page).not.toContain("pull/99>");
+		for (const branch of [
+			"lab/after-99",
+			"lab/friction-from-events",
+			"lab/next-step-errors",
+			"lab/owner-upgrade-page",
+			"lab/two-calls",
+			"lab/real-scoreboard",
+		]) {
+			expect(page).toContain(branch);
+		}
+		expect(page).toContain("Ready for review");
 		expect(page).toContain("Squash and merge");
-		expect(page.indexOf("pull/99")).toBeLessThan(page.indexOf("pull/100"));
-		expect(page).toContain("not tested on Windows yet");
+		expect(page).toContain("never run on Windows");
+		expect(page).toContain("Bun 1.4.5");
 	});
 
 	test("D: upgrade works when the extensionless afol file is not executable", () => {
