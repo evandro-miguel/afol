@@ -46,10 +46,35 @@ function run(
 		timeout: timeoutMs,
 		env: { ...process.env, AFOL_TEST: process.env.AFOL_TEST ?? "" },
 	});
+	const spawnError = r.error ? `spawn failed: ${r.error.message}\n` : "";
 	return {
 		status: r.status ?? -1,
-		out: `${r.stdout ?? ""}${r.stderr ?? ""}`,
+		out: `${spawnError}${r.stdout ?? ""}${r.stderr ?? ""}`,
 	};
+}
+
+/**
+ * Launch AFOL through the bun runtime and cli/main.ts, never through the
+ * extensionless ./afol file: Windows cannot spawn extensionless files
+ * (ENOENT) and CRLF checkouts break the bash wrapper. Falls back to the
+ * direct path only when no cli/main.ts sits next to it.
+ */
+function afolLaunch(afol: string): { cmd: string; prefix: string[] } {
+	const mainTs = join(afol, "..", "cli", "main.ts");
+	if (existsSync(mainTs)) {
+		return { cmd: process.execPath, prefix: [mainTs] };
+	}
+	return { cmd: afol, prefix: [] };
+}
+
+function runAfol(
+	afol: string,
+	args: string[],
+	cwd: string,
+	timeoutMs = 120_000,
+): { status: number; out: string } {
+	const launch = afolLaunch(afol);
+	return run(launch.cmd, [...launch.prefix, ...args], cwd, timeoutMs);
 }
 
 function git(cwd: string, args: string[]): { status: number; out: string } {
@@ -59,6 +84,26 @@ function git(cwd: string, args: string[]): { status: number; out: string } {
 /** POSIX single-quote escaping; safe for spaces, accents and quotes. */
 function shq(value: string): string {
 	return `'${value.replaceAll("'", "'\\''")}'`;
+}
+
+/** PowerShell single-quote escaping: single quotes are doubled. */
+function psq(value: string): string {
+	return `'${value.replaceAll("'", "''")}'`;
+}
+
+/**
+ * One git command line that needs no cd and no shell chaining, so it parses
+ * in both POSIX shells and PowerShell 5.1. With a quote in the path the two
+ * shells escape differently, so both forms are printed.
+ */
+function gitLine(dir: string, args: string): { both: string; extra: string } {
+	if (!dir.includes("'")) {
+		return { both: `git -C '${dir}' ${args}`, extra: "" };
+	}
+	return {
+		both: `sh:         git -C ${shq(dir)} ${args}`,
+		extra: `powershell: git -C ${psq(dir)} ${args}`,
+	};
 }
 
 function lockPathFor(dir: string): string {
@@ -175,7 +220,7 @@ function updateCheck(
 	afol: string,
 	cwd: string,
 ): { writes: number; conflicts: number; revision: string; ok: boolean } {
-	const r = run(afol, ["update", "check", "--json"], cwd);
+	const r = runAfol(afol, ["update", "check", "--json"], cwd);
 	try {
 		const line = (r.out.match(/^\{.*\}$/m) ?? [""])[0];
 		const parsed = JSON.parse(line);
@@ -195,7 +240,7 @@ function updateCheck(
 }
 
 function strictFailures(afol: string, cwd: string): number {
-	const r = run(afol, ["validate", "project", "--strict", "--json"], cwd);
+	const r = runAfol(afol, ["validate", "project", "--strict", "--json"], cwd);
 	try {
 		const line = (r.out.match(/^\{.*\}$/m) ?? [""])[0];
 		const parsed = JSON.parse(line);
@@ -275,8 +320,14 @@ function upgradeOne(name: string, dir: string, afol: string): Row {
 	const state = gitState(dir);
 	const short = state.head.slice(0, 8) || "unknown";
 	const branch = `afol-upgrade-${short}`;
-	base.mergeLine = `cd ${shq(dir)} && git merge --no-ff ${branch}`;
-	base.discardLine = `cd ${shq(dir)} && git branch -D ${branch}`;
+	const mergeCmd = gitLine(dir, `merge --no-ff ${branch}`);
+	const discardCmd = gitLine(dir, `branch -D ${branch}`);
+	base.mergeLine = mergeCmd.extra
+		? `${mergeCmd.both} | ${mergeCmd.extra}`
+		: mergeCmd.both;
+	base.discardLine = discardCmd.extra
+		? `${discardCmd.both} | ${discardCmd.extra}`
+		: discardCmd.both;
 
 	const lock = acquireLock(dir);
 	if (!lock.held) {
@@ -375,7 +426,7 @@ function upgradeOne(name: string, dir: string, afol: string): Row {
 			}
 		}
 
-		createdBranch = true;
+		createdBranch = !branchExists;
 
 		const strictBefore = strictFailures(afol, worktree);
 
@@ -399,7 +450,7 @@ function upgradeOne(name: string, dir: string, afol: string): Row {
 			base.reason = "could not create the upgrade session";
 			return finish();
 		}
-		run(afol, ["st", "T-01", "--session", sid], worktree);
+		runAfol(afol, ["st", "T-01", "--session", sid], worktree);
 
 		let apply = run(
 			afol,
@@ -487,7 +538,11 @@ function upgradeOne(name: string, dir: string, afol: string): Row {
 		rmSync(workParent, { recursive: true, force: true });
 		if (createdBranch && !commitFinished) {
 			git(dir, ["worktree", "prune"]);
-			git(dir, ["branch", "-D", branch]);
+			const tip =
+				git(dir, ["rev-parse", branch]).out.trim().split("\n")[0] ?? "";
+			if (tip === state.head) {
+				git(dir, ["branch", "-D", branch]);
+			}
 		}
 		releaseLock(lock.path);
 	}
@@ -506,6 +561,19 @@ function main(): number {
 			(only = (args[i + 1] ?? "").split(",").filter(Boolean)), (i += 1);
 		else if (arg === "--afol") (afol = args[i + 1] ?? ""), (i += 1);
 		else if (arg && !arg.startsWith("-")) positional.push(arg);
+	}
+	const bunVersion = process.versions.bun ?? "0.0.0";
+	const need = [1, 4, 5];
+	const found = bunVersion.split(".").map((part) => Number(part) || 0);
+	const tooOld =
+		found[0] < need[0] ||
+		(found[0] === need[0] && found[1] < need[1]) ||
+		(found[0] === need[0] && found[1] === need[1] && (found[2] ?? 0) < need[2]);
+	if (tooOld) {
+		console.error(
+			`bun ${bunVersion} is too old: afol needs bun ${need.join(".")} or newer. upgrade bun first, then rerun.`,
+		);
+		return 2;
 	}
 	const folder = resolve(positional[0] ?? "");
 	if (!positional[0] || !existsSync(folder)) {
@@ -532,6 +600,22 @@ function main(): number {
 		return 2;
 	}
 
+	// empty oua-* temp folders left by killed runs are litter: sweep them once
+	try {
+		for (const entry of readdirSync(tmpdir())) {
+			if (!entry.startsWith("oua-")) continue;
+			const staleDir = join(tmpdir(), entry);
+			try {
+				if (readdirSync(staleDir).length === 0) {
+					rmSync(staleDir, { recursive: true, force: true });
+				}
+			} catch {
+				// best effort
+			}
+		}
+	} catch {
+		// best effort
+	}
 	const entries = readdirSync(folder, { withFileTypes: true })
 		.filter((entry) => entry.isDirectory())
 		.map((entry) => entry.name)
@@ -570,8 +654,14 @@ function main(): number {
 		}
 		const check = updateCheck(afol, dir);
 		const short = state.head.slice(0, 8);
-		row.mergeLine = `cd ${shq(dir)} && git merge --no-ff afol-upgrade-${short}`;
-		row.discardLine = `cd ${shq(dir)} && git branch -D afol-upgrade-${short}`;
+		const mergeCmd = gitLine(dir, `merge --no-ff afol-upgrade-${short}`);
+		const discardCmd = gitLine(dir, `branch -D afol-upgrade-${short}`);
+		row.mergeLine = mergeCmd.extra
+			? `${mergeCmd.both} | ${mergeCmd.extra}`
+			: mergeCmd.both;
+		row.discardLine = discardCmd.extra
+			? `${discardCmd.both} | ${discardCmd.extra}`
+			: discardCmd.both;
 		const upgradeBranch = `afol-upgrade-${short}`;
 		const branchSha =
 			git(dir, ["rev-parse", "--verify", "-q", upgradeBranch])
