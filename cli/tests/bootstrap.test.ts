@@ -333,7 +333,10 @@ describe("bootstrap planner ownership policy", () => {
 				},
 				"generated-lock.json": {
 					owner: "generated",
-					hash: sha256Hex('{"v":0}'),
+					// Recognized generated content (hash matches the bytes) still
+					// updates unconditionally; unrecognized content is a conflict
+					// since round 21 (covered in owner-release-rules.test.ts).
+					hash: sha256Hex('{"v":1}'),
 				},
 				"generated-missing.lock": {
 					owner: "generated",
