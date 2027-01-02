@@ -198,3 +198,38 @@ describe("discard and duplicate sessions", () => {
 		expect(out(closed)).not.toContain("failed before the accepted one");
 	});
 });
+
+describe("close refusal points to discard", () => {
+	test("refused close on an empty in-progress session prints the discard form", () => {
+		const root = setup("close-hint");
+		const created = newSession(root, "mistaken");
+		expect(created.status).toBe(0);
+		const id = sessionId(out(created));
+		// the real case: agent tries plain close, T-01 is in progress, close refuses
+		const refused = runKernel(root, [
+			"c",
+			"--allow-no-report",
+			"--reason",
+			"trying to close",
+		]);
+		const text = out(refused);
+		expect(refused.status).not.toBe(0);
+		expect(text).toContain(`afol c -S ${id} --discard --reason`);
+	});
+	test("refused close with real work does not print the discard form", () => {
+		const root = setup("close-no-hint");
+		const created = newSession(root, "real-work");
+		expect(created.status).toBe(0);
+		const id = sessionId(out(created));
+		writeFileSync(join(root, "work.txt"), "real output", "utf8");
+		const refused = runKernel(root, [
+			"c",
+			"--allow-no-report",
+			"--reason",
+			"trying to close",
+		]);
+		const text = out(refused);
+		expect(refused.status).not.toBe(0);
+		expect(text).not.toContain("--discard");
+	});
+});

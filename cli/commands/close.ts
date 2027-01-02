@@ -12,6 +12,7 @@ import {
 	refreshCloseLocalStateIndexes,
 } from "../services/workbench/close-local-state";
 import { checkDiscardEligible } from "../services/workbench/discard";
+import type { CloseSessionResult } from "../services/workbench/lifecycle";
 import {
 	closeSession,
 	evolutionProjectionRepairFields,
@@ -66,37 +67,60 @@ export async function runCloseCommand(
 		const localStatePresence = captureCloseLocalStateIndexPresence(root);
 		let continuationBinding: SessionBinding | null = null;
 		const ledgerWarnings: string[] = [];
-		const closeWarnings = closeSession(
-			root,
-			parsed.session,
-			{
-				allowNoReport: parsed.allowNoReport || parsed.discard,
-				carryOpen: parsed.carryOpen,
-				discard: parsed.discard,
-				reason: parsed.discard ? `discarded: ${parsed.reason}` : parsed.reason,
-				summary: parsed.summary,
-				admitLegacyBaseline: parsed.admitLegacyBaseline,
-				...(parsed.carryOpen
-					? {
-							onContinuationCreated: (continuation: string) => {
-								continuationBinding = bindCurrentContextSession(
-									root,
-									continuation,
-								);
-							},
-							onContinuationRollback: () => {
-								if (continuationBinding) {
-									compensateCarriedContinuationBinding(root, {
-										sourceSession: parsed.session,
-										continuation: continuationBinding,
-									});
-								}
-							},
-						}
-					: {}),
-			},
-			observeLedgerNearLimitWarnings(root, {}, ledgerWarnings),
-		);
+		const closeWarnings = closeSessionWithDiscardHint();
+
+		function closeSessionWithDiscardHint(): CloseSessionResult {
+			try {
+				return closeSessionCall();
+			} catch (error) {
+				if (
+					!parsed.discard &&
+					error instanceof Error &&
+					checkDiscardEligible(root, parsed.session).eligible
+				) {
+					throw new Error(
+						`${error.message}\nif this session was a mistake with no work in it: afol c -S ${parsed.session} --discard --reason "<why it exists>"`,
+					);
+				}
+				throw error;
+			}
+		}
+
+		function closeSessionCall(): CloseSessionResult {
+			return closeSession(
+				root,
+				parsed.session,
+				{
+					allowNoReport: parsed.allowNoReport || parsed.discard,
+					carryOpen: parsed.carryOpen,
+					discard: parsed.discard,
+					reason: parsed.discard
+						? `discarded: ${parsed.reason}`
+						: parsed.reason,
+					summary: parsed.summary,
+					admitLegacyBaseline: parsed.admitLegacyBaseline,
+					...(parsed.carryOpen
+						? {
+								onContinuationCreated: (continuation: string) => {
+									continuationBinding = bindCurrentContextSession(
+										root,
+										continuation,
+									);
+								},
+								onContinuationRollback: () => {
+									if (continuationBinding) {
+										compensateCarriedContinuationBinding(root, {
+											sourceSession: parsed.session,
+											continuation: continuationBinding,
+										});
+									}
+								},
+							}
+						: {}),
+				},
+				observeLedgerNearLimitWarnings(root, {}, ledgerWarnings),
+			);
+		}
 		closeWarnings.push(...ledgerWarnings);
 		const warningCodes = eventLedgerNearLimitWarningCodes(closeWarnings);
 		const warningCodeFields =
