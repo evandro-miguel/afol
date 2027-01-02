@@ -1,6 +1,6 @@
 # Owner upgrade: one command for every project
 
-One page. Every typed line was tested by copying it exactly on Linux (WSL identical).
+One page. Every typed line was tested by copying it exactly on Linux. Windows and WSL are **not tested** — the lines are POSIX shell, so run them inside WSL, not in PowerShell or CMD.
 `~/afol-repo` means your AFOL repository checkout — use your real path.
 `~/projects` means the folder directly holding your AFOL projects — use your real path.
 
@@ -52,25 +52,28 @@ Total typed so far: **4 lines for all projects** (3 once the script is on main).
 
 ## 5. Keep or throw away, per project
 
-For each `upgraded` project the script printed two lines. Paste the merge line to keep it (one per project you want, only these count as extra lines):
+For each `upgraded` project the script printed its own lines with the real path filled in — copy them exactly as printed, including the quotes (they survive spaces and accents). They look like this:
 
 ```bash
-cd '~/projects/<name>' && git merge afol-upgrade-<sha>
+cd '/home/you/projects/<name>' && git merge --no-ff afol-upgrade-<sha>
 ```
 
-Good: merge succeeds, `git log` shows the `afol upgrade` commit. Look at the diff first with `git diff main afol-upgrade-<sha>` if you want.
+Paste the merge line to keep the upgrade (one per project you want; only these count as extra lines).
+Good: merge succeeds and `git log` shows a merge commit. Look at the diff first with `git diff HEAD afol-upgrade-<sha>` if you want.
 To throw an upgrade away instead, paste the discard line (`git branch -D ...`). Nothing is lost either way until you choose — the branches just sit there.
 
 ## 6. Undo after merging
 
-If you merged and want the old state back inside one project:
+Because the merge line always uses `--no-ff`, undo is always the same form — a revert, never a reset. It touches only tracked files; your ignored files (`.env`, databases, caches) and uncommitted work are never deleted.
 
 ```bash
-cd ~/projects/<name> && git log --oneline -3 && git clean -ndx
-git reset --hard <the commit before "afol upgrade"> && git clean -fdx
+cd '/home/you/projects/<name>' && git revert -m 1 --no-edit HEAD
 ```
 
-Good: `git status` clean, tree exactly as before. Read the `git clean -ndx` list first; if it names anything of yours, stop and copy it away. (Linux-tested; WSL identical.)
+The script prints this line per project, ready to paste. It works when run right after the merge, while the merge commit is still the newest one. If you committed other work after the merge, find the merge commit with `git log --oneline` and run `git revert -m 1 --no-edit <that sha>` instead — same form, different sha.
+
+Good: a new commit appears that puts the tracked files back exactly as they were before the upgrade, and `git status` shows your own files untouched.
+If git refuses with "your local changes would be overwritten", **nothing was changed**: you have uncommitted edits in files the revert needs to touch. Either commit them or set them aside with `git stash`, paste the revert line again, then `git stash pop`. Never use `git reset --hard` or `git clean` for this — they delete uncommitted and ignored files for good.
 
 ## 7. Leftover files after interrupted upgrades
 
