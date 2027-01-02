@@ -61,6 +61,17 @@ import {
 	type UpdateOperation,
 } from "../services/update/check";
 import { assertTaskInProgress } from "../services/workbench/lifecycle";
+import { buildNextStepLines } from "../services/workbench/next-step";
+import {
+	defaultAllowGlobalFallback,
+	resolveSession as resolveImplicitSessionFull,
+} from "../services/workbench/session-context";
+
+function resolveImplicitSession(root: string): { session: string } | null {
+	return resolveImplicitSessionFull(root, {
+		allowGlobalFallback: defaultAllowGlobalFallback(),
+	});
+}
 import {
 	backupPath as makeBackupPath,
 	normalizeHash,
@@ -211,6 +222,7 @@ function parseUpdateArgs(values: string[]): ParsedUpdateArgs {
 function requireApplyContext(
 	args: ParsedUpdateArgs,
 	allowUnboundContext = false,
+	projectRoot = "",
 ): void {
 	if (allowUnboundContext) {
 		if (!args.reason.trim()) {
@@ -219,8 +231,29 @@ function requireApplyContext(
 		return;
 	}
 	if (!args.session.trim() || !args.taskId.trim() || !args.reason.trim()) {
+		let guidance = "";
+		if (projectRoot) {
+			try {
+				const resolved =
+					resolveImplicitSession(projectRoot)?.session ?? "";
+				const session = args.session.trim() || resolved;
+				if (session) {
+					guidance = `\n${buildNextStepLines(projectRoot, {
+						command: "update apply",
+						session,
+						tail: "--reason <why>",
+					}).join("\n")}`;
+				} else {
+					guidance =
+						"\nNo live session found; create one with afol new <theme> -t \"T-01 <task>\", start the task with afol st, then retry.";
+				}
+			} catch {
+				guidance = "";
+			}
+		}
 		throw new Error(
-			"Real update apply requires --session, --task-id, and --reason.",
+			"Real update apply requires --session, --task-id, and --reason." +
+				guidance,
 		);
 	}
 }
@@ -1629,7 +1662,11 @@ export async function runUpdateCommand(
 						"Real update apply requires local interactive approval.",
 					);
 				}
-				requireApplyContext(parsedArgs, parsedArgs.allowUnboundContext);
+				requireApplyContext(
+					parsedArgs,
+					parsedArgs.allowUnboundContext,
+					projectRoot,
+				);
 				if (!parsedArgs.allowUnboundContext) {
 					assertTaskInProgress(
 						projectRoot,
@@ -1655,7 +1692,11 @@ export async function runUpdateCommand(
 						"Real update apply requires local interactive approval.",
 					);
 				}
-				requireApplyContext(parsedArgs, parsedArgs.allowUnboundContext);
+				requireApplyContext(
+					parsedArgs,
+					parsedArgs.allowUnboundContext,
+					projectRoot,
+				);
 				if (parsedArgs.allowUnboundContext) requireAllowedUnboundContext();
 				else
 					assertTaskInProgress(
