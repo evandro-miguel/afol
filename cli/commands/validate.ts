@@ -68,9 +68,13 @@ function parseValidateArgs(args: string[]): {
 			continue;
 		}
 		if (value.startsWith("-")) {
-			throw new Error(`Unknown validate argument: ${value}`);
+			throw new Error(
+				`Unknown validate argument: ${value}\nnext: afol validate project`,
+			);
 		}
-		throw new Error(`Unexpected validate argument: ${value}`);
+		throw new Error(
+			`Unexpected validate argument: ${value}\nnext: afol validate project`,
+		);
 	}
 
 	return { json, checkDrift, strict, mode };

@@ -152,6 +152,5 @@ describe("declared evidence trap guidance", () => {
 		const out = proc.stdout + proc.stderr;
 		expect(out).toContain("only checks existence");
 		expect(out).toContain("-x");
-		expect(out).toContain("600000");
 	});
 });

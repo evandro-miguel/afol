@@ -101,7 +101,9 @@ function parseArgs(values: string[]): ParsedArgs {
 			parsed.verbose = true;
 			continue;
 		}
-		throw new Error(`Unknown local-state argument: ${value}`);
+		throw new Error(
+			`Unknown local-state argument: ${value}\nnext: afol local-state rebuild`,
+		);
 	}
 
 	return parsed;

@@ -248,7 +248,9 @@ describe("done failure next-step guidance", () => {
 			};
 			const message = String(payload.error?.message ?? "");
 			expect(message).toContain(`${declared.id} is declared, not observed`);
-			expect(message).toContain(`afol d -S ${session} T-01 -x "<cmd>"`);
+			expect(message).toContain(
+				`afol done -S ${session} -T T-01 -x "<put your real verification command here>"`,
+			);
 			expect(payload.data).toMatchObject({
 				evidence_id: declared.id,
 				evidence_provenance: "declared",
