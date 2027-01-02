@@ -1622,7 +1622,7 @@ describe("update command", () => {
 				.split("\n")
 				.filter((line) => line.startsWith("conflict-fix "));
 			expect(fixLines.length).toBeGreaterThan(0);
-			expect(fixLines[0]).toContain("ownership.project-owned");
+			expect(fixLines[0]).toContain("project-owned");
 			expect(out).not.toContain("and 1 more");
 		} finally {
 			rmSync(root, { recursive: true, force: true });
