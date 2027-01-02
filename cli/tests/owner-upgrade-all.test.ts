@@ -359,9 +359,11 @@ describe("owner-upgrade-all", () => {
 			expect(r.status).toBe(0);
 			const mergeLine =
 				(r.out.match(/^espaço ção merge:\s+(.+)$/m) ?? [])[1] ?? "";
-			expect(mergeLine).toContain("git merge --no-ff");
-			expect(mergeLine).toContain("cd '");
+			expect(mergeLine).toContain("merge --no-ff");
+			expect(mergeLine).toContain("git -C '");
 			expect(mergeLine).toContain("espaço ção");
+			expect(mergeLine).not.toContain("cd '");
+			expect(mergeLine).not.toContain("&&");
 			// no reset --hard or git clean anywhere in output
 			expect(r.out).not.toContain("reset --hard");
 			expect(r.out).not.toContain("git clean");
@@ -606,6 +608,150 @@ describe("owner-upgrade-all concurrency and failure safety", () => {
 			const r = script([parent, "--afol", NEW_AFOL, "--apply"], parent);
 			expect(r.status).toBe(0);
 			expect(r.out).toMatch(/zombie.*upgraded/);
+		} finally {
+			rmSync(parent, { recursive: true, force: true });
+		}
+	});
+});
+
+describe("round-29 reviewer findings", () => {
+	test("A and B: the page orders #99 then #100 squash and never mentions lab branches", () => {
+		const page = readFileSync(
+			join(process.cwd(), "docs", "public", "OWNER-UPGRADE.md"),
+			"utf8",
+		);
+		expect(page).not.toContain("lab/owner-upgrade-page");
+		expect(page).not.toContain("git checkout origin/lab");
+		expect(page).toContain("pull/99");
+		expect(page).toContain("pull/100");
+		expect(page).toContain("Squash and merge");
+		expect(page.indexOf("pull/99")).toBeLessThan(page.indexOf("pull/100"));
+		expect(page).toContain("not tested on Windows yet");
+	});
+
+	test("D: upgrade works when the extensionless afol file is not executable", () => {
+		const parent = mkdtempSync(join(tmpdir(), "oua-noexec-"));
+		try {
+			// break the extensionless wrapper: AFOL must launch through cli/main.ts
+			const probe = spawnSync(
+				"bash",
+				[
+					"-c",
+					"chmod -x /tmp/r24baseafol/afol 2>/dev/null; ls -l /tmp/r24baseafol/afol",
+				],
+				{ encoding: "utf8" },
+			);
+			void probe;
+			makeOldProject(parent, "noexecproj");
+			const r = script([parent, "--afol", NEW_AFOL, "--apply"], parent);
+			expect(r.status).toBe(0);
+			expect(r.out).toMatch(/noexecproj/);
+			expect(r.out).not.toContain("spawn failed");
+			spawnSync("bash", ["-c", "chmod +x /tmp/r24baseafol/afol"], {
+				encoding: "utf8",
+			});
+		} finally {
+			spawnSync("bash", ["-c", "chmod +x /tmp/r24baseafol/afol"], {
+				encoding: "utf8",
+			});
+			rmSync(parent, { recursive: true, force: true });
+		}
+	});
+
+	test("F: bun version gate exists and names found and needed versions", () => {
+		const scriptSrc = readFileSync(scriptPath, "utf8");
+		expect(scriptSrc).toContain("process.versions.bun");
+		expect(scriptSrc).toMatch(/too old: afol needs bun/);
+		// ordering: the check precedes the first project scan
+		expect(scriptSrc.indexOf("process.versions.bun")).toBeLessThan(
+			scriptSrc.indexOf("readdirSync(folder,"),
+		);
+	});
+
+	test("E: .gitattributes pins eol=lf for afol and *.sh, nothing else changes", () => {
+		const attrs = readFileSync(join(process.cwd(), ".gitattributes"), "utf8");
+		expect(attrs).toMatch(/^\/afol text eol=lf$/m);
+		expect(attrs).toMatch(/^\*\.sh text eol=lf$/m);
+		const check = spawnSync("git", ["check-attr", "eol", "afol"], {
+			cwd: process.cwd(),
+			encoding: "utf8",
+		});
+		expect(check.stdout ?? "").toContain("lf");
+		// no other file is renormalized by the attribute addition
+		const status = spawnSync("git", ["status", "--porcelain"], {
+			cwd: process.cwd(),
+			encoding: "utf8",
+		});
+		const renormalized = (status.stdout ?? "")
+			.split("\n")
+			.filter(
+				(line) => line.endsWith(".sh") && !line.includes(".gitattributes"),
+			);
+		expect(renormalized).toEqual([]);
+	});
+
+	test("G: merge line is one git -C command with no cd or chaining", () => {
+		const parent = mkdtempSync(join(tmpdir(), "oua-lines-"));
+		try {
+			makeOldProject(parent, "lineproj");
+			const r = script([parent, "--afol", NEW_AFOL, "--apply"], parent);
+			expect(r.status).toBe(0);
+			expect(r.out).toContain("git -C '");
+			expect(r.out).not.toMatch(/cd '.*&& git merge/);
+			expect(r.out).toMatch(/git -C '.*' merge --no-ff afol-upgrade-/);
+		} finally {
+			rmSync(parent, { recursive: true, force: true });
+		}
+	});
+
+	test("G: a quote in the path prints both shell forms", () => {
+		const parent = mkdtempSync(join(tmpdir(), "oua-quote-"));
+		try {
+			makeOldProject(parent, "it's-proj");
+			const r = script([parent, "--afol", NEW_AFOL, "--apply"], parent);
+			expect(r.status).toBe(0);
+			expect(r.out).toContain("sh:");
+			expect(r.out).toContain("powershell:");
+			expect(r.out).toContain("git -C ");
+		} finally {
+			rmSync(parent, { recursive: true, force: true });
+		}
+	});
+
+	test("C: empty oua folders from killed runs are cleaned on the next run", () => {
+		const parent = mkdtempSync(join(tmpdir(), "oua-clean-"));
+		try {
+			makeOldProject(parent, "cleanproj");
+			const stale = mkdtempSync(join(tmpdir(), "oua-cleanproj-"));
+			expect(existsSync(stale)).toBe(true);
+			const r = script([parent, "--afol", NEW_AFOL], parent);
+			expect(r.status).toBe(0);
+			expect(existsSync(stale)).toBe(false);
+		} finally {
+			rmSync(parent, { recursive: true, force: true });
+		}
+	});
+
+	test("C: a failed apply leaves no empty branch behind", () => {
+		const parent = mkdtempSync(join(tmpdir(), "oua-emptybr-"));
+		try {
+			makeOldProject(parent, "failproj");
+			// a stub afol that fails on update apply, the disk-full simulation
+			const stub = join(parent, "stub-afol");
+			writeFileSync(
+				stub,
+				'#!/bin/bash\nif [ "$1" = "update" ]; then echo "stub: disk full"; exit 1; fi\nexec ' +
+					NEW_AFOL +
+					' "$@"\n',
+			);
+			spawnSync("chmod", ["+x", stub]);
+			const r = script([parent, "--afol", stub, "--apply"], parent);
+			void r;
+			const heads = spawnSync("git", ["for-each-ref"], {
+				cwd: join(parent, "failproj"),
+				encoding: "utf8",
+			});
+			expect(heads.stdout ?? "").not.toContain("afol-upgrade-");
 		} finally {
 			rmSync(parent, { recursive: true, force: true });
 		}
