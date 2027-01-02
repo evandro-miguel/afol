@@ -47,36 +47,27 @@ Workers follow assigned writes/lifecycle, report overlap/expansion, without glob
 
 ## Work lifecycle
 
-When a task fits one pass, use the one-shot path:
-
-```bash
-afol qt <theme> -t "<task>" -c "<check>"
-```
-
 Select the governing spec before substantial implementation; specs are durable files under
 `.afol/adm/specs/`. Real implementation sessions must bind `afol n` to both a feature and a spec
 (`-F <feature> -P <spec>` or `--feature-id <F-id> --parent-spec <spec-id>`) and replace the
 scaffold-only `test -d .afol` check with checks for the actual change.
 
-This standalone scaffold smoke uses an explicit waiver with the short workbench lifecycle:
+Ordinary work takes two calls: `afol n` with `-t` creates and starts T-01; `afol d -x --close` closes when the proof passes and no other task is open. Scaffold smoke, explicitly waived:
 
 ```bash
-afol sp list
 afol n scaffold-check -t Verify-scaffold --no-spec-required --reason template-example
-afol st T-01
 afol v project
-afol d T-01 -x "test -d .afol"
-afol c
+afol d T-01 -x "test -d .afol" --close
 ```
 
-Close after the last edit, then make one commit with code and `.afol` together.
+Then one commit with code and `.afol`.
 
 During work, record only decisions and evidence that another agent needs to continue safely. Keep
 implementation details in code, tests, and focused docs. `afol evidence` is diagnostic, not a
 required step before completion. Do not mark work complete from intention alone; evidence must name
 the command, artifact, or observed behavior that proves the acceptance criteria.
 
-`-x` is argv-only, must pass; repeat -x, no shell operators. Batch:
+A one-pass task can use `afol qt <theme> -t "<task>" -c "<check>"` instead. `-x` is argv-only, must pass; repeat -x, no shell operators. Batch:
 `afol d T-01..T-n -x "<check>"`.
 
 Evolution learnings follow a proposal-before-apply cycle. Inspect with `afol evolve` and `afol help

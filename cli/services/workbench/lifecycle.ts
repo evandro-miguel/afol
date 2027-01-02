@@ -3241,7 +3241,7 @@ export function closeSession(
 						first?.state === "pending"
 							? `afol start -S ${session} -T ${first.taskId}`
 							: first
-								? `afol done -S ${session} -T ${first.taskId} -x "<put your real verification command here>"`
+								? `afol done -S ${session} -T ${first.taskId} -x "<put your real verification command here>" --close`
 								: "afol s";
 					throw new Error(
 						`Session ${session} has blocking tasks: ${labels}.\nnext: ${next}`,

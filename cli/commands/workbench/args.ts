@@ -785,6 +785,7 @@ type DoneFlagState = {
 	json: boolean;
 	verificationTimeoutMs: number;
 	noReuse: boolean;
+	closeAfter: boolean;
 };
 
 const DONE_FLAG_SPECS: FlagDef<DoneFlagState>[] = [
@@ -865,6 +866,7 @@ const DONE_FLAG_SPECS: FlagDef<DoneFlagState>[] = [
 	{ names: ["--result"], kind: "value", key: "evidenceResult" },
 	{ names: ["--require-spec-check"], kind: "flag", key: "requireSpecCheck" },
 	{ names: ["--no-reuse"], kind: "flag", key: "noReuse" },
+	{ names: ["--close"], kind: "flag", key: "closeAfter" },
 	{ names: ["--artifact"], kind: "value", key: "artifact" },
 	{ names: ["--note"], kind: "value", key: "note" },
 ];
@@ -880,6 +882,7 @@ export function parseDoneArgs(args: string[], root: string): DoneArgs {
 		evidenceResult: null,
 		requireSpecCheck: false,
 		noReuse: false,
+		closeAfter: false,
 		artifact: "",
 		note: "",
 		json: false,
@@ -925,7 +928,7 @@ export function parseDoneArgs(args: string[], root: string): DoneArgs {
 	].some(isNoopExecutionCommand);
 	if (noop) {
 		throw new DoneArgumentError(
-			`Verification is a shell no-op and cannot authorize done.\nnext: afol done -S ${doneResolution.session} -T ${taskIds[0]} -x "<put your real verification command here>"`,
+			`Verification is a shell no-op and cannot authorize done.\nnext: afol done -S ${doneResolution.session} -T ${taskIds[0]} -x "<put your real verification command here>" --close`,
 		);
 	}
 	const allCommands = [
@@ -936,7 +939,7 @@ export function parseDoneArgs(args: string[], root: string): DoneArgs {
 		const word = unresolvableCommandWord(command, root);
 		if (word) {
 			throw new DoneArgumentError(
-				`not a command: ${word} — the first word of a verification must be a real command, a shell builtin, or an existing path.\nnext: afol done -S ${doneResolution.session} -T ${taskIds[0]} -x "<put your real verification command here>"`,
+				`not a command: ${word} — the first word of a verification must be a real command, a shell builtin, or an existing path.\nnext: afol done -S ${doneResolution.session} -T ${taskIds[0]} -x "<put your real verification command here>" --close`,
 			);
 		}
 	}
@@ -949,6 +952,7 @@ export function parseDoneArgs(args: string[], root: string): DoneArgs {
 		verifications: parsed.verifications,
 		verificationTimeoutMs: parsed.verificationTimeoutMs,
 		noReuse: parsed.noReuse,
+		closeAfter: parsed.closeAfter,
 		evidenceCommand: parsed.evidenceCommand,
 		evidenceResult: parsed.evidenceResult,
 		...(parsed.artifact ? { artifact: parsed.artifact } : {}),

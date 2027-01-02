@@ -34,6 +34,7 @@ export type DoneArgs = SessionTaskBatchArgs & {
 	verifications: VerificationSpec[];
 	verificationTimeoutMs: number;
 	noReuse: boolean;
+	closeAfter: boolean;
 	evidenceCommand: string | null;
 	evidenceResult: string | null;
 	requireSpecCheck: boolean;
