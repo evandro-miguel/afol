@@ -1,3 +1,4 @@
+import { findUnquotedShellOperator } from "../../core/command-line";
 import type { NewWorkstreamMetadata } from "../../services/workbench/lifecycle";
 import { selectSingleOpenTask } from "../../services/workbench/lifecycle";
 import {
@@ -441,6 +442,128 @@ function assertNonEmptyVerificationCommand(
 	}
 }
 
+function undoPasteSingleQuoting(quoted: string): string | null {
+	if (!quoted.startsWith("'")) return null;
+	let out = "";
+	let index = 1;
+	while (index < quoted.length) {
+		const char = quoted[index] ?? "";
+		if (char !== "'") {
+			out += char;
+			index += 1;
+			continue;
+		}
+		if (quoted.slice(index, index + 4) === "'\\''") {
+			out += "'";
+			index += 4;
+			continue;
+		}
+		if (index === quoted.length - 1) return out;
+		return null;
+	}
+	return null;
+}
+
+/**
+ * Encode raw so AFOL's own splitter reconstructs it byte for byte from inside
+ * a double-quoted section. The splitter keeps backslashes inside quotes
+ * literally except before a quote, where a run of k backslashes followed by a
+ * quote decodes as floor(k/2) backslashes plus, for odd k, a literal quote.
+ * Emitting 2k+1 backslashes before each quote therefore round-trips both the
+ * backslash run and the quote. `$` and backticks stay unescaped on purpose:
+ * bash -c must still run the original substitutions.
+ */
+function encodeForSplitterDoubleQuotes(raw: string): string {
+	let out = "";
+	let index = 0;
+	while (index < raw.length) {
+		const char = raw[index] ?? "";
+		if (char === "\\") {
+			let run = 0;
+			while (raw[index + run] === "\\") run += 1;
+			if (raw[index + run] === '"') {
+				out += `${"\\".repeat(2 * run + 1)}"`;
+				index += run + 1;
+				continue;
+			}
+			out += "\\".repeat(run);
+			index += run;
+			continue;
+		}
+		if (char === '"') {
+			out += '\\"';
+			index += 1;
+			continue;
+		}
+		out += char;
+		index += 1;
+	}
+	return out;
+}
+
+/**
+ * The original command re-quoted so it survives as one bash -c argument:
+ * the suggested form can be pasted back into a POSIX shell as is.
+ * Before printing, the form is undone through the same outer quoting and
+ * AFOL's own splitter; only a byte-exact round-trip is printed. A missing
+ * hint is better than a wrong one.
+ */
+export function bashShellWrappedForm(raw: string): string | null {
+	if (raw.includes("\0")) return null;
+	const payload = `bash -c "${encodeForSplitterDoubleQuotes(raw)}"`;
+	const quoted = `'${payload.replace(/'/g, "'\\''")}'`;
+	const undone = undoPasteSingleQuoting(quoted);
+	if (undone === null) return null;
+	let argv: string[] = [];
+	try {
+		argv = splitCommandLine(undone);
+	} catch {
+		return null;
+	}
+	if (
+		argv.length !== 3 ||
+		argv[0] !== "bash" ||
+		argv[1] !== "-c" ||
+		argv[2] !== raw
+	) {
+		return null;
+	}
+	return `-x ${quoted}`;
+}
+
+function argvShellRepairHint(raw: string): string {
+	const wrapped = bashShellWrappedForm(raw);
+	if (wrapped) return `Working form: ${wrapped} (or one -x per step).`;
+	return 'Fix: one -x per step, or local --test-shell "<cmd>".';
+}
+
+function assertArgvOnlyVerificationCommand(
+	raw: string,
+	argv: readonly string[],
+): void {
+	const shellOperator = findUnquotedShellOperator(raw);
+	if (shellOperator) {
+		throw new DoneArgumentError(
+			`-x runs one program without a shell: found unquoted shell operator '${shellOperator.operator}'. ${argvShellRepairHint(raw)}`,
+		);
+	}
+	const executable = argv[0] ?? "";
+	if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(executable)) {
+		throw new DoneArgumentError(
+			`-x runs one program without a shell: '${executable}' looks like NAME=value; use 'env ${raw}' or the bash form. ${argvShellRepairHint(raw)}`,
+		);
+	}
+	if (
+		executable === "cd" ||
+		executable === "export" ||
+		executable === "source"
+	) {
+		throw new DoneArgumentError(
+			`-x runs one program without a shell: starts with shell builtin '${executable}'. ${argvShellRepairHint(raw)}`,
+		);
+	}
+}
+
 function assertDoneVerificationLimits(
 	verifications: readonly VerificationSpec[],
 ): void {
@@ -524,6 +647,7 @@ const DONE_FLAG_SPECS: FlagDef<DoneFlagState>[] = [
 			}
 			const argv = splitCommandLine(raw);
 			assertNonEmptyVerificationCommand(raw, "--test", argv);
+			assertArgvOnlyVerificationCommand(raw, argv);
 			const verification: VerificationSpec = {
 				mode: "argv",
 				executable: argv[0] ?? "",
@@ -655,24 +779,24 @@ const DONE_VALUE_FLAGS = new Set([
 	"--verification-timeout-ms",
 ]);
 
-function tryPrimaryDoneTaskId(value: string | undefined): string | null {
+function tryDoneTaskSelector(value: string | undefined): string | null {
 	if (!value) return null;
 	try {
-		return parseTaskSelector(value)[0] ?? null;
+		parseTaskSelector(value);
+		return value;
 	} catch {
 		return null;
 	}
 }
 
-/** Best-effort task id from argv when parseDoneArgs throws before returning. */
-export function peekDoneTaskIdFromArgv(args: readonly string[]): string | null {
+function peekDoneTaskSelectorFromArgv(args: readonly string[]): string | null {
 	let positional: string | null = null;
 	let flagged: string | null = null;
 	for (let index = 0; index < args.length; index += 1) {
 		const arg = args[index];
 		if (!arg || arg === "--") break;
 		if (arg === "--task-id") {
-			flagged = tryPrimaryDoneTaskId(args[index + 1]);
+			flagged = tryDoneTaskSelector(args[index + 1]);
 			index += 1;
 			continue;
 		}
@@ -681,9 +805,15 @@ export function peekDoneTaskIdFromArgv(args: readonly string[]): string | null {
 			continue;
 		}
 		if (arg.startsWith("-")) continue;
-		positional ??= tryPrimaryDoneTaskId(arg);
+		positional ??= tryDoneTaskSelector(arg);
 	}
 	return flagged ?? positional;
+}
+
+/** Best-effort task ids from argv when parseDoneArgs throws before returning. */
+export function peekDoneTaskIdsFromArgv(args: readonly string[]): string[] {
+	const selector = peekDoneTaskSelectorFromArgv(args);
+	return selector ? parseTaskSelector(selector) : [];
 }
 
 export function parseLogArgs(args: string[], root: string): LogArgs {

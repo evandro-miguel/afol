@@ -4,6 +4,7 @@ import {
 	type OperationContext,
 	requiresApproval,
 } from "../core/operation-context";
+import { assertLedgerRoomInSessionLock } from "../services/events/ledger-room";
 import {
 	formatSessionPendingSpecWarning,
 	getSessionPendingSpecNotice,
@@ -15,6 +16,7 @@ import {
 	closeSession,
 	completeObservedTask,
 	completeObservedTasks,
+	NEW_SESSION_LOCK_SESSION,
 	newWorkstream,
 	startTasks,
 } from "../services/workbench/lifecycle";
@@ -200,6 +202,7 @@ export async function runQuickTaskCommand(
 			);
 		}
 		parsed = parseQuickTaskArgs(args);
+		assertLedgerRoomInSessionLock(root, NEW_SESSION_LOCK_SESSION, "new");
 		if (parsed.metadata.featureId && parsed.metadata.parentSpec) {
 			try {
 				const catalog = resolveGovernanceCatalog(
@@ -317,7 +320,11 @@ export async function runQuickTaskCommand(
 			? `session=${session} failed_step=${failedStep} ${(error as Error).message}`
 			: (error as Error).message;
 		if (args.includes("--json") || args.includes("-j")) {
-			writeJsonError("quick-task", new Error(message), exitCode, {
+			const jsonError = new Error(message);
+			const errorCode = (error as { errorCode?: unknown } | null)?.errorCode;
+			if (typeof errorCode === "string")
+				(jsonError as Error & { errorCode?: string }).errorCode = errorCode;
+			writeJsonError("quick-task", jsonError, exitCode, {
 				session,
 				task_id: taskIds[0] ?? null,
 				task_ids: taskIds,

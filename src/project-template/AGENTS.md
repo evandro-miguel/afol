@@ -69,12 +69,14 @@ afol d T-01 -x "test -d .afol"
 afol c
 ```
 
+Close after the last edit, then make one commit with code and `.afol` together.
+
 During work, record only decisions and evidence that another agent needs to continue safely. Keep
 implementation details in code, tests, and focused docs. `afol evidence` is diagnostic, not a
 required step before completion. Do not mark work complete from intention alone; evidence must name
 the command, artifact, or observed behavior that proves the acceptance criteria.
 
-`-x` must pass for `done` to complete a task. Batch a shared check with
+`-x` is argv-only, must pass; repeat -x, no shell operators. Batch:
 `afol d T-01..T-n -x "<check>"`.
 
 Evolution learnings follow a proposal-before-apply cycle. Inspect with `afol evolve` and `afol help

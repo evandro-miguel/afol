@@ -23,9 +23,8 @@ Replace this section after bootstrap with real product context.
   1. `afol new {theme} --feature-id {F-id} --parent-spec {spec-id}`
   2. `afol start --session {session-id} --task-id T-01`
   3. Edit and run named verification.
-  4. `afol evidence --session {session-id} --task-id T-01 --command "<verification command>" --result passed`
-  5. `afol done --session {session-id} --task-id T-01`
-  6. `afol close --session {session-id}`
+  4. `afol done --session {session-id} --task-id T-01 -x "<verification command>"`
+  5. `afol close --session {session-id}`
 
 ## Delivery Rules
 

@@ -11,7 +11,7 @@ describe("workbench hints", () => {
 			'afol d T-02 -x "<cmd>"',
 		);
 		expect(nextCommandHint("evidence", { taskId: "T-02" })).toBe(
-			'afol d T-02 -x "<cmd>"',
+			'afol d T-02 -x "<cmd>" (replace <cmd> with the real check)',
 		);
 		expect(nextCommandHint("done", { session: "s1" })).toBe("afol c");
 		expect(nextCommandHint("close")).toBe("afol s");

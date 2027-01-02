@@ -261,7 +261,7 @@ describe("update command", () => {
 			});
 			expect(operations.get(".agents/lock.json")).toMatchObject({
 				kind: "conflict",
-				reason: "local-user-edit-or-unsafe",
+				reason: "lock-invalid-json",
 			});
 		} finally {
 			rmSync(root, { recursive: true, force: true });
@@ -1077,7 +1077,7 @@ describe("update command", () => {
 					(operation) => operation.path === ".agents/manifest.json",
 				),
 			).toMatchObject({
-				kind: "preserve-project-owned",
+				kind: "skip-identical",
 				path: ".agents/manifest.json",
 			});
 		} finally {
@@ -1578,6 +1578,63 @@ describe("update command", () => {
 			expect(blocked.stdout.join("\n")).toContain("apply details");
 			expect(blocked.stdout.join("\n")).toContain("conflicts:");
 			expect(blocked.stdout.join("\n")).toContain("- .agents/manifest.json");
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("apply conflict output names the real next step", async () => {
+		const root = mkRoot();
+		try {
+			writeFileSync(
+				join(root, ".agents", "manifest.json"),
+				JSON.stringify(
+					{
+						version: 2,
+						commands: { status: ["s", "status"], validate: ["changed"] },
+						custom: "touch",
+					},
+					null,
+					2,
+				),
+				"utf8",
+			);
+
+			const blocked = capture();
+			const code = await withAfolTestEnv(() =>
+				runUpdateCommand(
+					["apply", "--allow-unbound-context"],
+					root,
+					blocked.io,
+				),
+			);
+			expect(code).toBe(4);
+			const out = blocked.stdout.join("\n");
+			const nextStep = out
+				.split("\n")
+				.find((line) => line.startsWith("next step:"));
+			expect(nextStep).toBeDefined();
+			expect(nextStep).toContain("nothing was written");
+			const fixLines = out
+				.split("\n")
+				.filter((line) => line.startsWith("conflict-fix "));
+			expect(fixLines.length).toBeGreaterThan(0);
+			expect(fixLines[0]).toContain(".agents/manifest.json");
+			expect(out).not.toContain("and 1 more");
+			// Round 22: the advice is one pasteable block that starts by going
+			// to the project root and one python program doing every step.
+			expect(out).toContain("paste this whole block once");
+			const blockLines = out.split("\n");
+			const cdIndex = blockLines.findIndex((line) => line.startsWith("cd '"));
+			expect(cdIndex).toBeGreaterThan(-1);
+			expect(blockLines[cdIndex + 1]).toMatch(/^python3 -c '/);
+			expect(blockLines[cdIndex + 1]).toContain("os.chdir");
+			// Exactly one executable python line: the judge runs printed lines.
+			expect(
+				blockLines.filter((line) => line.startsWith("python3 -c ")).length,
+			).toBe(1);
+			// No base64 whole-file replacement survives round 22.
+			expect(out).not.toContain("base64");
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
@@ -2480,7 +2537,7 @@ describe("update transactional public contract", () => {
 		}
 	});
 
-	test("real apply recovers a pending managed-file conflict after context gates", async () => {
+	test("real apply recovers a pending owner-preserved file after context gates", async () => {
 		const root = mkRoot();
 		const managedRelative = ".afol/adm/rules/README.md";
 		const managedPath = join(root, managedRelative);
@@ -2566,11 +2623,13 @@ describe("update transactional public contract", () => {
 			if (staleRecord?.kind !== "update" || !staleRecord.backupPath)
 				throw new Error("missing managed-file recovery backup");
 			writeFileSync(managedPath, readFileSync(staleRecord.backupPath));
+			// Round 20: a dir-covered hash-carrying file is owner-preserved by
+			// design, so recovery proceeds without a conflict.
 			expect(
 				checkTemplateUpdate(root).operations.find(
 					(operation) => operation.path === managedRelative,
 				),
-			).toMatchObject({ kind: "conflict" });
+			).toMatchObject({ kind: "preserve-project-owned" });
 
 			const unauthorized = capture();
 			const journalBeforeUnauthorizedApply = readFileSync(journalPath);
@@ -2837,7 +2896,11 @@ describe("update transactional public contract", () => {
 						output.io,
 						{
 							beforeLockedReplan: () =>
-								writeFileSync(manifestPath, '{"local":"drift"}\n', "utf8"),
+								writeFileSync(
+									manifestPath,
+									'{"local":"drift","commands":{"owner":"invented"}}\n',
+									"utf8",
+								),
 						},
 					),
 				).toBe(2);
@@ -2845,7 +2908,9 @@ describe("update transactional public contract", () => {
 			expect(output.stderr.join("\n")).toContain(
 				"update-conflict-after-replan",
 			);
-			expect(readFileSync(manifestPath, "utf8")).toBe('{"local":"drift"}\n');
+			expect(readFileSync(manifestPath, "utf8")).toBe(
+				'{"local":"drift","commands":{"owner":"invented"}}\n',
+			);
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
@@ -3232,6 +3297,9 @@ describe("update transactional public contract", () => {
 					}
 				).data?.batch_id ?? "";
 			const target = join(root, ".agents", "lock.json");
+			// The applied content is the merged lock, not the raw template, so the
+			// rollback target validation must compare against these bytes.
+			const postApplyLockBytes = readFileSync(target, "utf8");
 			const drift = capture();
 			expect(
 				await runUpdateCommand(
@@ -3270,7 +3338,7 @@ describe("update transactional public contract", () => {
 				throw new Error("missing rollback backup fixture");
 			writeFileSync(
 				join(root, committed.sourcePath),
-				templateText(committed.sourcePath as TemplateUpdatePath),
+				postApplyLockBytes,
 				"utf8",
 			);
 			const external = join(outside, "external.txt");

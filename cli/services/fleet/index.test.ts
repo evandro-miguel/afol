@@ -94,12 +94,16 @@ function canonicalHealthyRoot(): string {
 	cpSync(join(process.cwd(), "src", "project-template"), root, {
 		recursive: true,
 	});
-	const manifestPath = join(root, ".agents", "manifest.json");
-	const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
-		commands?: Record<string, unknown>;
-	};
-	delete manifest.commands?.fleet;
-	writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
+	// Drift a non-critical scaffold file so the update check reports a
+	// conflict that is not a critical manifest or lock conflict. Round 22:
+	// editing AFOL-owned manifest keys is a critical per-key conflict, so the
+	// fixture uses a rule file instead.
+	const rulesReadme = join(root, "docs", "templates", "architecture.md");
+	writeFileSync(
+		rulesReadme,
+		`${readFileSync(rulesReadme, "utf8")}\n# fleet-owner-edit\n`,
+		"utf8",
+	);
 	rebuildWorkBenchIndex(root);
 	rebuildProjectIndexes(root);
 	return root;
@@ -216,6 +220,8 @@ describe("fleet core service", () => {
 		mkdirSync(join(root, ".agents"), { recursive: true });
 		writeJson(join(root, ".agents", "lock.json"), {
 			revision: "broken",
+			schema_version: 999,
+			locked: "yes-invented",
 			extra: true,
 		});
 
@@ -347,7 +353,11 @@ describe("fleet core service", () => {
 	test("check classifies template conflicts as update-conflicted", async () => {
 		const root = canonicalRoot();
 		mkdirSync(join(root, ".agents"), { recursive: true });
-		writeJson(join(root, ".agents", "manifest.json"), {});
+		// An owner-invented value for an AFOL-owned key is the round-22 per-key
+		// conflict shape; an empty manifest now merges silently instead.
+		writeJson(join(root, ".agents", "manifest.json"), {
+			commands: { "owner-invented": ["x"] },
+		});
 
 		const result = await runFleetCheck({ roots: [root] });
 		const entry = result.projects[0];
@@ -637,7 +647,11 @@ describe("fleet core service", () => {
 	test("repair apply skips template-conflicted targets", async () => {
 		const root = canonicalRoot();
 		mkdirSync(join(root, ".agents"), { recursive: true });
-		writeJson(join(root, ".agents", "manifest.json"), {});
+		// An owner-invented value for an AFOL-owned key is the round-22 per-key
+		// conflict shape; an empty manifest now merges silently instead.
+		writeJson(join(root, ".agents", "manifest.json"), {
+			commands: { "owner-invented": ["x"] },
+		});
 
 		const applied = await runFleetRepair({
 			root,

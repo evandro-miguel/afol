@@ -137,12 +137,20 @@ function suggestionFor(command: string): string | null {
 	return null;
 }
 
-function formatUnknownCommandHint(command: string): string {
+const UNKNOWN_NOUN_HINTS: Record<string, string> = {
+	task: "use afol st T-01",
+	wb: "use afol n <theme>",
+	open: "use afol n <theme>",
+	"session-open": "use afol n <theme>",
+};
+
+export function formatUnknownCommandHint(command: string): string {
 	const suggestion = suggestionFor(command);
+	const hint = UNKNOWN_NOUN_HINTS[command] ?? "run afol -h";
 	if (suggestion) {
-		return `err unknown-command command=${command} hint="run afol -h" did_you_mean=${suggestion}`;
+		return `err unknown-command command=${command} hint="${hint}" did_you_mean=${suggestion}`;
 	}
-	return `err unknown-command command=${command} hint="run afol -h"`;
+	return `err unknown-command command=${command} hint="${hint}"`;
 }
 
 type RouteInput = {

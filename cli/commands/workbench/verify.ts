@@ -8,6 +8,7 @@ import {
 	getSpecCheck,
 } from "../../services/spec-gate/checker";
 import type { SpecCheckResult } from "../../services/spec-gate/types";
+import { detectZeroTestRun } from "../../services/workbench/verify";
 import type { VerificationSpec } from "./types";
 
 export type { VerificationSpec } from "./types";
@@ -116,6 +117,8 @@ export type ObservedVerificationResult = {
 	status: ObservedVerificationStatus;
 	durationMs: number;
 	signal?: string;
+	/** True when the runner output proves zero tests ran; never carries output text. */
+	zeroTestsRun?: boolean;
 };
 
 export type RunVerificationAsyncOptions = {
@@ -235,7 +238,10 @@ export function runVerificationAsync(
 				forceKill.unref();
 			}
 		};
+		let outputTail = "";
 		const countOutput = (chunk: Buffer | string): void => {
+			const text = Buffer.isBuffer(chunk) ? chunk.toString("utf8") : chunk;
+			outputTail = (outputTail + text).slice(-16384);
 			outputBytes += Buffer.isBuffer(chunk)
 				? chunk.byteLength
 				: Buffer.byteLength(chunk, "utf8");
@@ -269,6 +275,9 @@ export function runVerificationAsync(
 				status,
 				durationMs: durationMs(),
 				...(signal ? { signal } : {}),
+				...(status === "passed" && detectZeroTestRun(outputTail)
+					? { zeroTestsRun: true }
+					: {}),
 			});
 		});
 	});

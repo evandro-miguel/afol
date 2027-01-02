@@ -2,9 +2,9 @@
 doc_type: rule
 id: RULE-008
 theme: evidence-gated-closure
-version: 1.2
+version: 1.3
 created: 2026-06-09
-updated_at: '2026-08-12T00:00:00Z'
+updated_at: '2027-01-01T00:00:00Z'
 applies_to: All agents (Codex, OpenCode, Qwen, Gemini, Claude)
 ---
 
@@ -27,6 +27,10 @@ Use this rule whenever a workbench task moves to `done` or a session closes.
 - Execution-policy completion requires a substantive verification command.
   Exact shell no-ops such as `true`, `/bin/true`, and `:` are placeholders and
   cannot authorize completion.
+- `done --test` / `-x` is argv-only. Unquoted shell operators (`&&`, `||`,
+  `|`, `;`, `>`, `<`) and leading `cd`, `export`, or `source` are invalid
+  before execution or evidence. Repeat `--test` for ordered steps; use
+  local-operator-only `--test-shell` when shell syntax is intentional.
 - Generated close reports identify the authorizing evidence ID for each current
   task attempt. Failed and intermediate evidence remains visible as history.
 - Missing or placeholder evidence keeps the task in progress with a blocker.

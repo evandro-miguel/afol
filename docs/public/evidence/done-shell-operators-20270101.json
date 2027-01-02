@@ -1,0 +1,304 @@
+{
+  "schema_version": "afol_done_shell_operator_measurement_v1",
+  "created_utc": "2027-01-01T02:32:00Z",
+  "base_sha": "b014ce14ea30869f5675ef827737d29e0c8dc0d6",
+  "branch": "fix/afol-done-shell-operators",
+  "measurement_type": "deterministic synthetic fixture measurement; not evidence about model behavior",
+  "byte_definition": "stdout bytes of the first error envelope; this CLI emits JSON errors on stdout, while stderr stayed empty in these fixtures",
+  "guided_command_definition": "AFOL done verification commands after session setup, including the malformed attempt and one corrected retry; setup commands excluded",
+  "summary": [
+    {
+      "case": "cd-chain",
+      "before": {
+        "guided_afol_commands": null,
+        "guided_recovery_note": "no finite guided path; next_command preserved the same argv shape",
+        "false_passes": 0,
+        "first_error_output_bytes": 421,
+        "exit_code": 1
+      },
+      "after": {
+        "guided_afol_commands": 2,
+        "false_passes": 0,
+        "first_error_output_bytes": 450,
+        "malformed_exit_code": 2,
+        "repair_exit_code": 0,
+        "repair_stdout_bytes": 263
+      }
+    },
+    {
+      "case": "true-and-false",
+      "before": {
+        "guided_afol_commands": 1,
+        "guided_recovery_note": "malformed command falsely completed",
+        "false_passes": 1,
+        "first_error_output_bytes": 0,
+        "exit_code": 0
+      },
+      "after": {
+        "guided_afol_commands": 2,
+        "false_passes": 0,
+        "first_error_output_bytes": 450,
+        "malformed_exit_code": 2,
+        "repair_exit_code": 1,
+        "repair_stdout_bytes": 423
+      }
+    },
+    {
+      "case": "real-two-step",
+      "before": {
+        "guided_afol_commands": 1,
+        "guided_recovery_note": "malformed command falsely completed",
+        "false_passes": 1,
+        "first_error_output_bytes": 0,
+        "exit_code": 0
+      },
+      "after": {
+        "guided_afol_commands": 2,
+        "false_passes": 0,
+        "first_error_output_bytes": 450,
+        "malformed_exit_code": 2,
+        "repair_exit_code": 1,
+        "repair_stdout_bytes": 544
+      }
+    }
+  ],
+  "before_reproduction": {
+    "base_sha": "b014ce14ea30869f5675ef827737d29e0c8dc0d6",
+    "afol_invocation": "/tmp/afol-base-repro/afol (detached base source wrapper)",
+    "cases": [
+      {
+        "scenario": "cd-chain",
+        "root": "/tmp/afol-done-repro-oyea37c1",
+        "session": "270101_0225_repro",
+        "setup_commands": [
+          {
+            "command": "afol new repro --no-spec-required --reason \"synthetic regression reproduction\" --json",
+            "exit_code": 0,
+            "stdout": "{\"schema\":\"afol.result/v1\",\"ok\":true,\"exit_code\":0,\"data\":{\"session\":\"270101_0225_repro\",\"sessionDir\":\"/tmp/afol-done-repro-oyea37c1/.afol/wb/270101_0225_repro\",\"planPath\":\"/tmp/afol-done-repro-oyea37c1/.afol/wb/270101_0225_repro/270101_0225_repro_plan_01.md\",\"taskPath\":\"/tmp/afol-done-repro-oyea37c1/.afol/wb/270101_0225_repro/270101_0225_repro_task_01.md\",\"logPath\":\"/tmp/afol-done-repro-oyea37c1/.afol/wb/270101_0225_repro/270101_0225_repro_log_01.md\",\"evidencePath\":\"/tmp/afol-done-repro-oyea37c1/.afol/wb/270101_0225_repro/.evidence.jsonl\",\"activeSessionPath\":\"/tmp/afol-done-repro-oyea37c1/.afol/wb/.active_session\",\"warnings\":[],\"status\":\"created\",\"governance_status\":\"unbound\",\"pending_spec\":false,\"pending_spec_missing\":[],\"pending_spec_resolution_hint\":\"\",\"next_command\":\"afol st T-01\"},\"action\":\"workbench.new\"}\n",
+            "stderr": "",
+            "stdout_bytes": 824,
+            "stderr_bytes": 0
+          },
+          {
+            "command": "afol st T-01 --json",
+            "exit_code": 0,
+            "stdout": "{\"schema\":\"afol.result/v1\",\"ok\":true,\"exit_code\":0,\"data\":{\"session\":\"270101_0225_repro\",\"task\":\"T-01\",\"tasks\":[\"T-01\"],\"status\":\"in_progress\",\"warnings\":[],\"next_command\":\"afol d T-01 -x \\\"<cmd>\\\"\",\"pending_spec\":false},\"action\":\"workbench.start\"}\n",
+            "stderr": "",
+            "stdout_bytes": 249,
+            "stderr_bytes": 0
+          }
+        ],
+        "reproduction_command": {
+          "command": "afol d T-01 -x \"cd alpha && python3 tools/check.py\" --json",
+          "exit_code": 1,
+          "stdout": "{\"schema\":\"afol.result/v1\",\"ok\":false,\"exit_code\":1,\"error\":{\"code\":\"workbench.verification_failed\",\"message\":\"--test failed with exit code 1\"},\"action\":\"workbench.done\",\"data\":{\"session\":\"270101_0225_repro\",\"task_id\":\"T-01\",\"task_ids\":[\"T-01\"],\"failed_step\":\"verification\",\"status\":\"spawn_failed\",\"evidence_ids\":[\"E-20270101022515288-231e54\"],\"next_command\":\"afol d T-01 -x \\\"<cmd>\\\"\",\"evidence_count\":1,\"warnings\":[]}}\n",
+          "stderr": "",
+          "stdout_bytes": 421,
+          "stderr_bytes": 0
+        },
+        "task_board_after": "---\ndoc_type: \"workbench_task\"\nid: \"270101_0225_repro_task_01\"\nsession_id: \"270101_0225_repro\"\ntheme: \"repro\"\nstatus: \"active\"\ncreated_at: \"2027-01-01T02:25:15.066Z\"\nupdated_at: \"2027-01-01T02:25:15.066Z\"\nroadmap_feature: \"\"\nfeature_id: \"\"\nparent_spec: \"\"\ntask_ids: \"T-01\"\ngovernance_status: \"unbound\"\nspec_required: false\npending_spec: false\npending_spec_status: \"waived\"\npending_spec_missing: \"\"\npending_spec_resolution_hint: \"spec requirement waived with explicit reason\"\nspec_waiver_reason: \"synthetic regression reproduction\"\n---\n\n# Tasks: repro\n\n## State Board\n\n| Task | State | Owner | Notes |\n|------|-------|-------|-------|\n| T-01 | in_progress | worker | Execute requested lifecycle work. attempt=1 |\n",
+        "evidence_bytes_before": 0,
+        "evidence_bytes_after": 376,
+        "evidence_after": "{\"id\":\"E-20270101022515288-231e54\",\"task_id\":\"T-01\",\"created_at\":\"2027-01-01T02:25:15.288Z\",\"command\":\"cd alpha && python3 tools/check.py\",\"result\":\"failed\",\"provenance\":\"observed\",\"task_state\":\"in_progress\",\"purpose\":\"completion\",\"authorization_type\":\"execution\",\"attempt\":1,\"project_id\":\"270ac5b0-b48d-4c99-bd72-501a9bde9638\",\"session_id\":\"270101_0225_repro\",\"exit_code\":1}\n"
+      },
+      {
+        "scenario": "true-and-false",
+        "root": "/tmp/afol-done-repro-caa8wyqs",
+        "session": "270101_0225_repro",
+        "setup_commands": [
+          {
+            "command": "afol new repro --no-spec-required --reason \"synthetic regression reproduction\" --json",
+            "exit_code": 0,
+            "stdout": "{\"schema\":\"afol.result/v1\",\"ok\":true,\"exit_code\":0,\"data\":{\"session\":\"270101_0225_repro\",\"sessionDir\":\"/tmp/afol-done-repro-caa8wyqs/.afol/wb/270101_0225_repro\",\"planPath\":\"/tmp/afol-done-repro-caa8wyqs/.afol/wb/270101_0225_repro/270101_0225_repro_plan_01.md\",\"taskPath\":\"/tmp/afol-done-repro-caa8wyqs/.afol/wb/270101_0225_repro/270101_0225_repro_task_01.md\",\"logPath\":\"/tmp/afol-done-repro-caa8wyqs/.afol/wb/270101_0225_repro/270101_0225_repro_log_01.md\",\"evidencePath\":\"/tmp/afol-done-repro-caa8wyqs/.afol/wb/270101_0225_repro/.evidence.jsonl\",\"activeSessionPath\":\"/tmp/afol-done-repro-caa8wyqs/.afol/wb/.active_session\",\"warnings\":[],\"status\":\"created\",\"governance_status\":\"unbound\",\"pending_spec\":false,\"pending_spec_missing\":[],\"pending_spec_resolution_hint\":\"\",\"next_command\":\"afol st T-01\"},\"action\":\"workbench.new\"}\n",
+            "stderr": "",
+            "stdout_bytes": 824,
+            "stderr_bytes": 0
+          },
+          {
+            "command": "afol st T-01 --json",
+            "exit_code": 0,
+            "stdout": "{\"schema\":\"afol.result/v1\",\"ok\":true,\"exit_code\":0,\"data\":{\"session\":\"270101_0225_repro\",\"task\":\"T-01\",\"tasks\":[\"T-01\"],\"status\":\"in_progress\",\"warnings\":[],\"next_command\":\"afol d T-01 -x \\\"<cmd>\\\"\",\"pending_spec\":false},\"action\":\"workbench.start\"}\n",
+            "stderr": "",
+            "stdout_bytes": 249,
+            "stderr_bytes": 0
+          }
+        ],
+        "reproduction_command": {
+          "command": "afol d T-01 -x \"true && false\" --json",
+          "exit_code": 0,
+          "stdout": "{\"schema\":\"afol.result/v1\",\"ok\":true,\"exit_code\":0,\"data\":{\"session\":\"270101_0225_repro\",\"task\":\"T-01\",\"status\":\"done\",\"warnings\":[],\"authorizing_evidence_id\":\"E-20270101022515760-9e4df6\",\"next_command\":\"afol c\",\"pending_spec\":false},\"action\":\"workbench.done\"}\n",
+          "stderr": "",
+          "stdout_bytes": 261,
+          "stderr_bytes": 0
+        },
+        "task_board_after": "---\ndoc_type: \"workbench_task\"\nid: \"270101_0225_repro_task_01\"\nsession_id: \"270101_0225_repro\"\ntheme: \"repro\"\nstatus: \"active\"\ncreated_at: \"2027-01-01T02:25:15.559Z\"\nupdated_at: \"2027-01-01T02:25:15.559Z\"\nroadmap_feature: \"\"\nfeature_id: \"\"\nparent_spec: \"\"\ntask_ids: \"T-01\"\ngovernance_status: \"unbound\"\nspec_required: false\npending_spec: false\npending_spec_status: \"waived\"\npending_spec_missing: \"\"\npending_spec_resolution_hint: \"spec requirement waived with explicit reason\"\nspec_waiver_reason: \"synthetic regression reproduction\"\n---\n\n# Tasks: repro\n\n## State Board\n\n| Task | State | Owner | Notes |\n|------|-------|-------|-------|\n| T-01 | done | worker | Execute requested lifecycle work. attempt=1 |\n",
+        "evidence_bytes_before": 0,
+        "evidence_bytes_after": 355,
+        "evidence_after": "{\"id\":\"E-20270101022515760-9e4df6\",\"task_id\":\"T-01\",\"created_at\":\"2027-01-01T02:25:15.760Z\",\"command\":\"true && false\",\"result\":\"passed\",\"provenance\":\"observed\",\"task_state\":\"in_progress\",\"purpose\":\"completion\",\"authorization_type\":\"execution\",\"attempt\":1,\"project_id\":\"fae6fbf7-38ca-4f10-998a-c6def931fd0b\",\"session_id\":\"270101_0225_repro\",\"exit_code\":0}\n"
+      },
+      {
+        "scenario": "real-two-step",
+        "root": "/tmp/afol-done-repro-zd3w8yae",
+        "session": "270101_0225_repro",
+        "setup_commands": [
+          {
+            "command": "afol new repro --no-spec-required --reason \"synthetic regression reproduction\" --json",
+            "exit_code": 0,
+            "stdout": "{\"schema\":\"afol.result/v1\",\"ok\":true,\"exit_code\":0,\"data\":{\"session\":\"270101_0225_repro\",\"sessionDir\":\"/tmp/afol-done-repro-zd3w8yae/.afol/wb/270101_0225_repro\",\"planPath\":\"/tmp/afol-done-repro-zd3w8yae/.afol/wb/270101_0225_repro/270101_0225_repro_plan_01.md\",\"taskPath\":\"/tmp/afol-done-repro-zd3w8yae/.afol/wb/270101_0225_repro/270101_0225_repro_task_01.md\",\"logPath\":\"/tmp/afol-done-repro-zd3w8yae/.afol/wb/270101_0225_repro/270101_0225_repro_log_01.md\",\"evidencePath\":\"/tmp/afol-done-repro-zd3w8yae/.afol/wb/270101_0225_repro/.evidence.jsonl\",\"activeSessionPath\":\"/tmp/afol-done-repro-zd3w8yae/.afol/wb/.active_session\",\"warnings\":[],\"status\":\"created\",\"governance_status\":\"unbound\",\"pending_spec\":false,\"pending_spec_missing\":[],\"pending_spec_resolution_hint\":\"\",\"next_command\":\"afol st T-01\"},\"action\":\"workbench.new\"}\n",
+            "stderr": "",
+            "stdout_bytes": 824,
+            "stderr_bytes": 0
+          },
+          {
+            "command": "afol st T-01 --json",
+            "exit_code": 0,
+            "stdout": "{\"schema\":\"afol.result/v1\",\"ok\":true,\"exit_code\":0,\"data\":{\"session\":\"270101_0225_repro\",\"task\":\"T-01\",\"tasks\":[\"T-01\"],\"status\":\"in_progress\",\"warnings\":[],\"next_command\":\"afol d T-01 -x \\\"<cmd>\\\"\",\"pending_spec\":false},\"action\":\"workbench.start\"}\n",
+            "stderr": "",
+            "stdout_bytes": 249,
+            "stderr_bytes": 0
+          }
+        ],
+        "reproduction_command": {
+          "command": "afol d T-01 -x \"python3 tools/first_pass.py && python3 tools/second_fail.py\" --json",
+          "exit_code": 0,
+          "stdout": "{\"schema\":\"afol.result/v1\",\"ok\":true,\"exit_code\":0,\"data\":{\"session\":\"270101_0225_repro\",\"task\":\"T-01\",\"status\":\"done\",\"warnings\":[],\"authorizing_evidence_id\":\"E-20270101022516276-8a0024\",\"next_command\":\"afol c\",\"pending_spec\":false},\"action\":\"workbench.done\"}\n",
+          "stderr": "",
+          "stdout_bytes": 261,
+          "stderr_bytes": 0
+        },
+        "task_board_after": "---\ndoc_type: \"workbench_task\"\nid: \"270101_0225_repro_task_01\"\nsession_id: \"270101_0225_repro\"\ntheme: \"repro\"\nstatus: \"active\"\ncreated_at: \"2027-01-01T02:25:16.060Z\"\nupdated_at: \"2027-01-01T02:25:16.060Z\"\nroadmap_feature: \"\"\nfeature_id: \"\"\nparent_spec: \"\"\ntask_ids: \"T-01\"\ngovernance_status: \"unbound\"\nspec_required: false\npending_spec: false\npending_spec_status: \"waived\"\npending_spec_missing: \"\"\npending_spec_resolution_hint: \"spec requirement waived with explicit reason\"\nspec_waiver_reason: \"synthetic regression reproduction\"\n---\n\n# Tasks: repro\n\n## State Board\n\n| Task | State | Owner | Notes |\n|------|-------|-------|-------|\n| T-01 | done | worker | Execute requested lifecycle work. attempt=1 |\n",
+        "evidence_bytes_before": 0,
+        "evidence_bytes_after": 401,
+        "evidence_after": "{\"id\":\"E-20270101022516276-8a0024\",\"task_id\":\"T-01\",\"created_at\":\"2027-01-01T02:25:16.276Z\",\"command\":\"python3 tools/first_pass.py && python3 tools/second_fail.py\",\"result\":\"passed\",\"provenance\":\"observed\",\"task_state\":\"in_progress\",\"purpose\":\"completion\",\"authorization_type\":\"execution\",\"attempt\":1,\"project_id\":\"04abd0d6-54bf-4982-84dc-103bbc4901cb\",\"session_id\":\"270101_0225_repro\",\"exit_code\":0}\n"
+      }
+    ]
+  },
+  "after_recovery": {
+    "schema_version": "afol_done_shell_operator_after_measurement_v1",
+    "cases": [
+      {
+        "scenario": "cd-chain",
+        "session": "270101_0232_measure",
+        "setup_commands": [
+          {
+            "command": "afol new measure --no-spec-required --reason \"synthetic deterministic measurement\" --json",
+            "exit_code": 0,
+            "stdout": "{\"schema\":\"afol.result/v1\",\"ok\":true,\"exit_code\":0,\"data\":{\"session\":\"270101_0232_measure\",\"sessionDir\":\"/tmp/afol-done-measure-84f0yc_e/.afol/wb/270101_0232_measure\",\"planPath\":\"/tmp/afol-done-measure-84f0yc_e/.afol/wb/270101_0232_measure/270101_0232_measure_plan_01.md\",\"taskPath\":\"/tmp/afol-done-measure-84f0yc_e/.afol/wb/270101_0232_measure/270101_0232_measure_task_01.md\",\"logPath\":\"/tmp/afol-done-measure-84f0yc_e/.afol/wb/270101_0232_measure/270101_0232_measure_log_01.md\",\"evidencePath\":\"/tmp/afol-done-measure-84f0yc_e/.afol/wb/270101_0232_measure/.evidence.jsonl\",\"activeSessionPath\":\"/tmp/afol-done-measure-84f0yc_e/.afol/wb/.active_session\",\"warnings\":[],\"status\":\"created\",\"governance_status\":\"unbound\",\"pending_spec\":false,\"pending_spec_missing\":[],\"pending_spec_resolution_hint\":\"\",\"next_command\":\"afol st T-01\"},\"action\":\"workbench.new\"}\n",
+            "stderr": "",
+            "stdout_bytes": 854,
+            "stderr_bytes": 0
+          },
+          {
+            "command": "afol st T-01 --json",
+            "exit_code": 0,
+            "stdout": "{\"schema\":\"afol.result/v1\",\"ok\":true,\"exit_code\":0,\"data\":{\"session\":\"270101_0232_measure\",\"task\":\"T-01\",\"tasks\":[\"T-01\"],\"status\":\"in_progress\",\"warnings\":[],\"next_command\":\"afol d T-01 -x \\\"<cmd>\\\"\",\"pending_spec\":false},\"action\":\"workbench.start\"}\n",
+            "stderr": "",
+            "stdout_bytes": 251,
+            "stderr_bytes": 0
+          }
+        ],
+        "malformed_command": {
+          "command": "afol d T-01 -x \"cd alpha && python3 tools/check.py\" --json",
+          "exit_code": 2,
+          "stdout": "{\"schema\":\"afol.result/v1\",\"ok\":false,\"exit_code\":2,\"error\":{\"code\":\"workbench.invalid_arguments\",\"message\":\"--test is argv-only, not shell: found unquoted shell operator '&&'. Fixes: -x \\\"<step 1>\\\" -x \\\"<step 2>\\\" (one task) or local --test-shell \\\"<cmd>\\\".\"},\"action\":\"workbench.done\",\"data\":{\"session\":null,\"task_id\":\"T-01\",\"task_ids\":[\"T-01\"],\"failed_step\":\"parse\",\"status\":\"failed\",\"evidence_ids\":[],\"next_command\":\"afol d T-01 -x \\\"<cmd>\\\"\"}}\n",
+          "stderr": "",
+          "stdout_bytes": 450,
+          "stderr_bytes": 0
+        },
+        "repaired_command": {
+          "command": "afol d T-01 --test-shell \"cd alpha && python3 tools/check.py\" --json",
+          "exit_code": 0,
+          "stdout": "{\"schema\":\"afol.result/v1\",\"ok\":true,\"exit_code\":0,\"data\":{\"session\":\"270101_0232_measure\",\"task\":\"T-01\",\"status\":\"done\",\"warnings\":[],\"authorizing_evidence_id\":\"E-20270101023243547-1fb750\",\"next_command\":\"afol c\",\"pending_spec\":false},\"action\":\"workbench.done\"}\n",
+          "stderr": "",
+          "stdout_bytes": 263,
+          "stderr_bytes": 0
+        },
+        "task_board_after": "---\ndoc_type: \"workbench_task\"\nid: \"270101_0232_measure_task_01\"\nsession_id: \"270101_0232_measure\"\ntheme: \"measure\"\nstatus: \"active\"\ncreated_at: \"2027-01-01T02:32:43.264Z\"\nupdated_at: \"2027-01-01T02:32:43.264Z\"\nroadmap_feature: \"\"\nfeature_id: \"\"\nparent_spec: \"\"\ntask_ids: \"T-01\"\ngovernance_status: \"unbound\"\nspec_required: false\npending_spec: false\npending_spec_status: \"waived\"\npending_spec_missing: \"\"\npending_spec_resolution_hint: \"spec requirement waived with explicit reason\"\nspec_waiver_reason: \"synthetic deterministic measurement\"\n---\n\n# Tasks: measure\n\n## State Board\n\n| Task | State | Owner | Notes |\n|------|-------|-------|-------|\n| T-01 | done | worker | Execute requested lifecycle work. attempt=1 |\n",
+        "evidence_bytes_after": 378,
+        "evidence_after": "{\"id\":\"E-20270101023243547-1fb750\",\"task_id\":\"T-01\",\"created_at\":\"2027-01-01T02:32:43.547Z\",\"command\":\"cd alpha && python3 tools/check.py\",\"result\":\"passed\",\"provenance\":\"observed\",\"task_state\":\"in_progress\",\"purpose\":\"completion\",\"authorization_type\":\"execution\",\"attempt\":1,\"project_id\":\"c9ae71b9-2b60-48a5-bcb8-4367574ae0c8\",\"session_id\":\"270101_0232_measure\",\"exit_code\":0}\n"
+      },
+      {
+        "scenario": "true-and-false",
+        "session": "270101_0232_measure",
+        "setup_commands": [
+          {
+            "command": "afol new measure --no-spec-required --reason \"synthetic deterministic measurement\" --json",
+            "exit_code": 0,
+            "stdout": "{\"schema\":\"afol.result/v1\",\"ok\":true,\"exit_code\":0,\"data\":{\"session\":\"270101_0232_measure\",\"sessionDir\":\"/tmp/afol-done-measure-q9we1uup/.afol/wb/270101_0232_measure\",\"planPath\":\"/tmp/afol-done-measure-q9we1uup/.afol/wb/270101_0232_measure/270101_0232_measure_plan_01.md\",\"taskPath\":\"/tmp/afol-done-measure-q9we1uup/.afol/wb/270101_0232_measure/270101_0232_measure_task_01.md\",\"logPath\":\"/tmp/afol-done-measure-q9we1uup/.afol/wb/270101_0232_measure/270101_0232_measure_log_01.md\",\"evidencePath\":\"/tmp/afol-done-measure-q9we1uup/.afol/wb/270101_0232_measure/.evidence.jsonl\",\"activeSessionPath\":\"/tmp/afol-done-measure-q9we1uup/.afol/wb/.active_session\",\"warnings\":[],\"status\":\"created\",\"governance_status\":\"unbound\",\"pending_spec\":false,\"pending_spec_missing\":[],\"pending_spec_resolution_hint\":\"\",\"next_command\":\"afol st T-01\"},\"action\":\"workbench.new\"}\n",
+            "stderr": "",
+            "stdout_bytes": 854,
+            "stderr_bytes": 0
+          },
+          {
+            "command": "afol st T-01 --json",
+            "exit_code": 0,
+            "stdout": "{\"schema\":\"afol.result/v1\",\"ok\":true,\"exit_code\":0,\"data\":{\"session\":\"270101_0232_measure\",\"task\":\"T-01\",\"tasks\":[\"T-01\"],\"status\":\"in_progress\",\"warnings\":[],\"next_command\":\"afol d T-01 -x \\\"<cmd>\\\"\",\"pending_spec\":false},\"action\":\"workbench.start\"}\n",
+            "stderr": "",
+            "stdout_bytes": 251,
+            "stderr_bytes": 0
+          }
+        ],
+        "malformed_command": {
+          "command": "afol d T-01 -x \"true && false\" --json",
+          "exit_code": 2,
+          "stdout": "{\"schema\":\"afol.result/v1\",\"ok\":false,\"exit_code\":2,\"error\":{\"code\":\"workbench.invalid_arguments\",\"message\":\"--test is argv-only, not shell: found unquoted shell operator '&&'. Fixes: -x \\\"<step 1>\\\" -x \\\"<step 2>\\\" (one task) or local --test-shell \\\"<cmd>\\\".\"},\"action\":\"workbench.done\",\"data\":{\"session\":null,\"task_id\":\"T-01\",\"task_ids\":[\"T-01\"],\"failed_step\":\"parse\",\"status\":\"failed\",\"evidence_ids\":[],\"next_command\":\"afol d T-01 -x \\\"<cmd>\\\"\"}}\n",
+          "stderr": "",
+          "stdout_bytes": 450,
+          "stderr_bytes": 0
+        },
+        "repaired_command": {
+          "command": "afol d T-01 --test-shell \"true && false\" --json",
+          "exit_code": 1,
+          "stdout": "{\"schema\":\"afol.result/v1\",\"ok\":false,\"exit_code\":1,\"error\":{\"code\":\"workbench.verification_failed\",\"message\":\"--test-shell failed with exit code 1\"},\"action\":\"workbench.done\",\"data\":{\"session\":\"270101_0232_measure\",\"task_id\":\"T-01\",\"task_ids\":[\"T-01\"],\"failed_step\":\"verification\",\"status\":\"failed\",\"evidence_ids\":[\"E-20270101023244130-0a6d7f\"],\"next_command\":\"afol d T-01 -x \\\"<cmd>\\\"\",\"evidence_count\":1,\"warnings\":[]}}\n",
+          "stderr": "",
+          "stdout_bytes": 423,
+          "stderr_bytes": 0
+        },
+        "task_board_after": "---\ndoc_type: \"workbench_task\"\nid: \"270101_0232_measure_task_01\"\nsession_id: \"270101_0232_measure\"\ntheme: \"measure\"\nstatus: \"active\"\ncreated_at: \"2027-01-01T02:32:43.843Z\"\nupdated_at: \"2027-01-01T02:32:43.843Z\"\nroadmap_feature: \"\"\nfeature_id: \"\"\nparent_spec: \"\"\ntask_ids: \"T-01\"\ngovernance_status: \"unbound\"\nspec_required: false\npending_spec: false\npending_spec_status: \"waived\"\npending_spec_missing: \"\"\npending_spec_resolution_hint: \"spec requirement waived with explicit reason\"\nspec_waiver_reason: \"synthetic deterministic measurement\"\n---\n\n# Tasks: measure\n\n## State Board\n\n| Task | State | Owner | Notes |\n|------|-------|-------|-------|\n| T-01 | in_progress | worker | Execute requested lifecycle work. attempt=1 |\n",
+        "evidence_bytes_after": 357,
+        "evidence_after": "{\"id\":\"E-20270101023244130-0a6d7f\",\"task_id\":\"T-01\",\"created_at\":\"2027-01-01T02:32:44.130Z\",\"command\":\"true && false\",\"result\":\"failed\",\"provenance\":\"observed\",\"task_state\":\"in_progress\",\"purpose\":\"completion\",\"authorization_type\":\"execution\",\"attempt\":1,\"project_id\":\"7f755db6-c1a8-4675-9986-4fe4d8f51496\",\"session_id\":\"270101_0232_measure\",\"exit_code\":1}\n"
+      },
+      {
+        "scenario": "real-two-step",
+        "session": "270101_0232_measure",
+        "setup_commands": [
+          {
+            "command": "afol new measure --no-spec-required --reason \"synthetic deterministic measurement\" --json",
+            "exit_code": 0,
+            "stdout": "{\"schema\":\"afol.result/v1\",\"ok\":true,\"exit_code\":0,\"data\":{\"session\":\"270101_0232_measure\",\"sessionDir\":\"/tmp/afol-done-measure-5kqgk1kh/.afol/wb/270101_0232_measure\",\"planPath\":\"/tmp/afol-done-measure-5kqgk1kh/.afol/wb/270101_0232_measure/270101_0232_measure_plan_01.md\",\"taskPath\":\"/tmp/afol-done-measure-5kqgk1kh/.afol/wb/270101_0232_measure/270101_0232_measure_task_01.md\",\"logPath\":\"/tmp/afol-done-measure-5kqgk1kh/.afol/wb/270101_0232_measure/270101_0232_measure_log_01.md\",\"evidencePath\":\"/tmp/afol-done-measure-5kqgk1kh/.afol/wb/270101_0232_measure/.evidence.jsonl\",\"activeSessionPath\":\"/tmp/afol-done-measure-5kqgk1kh/.afol/wb/.active_session\",\"warnings\":[],\"status\":\"created\",\"governance_status\":\"unbound\",\"pending_spec\":false,\"pending_spec_missing\":[],\"pending_spec_resolution_hint\":\"\",\"next_command\":\"afol st T-01\"},\"action\":\"workbench.new\"}\n",
+            "stderr": "",
+            "stdout_bytes": 854,
+            "stderr_bytes": 0
+          },
+          {
+            "command": "afol st T-01 --json",
+            "exit_code": 0,
+            "stdout": "{\"schema\":\"afol.result/v1\",\"ok\":true,\"exit_code\":0,\"data\":{\"session\":\"270101_0232_measure\",\"task\":\"T-01\",\"tasks\":[\"T-01\"],\"status\":\"in_progress\",\"warnings\":[],\"next_command\":\"afol d T-01 -x \\\"<cmd>\\\"\",\"pending_spec\":false},\"action\":\"workbench.start\"}\n",
+            "stderr": "",
+            "stdout_bytes": 251,
+            "stderr_bytes": 0
+          }
+        ],
+        "malformed_command": {
+          "command": "afol d T-01 -x \"python3 tools/first_pass.py && python3 tools/second_fail.py\" --json",
+          "exit_code": 2,
+          "stdout": "{\"schema\":\"afol.result/v1\",\"ok\":false,\"exit_code\":2,\"error\":{\"code\":\"workbench.invalid_arguments\",\"message\":\"--test is argv-only, not shell: found unquoted shell operator '&&'. Fixes: -x \\\"<step 1>\\\" -x \\\"<step 2>\\\" (one task) or local --test-shell \\\"<cmd>\\\".\"},\"action\":\"workbench.done\",\"data\":{\"session\":null,\"task_id\":\"T-01\",\"task_ids\":[\"T-01\"],\"failed_step\":\"parse\",\"status\":\"failed\",\"evidence_ids\":[],\"next_command\":\"afol d T-01 -x \\\"<cmd>\\\"\"}}\n",
+          "stderr": "",
+          "stdout_bytes": 450,
+          "stderr_bytes": 0
+        },
+        "repaired_command": {
+          "command": "afol d T-01 -x \"python3 tools/first_pass.py\" -x \"python3 tools/second_fail.py\" --json",
+          "exit_code": 1,
+          "stdout": "{\"schema\":\"afol.result/v1\",\"ok\":false,\"exit_code\":1,\"error\":{\"code\":\"workbench.verification_failed\",\"message\":\"--test failed at step 2/2 (failed)\"},\"action\":\"workbench.done\",\"data\":{\"session\":\"270101_0232_measure\",\"task_id\":\"T-01\",\"task_ids\":[\"T-01\"],\"failed_step\":\"verification\",\"status\":\"failed\",\"evidence_ids\":[\"E-20270101023244780-e9c36a\",\"E-20270101023244828-511bbe\"],\"next_command\":\"afol d T-01 -x \\\"<cmd>\\\"\",\"verification_run_id\":\"VR-80e6be55-b2fa-405b-a2ba-a1b6df837811\",\"step_index\":2,\"step_count\":2,\"evidence_count\":2,\"warnings\":[]}}\n",
+          "stderr": "",
+          "stdout_bytes": 544,
+          "stderr_bytes": 0
+        },
+        "task_board_after": "---\ndoc_type: \"workbench_task\"\nid: \"270101_0232_measure_task_01\"\nsession_id: \"270101_0232_measure\"\ntheme: \"measure\"\nstatus: \"active\"\ncreated_at: \"2027-01-01T02:32:44.458Z\"\nupdated_at: \"2027-01-01T02:32:44.458Z\"\nroadmap_feature: \"\"\nfeature_id: \"\"\nparent_spec: \"\"\ntask_ids: \"T-01\"\ngovernance_status: \"unbound\"\nspec_required: false\npending_spec: false\npending_spec_status: \"waived\"\npending_spec_missing: \"\"\npending_spec_resolution_hint: \"spec requirement waived with explicit reason\"\nspec_waiver_reason: \"synthetic deterministic measurement\"\n---\n\n# Tasks: measure\n\n## State Board\n\n| Task | State | Owner | Notes |\n|------|-------|-------|-------|\n| T-01 | in_progress | worker | Execute requested lifecycle work. attempt=1 |\n",
+        "evidence_bytes_after": 1279,
+        "evidence_after": "{\"id\":\"E-20270101023244780-e9c36a\",\"task_id\":\"T-01\",\"created_at\":\"2027-01-01T02:32:44.780Z\",\"command\":\"python3 tools/first_pass.py\",\"result\":\"passed\",\"provenance\":\"observed\",\"task_state\":\"in_progress\",\"purpose\":\"completion\",\"authorization_type\":\"execution\",\"attempt\":1,\"verification_run_id\":\"VR-80e6be55-b2fa-405b-a2ba-a1b6df837811\",\"task_attempt\":1,\"verification_attempt\":1,\"step_index\":1,\"step_count\":2,\"verification_status\":\"passed\",\"duration_ms\":27,\"command_digest\":\"08c2d01e713cb7e4abeacf2898228c82451ee0bbc48789c7fdcf0c8ef182967e\",\"project_id\":\"d1fea7d9-1760-4bc8-9ebd-78a1931d5ace\",\"session_id\":\"270101_0232_measure\",\"exit_code\":0}\n{\"id\":\"E-20270101023244828-511bbe\",\"task_id\":\"T-01\",\"created_at\":\"2027-01-01T02:32:44.828Z\",\"command\":\"python3 tools/second_fail.py\",\"result\":\"failed\",\"provenance\":\"observed\",\"task_state\":\"in_progress\",\"purpose\":\"completion\",\"authorization_type\":\"execution\",\"attempt\":1,\"verification_run_id\":\"VR-80e6be55-b2fa-405b-a2ba-a1b6df837811\",\"task_attempt\":1,\"verification_attempt\":1,\"step_index\":2,\"step_count\":2,\"verification_status\":\"failed\",\"duration_ms\":26,\"command_digest\":\"c3441f52c802aac0183b24bfb54d694fb982a2089c151a273d560a4ac81cb761\",\"project_id\":\"d1fea7d9-1760-4bc8-9ebd-78a1931d5ace\",\"session_id\":\"270101_0232_measure\",\"exit_code\":1}\n"
+      }
+    ]
+  }
+}

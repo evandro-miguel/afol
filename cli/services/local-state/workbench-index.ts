@@ -20,6 +20,7 @@ import { atomicWriteText } from "../io/atomic";
 import { withSessionLock } from "../io/session-lock";
 import { resolveProjectPaths } from "../project/paths";
 import { parseMarkdownTableCells } from "../workbench/state-board";
+import { withLocalStateRebuildHint } from "./rebuild-hint";
 import { resolveWorkbenchEventLogPath } from "./workbench-events";
 
 export type WorkbenchIndexTask = {
@@ -1690,7 +1691,9 @@ export function validateWorkBenchIndex(
 	if (!existsSync(indexPath)) {
 		return {
 			ok: false,
-			message: `missing workbench index snapshot: ${indexPath}; run afol local-state rebuild`,
+			message: withLocalStateRebuildHint(
+				`missing workbench index snapshot: ${indexPath}`,
+			),
 		};
 	}
 
@@ -1698,13 +1701,17 @@ export function validateWorkBenchIndex(
 	if (!snapshot) {
 		return {
 			ok: false,
-			message: `invalid workbench index snapshot: ${indexPath}`,
+			message: withLocalStateRebuildHint(
+				`invalid workbench index snapshot: ${indexPath}`,
+			),
 		};
 	}
 	if (!isIsoDate(snapshot.generated_at)) {
 		return {
 			ok: false,
-			message: `invalid workbench index snapshot: ${indexPath}`,
+			message: withLocalStateRebuildHint(
+				`invalid workbench index snapshot: ${indexPath}`,
+			),
 		};
 	}
 
@@ -1748,7 +1755,9 @@ export function validateWorkBenchIndex(
 	if (stale) {
 		return {
 			ok: false,
-			message: `stale workbench index snapshot: ${indexPath}`,
+			message: withLocalStateRebuildHint(
+				`stale workbench index snapshot: ${indexPath}`,
+			),
 		};
 	}
 
@@ -1759,7 +1768,9 @@ export function validateWorkBenchIndex(
 	if (generatedAt < sourceLatest) {
 		return {
 			ok: false,
-			message: `stale workbench index snapshot: ${indexPath}`,
+			message: withLocalStateRebuildHint(
+				`stale workbench index snapshot: ${indexPath}`,
+			),
 		};
 	}
 
