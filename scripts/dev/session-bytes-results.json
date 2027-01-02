@@ -1,0 +1,158 @@
+{
+ "small-old": [
+  {
+   "cmd": "n",
+   "rc": 0,
+   "bytes": 117,
+   "first": "session created: 270102_1811_meas"
+  },
+  {
+   "cmd": "s",
+   "rc": 0,
+   "bytes": 236,
+   "first": "STATUS: pending"
+  },
+  {
+   "cmd": "st",
+   "rc": 0,
+   "bytes": 83,
+   "first": "task started: T-01"
+  },
+  {
+   "cmd": "d",
+   "rc": 0,
+   "bytes": 79,
+   "first": "task done: T-01"
+  },
+  {
+   "cmd": "c",
+   "rc": 0,
+   "bytes": 33,
+   "first": "session closed: 270102_1811_meas"
+  }
+ ],
+ "small-new": [
+  {
+   "cmd": "n",
+   "rc": 0,
+   "bytes": 192,
+   "first": "session created: 270102_1811_meas"
+  },
+  {
+   "cmd": "s",
+   "rc": 0,
+   "bytes": 240,
+   "first": "STATUS: in_progress"
+  },
+  {
+   "cmd": "d+close",
+   "rc": 0,
+   "bytes": 203,
+   "first": "task done: T-01"
+  }
+ ],
+ "middle-old": [
+  {
+   "cmd": "n",
+   "rc": 0,
+   "bytes": 117,
+   "first": "session created: 270102_1811_meas"
+  },
+  {
+   "cmd": "s",
+   "rc": 0,
+   "bytes": 237,
+   "first": "STATUS: pending"
+  },
+  {
+   "cmd": "st",
+   "rc": 0,
+   "bytes": 83,
+   "first": "task started: T-01"
+  },
+  {
+   "cmd": "d",
+   "rc": 0,
+   "bytes": 79,
+   "first": "task done: T-01"
+  },
+  {
+   "cmd": "c",
+   "rc": 0,
+   "bytes": 33,
+   "first": "session closed: 270102_1811_meas"
+  }
+ ],
+ "middle-new": [
+  {
+   "cmd": "n",
+   "rc": 0,
+   "bytes": 192,
+   "first": "session created: 270102_1811_meas"
+  },
+  {
+   "cmd": "s",
+   "rc": 0,
+   "bytes": 241,
+   "first": "STATUS: in_progress"
+  },
+  {
+   "cmd": "d+close",
+   "rc": 0,
+   "bytes": 203,
+   "first": "task done: T-01"
+  }
+ ],
+ "large-old": [
+  {
+   "cmd": "n",
+   "rc": 0,
+   "bytes": 117,
+   "first": "session created: 270102_1811_meas"
+  },
+  {
+   "cmd": "s",
+   "rc": 0,
+   "bytes": 237,
+   "first": "STATUS: pending"
+  },
+  {
+   "cmd": "st",
+   "rc": 0,
+   "bytes": 83,
+   "first": "task started: T-01"
+  },
+  {
+   "cmd": "d",
+   "rc": 0,
+   "bytes": 79,
+   "first": "task done: T-01"
+  },
+  {
+   "cmd": "c",
+   "rc": 0,
+   "bytes": 33,
+   "first": "session closed: 270102_1811_meas"
+  }
+ ],
+ "large-new": [
+  {
+   "cmd": "n",
+   "rc": 0,
+   "bytes": 192,
+   "first": "session created: 270102_1811_meas"
+  },
+  {
+   "cmd": "s",
+   "rc": 0,
+   "bytes": 241,
+   "first": "STATUS: in_progress"
+  },
+  {
+   "cmd": "d+close",
+   "rc": 0,
+   "bytes": 203,
+   "first": "task done: T-01"
+  }
+ ]
+}
