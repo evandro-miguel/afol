@@ -160,11 +160,16 @@ describe("next-line truth: every printed next command works or is a marked templ
 		try {
 			const sid = makeSession(root);
 			runKernel(root, ["st", "T-01", "--session", sid]);
-			checkRefusal(
-				root,
-				["start", "--session", sid, "--task-id", "T-01"],
-				"start-in-progress",
-			);
+			// same-session duplicate start is benign by design (round 36):
+			// rc 0, "already started", and the printed next line must still work
+			const r = runKernel(root, ["start", "--session", sid, "--task-id", "T-01"]);
+			if ((r.status ?? 1) !== 0)
+				throw new Error(`start-in-progress: expected benign rc 0:\n${out(r).slice(0, 300)}`);
+			if (!out(r).includes("already started"))
+				throw new Error("start-in-progress: missing already-started line");
+			for (const line of nextLines(out(r))) {
+				expectLineTruthful(root, line, "start-in-progress");
+			}
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}

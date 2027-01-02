@@ -297,7 +297,10 @@ export async function runQuickTaskCommand(
 				console.log(
 					[
 						`quick-task complete: ${created.session}`,
-						...formatSessionPendingSpecWarning(pendingNotice),
+						...formatSessionPendingSpecWarning(pendingNotice, {
+							root,
+							session: pendingNotice.session,
+						}),
 					].join("\n"),
 				);
 			} else {

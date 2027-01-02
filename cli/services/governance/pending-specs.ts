@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
 import {
 	existsSync,
+	mkdirSync,
 	readdirSync,
 	readFileSync,
 	realpathSync,
 	rmSync,
+	writeFileSync,
 } from "node:fs";
 import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import { resolveAdmPaths } from "../adm/paths";
@@ -736,11 +738,38 @@ export function getSessionPendingSpecNotice(
 	};
 }
 
+function specQuestionMarkerDir(root: string): string {
+	const paths = resolveProjectPaths(root);
+	return join(paths.abs.mutableDir, "state", "spec-question-shown");
+}
+
+/** The pending_spec question is printed in full once per session; afterwards
+ * the warning collapses to one short line. The marker is host-local state,
+ * never evidence. */
 export function formatSessionPendingSpecWarning(
 	notice: SessionPendingSpecNotice | null,
+	context?: { root: string; session: string },
 ): string[] {
 	if (!notice) {
 		return [];
+	}
+	if (context) {
+		const marker = join(specQuestionMarkerDir(context.root), context.session);
+		if (existsSync(marker)) {
+			return [
+				`warning: pending_spec still open for session ${context.session} — the question printed at session start`,
+			];
+		}
+		try {
+			mkdirSync(specQuestionMarkerDir(context.root), { recursive: true });
+			writeFileSync(
+				marker,
+				`${new Date().toISOString()}
+`,
+			);
+		} catch {
+			// a marker write failure must never block the warning itself
+		}
 	}
 	return [
 		`warning: pending_spec missing=${notice.missing.join(",") || "unknown"}`,

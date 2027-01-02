@@ -97,19 +97,19 @@ function parseResolveSpecArgs(args: string[]): ResolveSpecArgs {
 			json = true;
 			continue;
 		}
-		if (arg === "--session") {
+		if (arg === "--session" || arg === "-S") {
 			if (!value) throw new Error("Missing value for --session.");
 			session = value;
 			index += 1;
 			continue;
 		}
-		if (arg === "--feature-id") {
+		if (arg === "--feature-id" || arg === "-F") {
 			if (!value) throw new Error("Missing value for --feature-id.");
 			featureId = value;
 			index += 1;
 			continue;
 		}
-		if (arg === "--parent-spec") {
+		if (arg === "--parent-spec" || arg === "-P") {
 			if (!value) throw new Error("Missing value for --parent-spec.");
 			parentSpec = value;
 			index += 1;
@@ -119,7 +119,7 @@ function parseResolveSpecArgs(args: string[]): ResolveSpecArgs {
 			noSpecRequired = true;
 			continue;
 		}
-		if (arg === "--reason") {
+		if (arg === "--reason" || arg === "-r") {
 			if (!value) throw new Error("Missing value for --reason.");
 			reason = value;
 			index += 1;
@@ -307,7 +307,13 @@ function runResolveSpecCommand(
 			);
 			if (open.length === 1) {
 				throw new Error(
-					`${message}; the one open pending_spec is session ${open[0]?.session_id} — use: afol gov rs -S ${open[0]?.session_id} ...`,
+					`${message}; the one open pending_spec is session ${open[0]?.session_id} — paste one of:
+` +
+						`  afol gov rs -S ${open[0]?.session_id} -P <spec-id>
+` +
+						`  afol gov rs -S ${open[0]?.session_id} --no-spec-required --reason "<why no spec is needed>"
+` +
+						`  (drop -S <id> entirely when this session is the bound one)`,
 				);
 			}
 		}

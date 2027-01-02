@@ -228,6 +228,7 @@ function appendPendingSpecWarning(
 	lines.push(
 		...formatSessionPendingSpecWarning(
 			getSessionPendingSpecNotice(root, session, taskId),
+			{ root, session },
 		),
 	);
 }
@@ -467,10 +468,13 @@ export async function runStartCommand(
 			const already = message.match(
 				/Invalid task transition for (T-\d+): in_progress -> in_progress/,
 			);
-			if (already) {
-				throw new Error(
-					`Task ${already[1]} is already in progress in session ${parsed.session} — do not run start again; continue the work.\nnext: afol done -S ${parsed.session} -T ${already[1]} -x "<put your real verification command here>" --close`,
+			if (already && parsed.taskIds.length === 1) {
+				// re-starting a task this session already has in progress is
+				// harmless: say so, write nothing, succeed.
+				console.log(
+					`already started: ${already[1]} is in progress in session ${parsed.session} — continue the work\nnext: afol done -S ${parsed.session} -T ${already[1]} -x "<put your real verification command here>" --close`,
 				);
+				return 0;
 			}
 			throw error;
 		}

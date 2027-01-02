@@ -236,9 +236,10 @@ describe("two-call ordinary work", () => {
 			"test",
 		]);
 		const session = stdout(created).match(/session created: (\S+)/)?.[1] ?? "";
-		// st hint after the auto-start must be refused truthfully (already in progress)
+		// st after the auto-start is benign: already started, rc 0
 		const dup = runKernel(root, ["st", "-S", session, "T-01"]);
-		expect(stdout(dup)).toContain("do not run start again");
+		expect(dup.status).toBe(0);
+		expect(stdout(dup)).toContain("already started");
 		// done hint includes the real session
 		const done = runKernel(root, ["d", "T-01", "-x", "bun --version"]);
 		expect(done.status).toBe(0);
