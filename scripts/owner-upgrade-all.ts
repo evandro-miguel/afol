@@ -1,0 +1,438 @@
+#!/usr/bin/env bun
+/**
+ * owner-upgrade-all <folder> [--apply] [--only a,b] [--afol path]
+ *
+ * Finds AFOL projects directly under <folder> and upgrades them with the
+ * exact page lines, each inside a temporary git worktree on a branch
+ * afol-upgrade-<short sha>. The owner's branch is never touched: rollback is
+ * simply not merging the branch. Never pushes, never merges, never deletes a
+ * branch.
+ *
+ * Without --apply: read-only, one line per project.
+ */
+
+import { spawnSync } from "node:child_process";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	rmSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
+type Row = {
+	name: string;
+	path: string;
+	status: "ready" | "skip" | "upgraded" | "needs-you" | "already-current";
+	reason: string;
+	seconds: number;
+	mergeLine: string;
+	discardLine: string;
+};
+
+function run(
+	cmd: string,
+	args: string[],
+	cwd: string,
+	timeoutMs = 120_000,
+): { status: number; out: string } {
+	const r = spawnSync(cmd, args, {
+		cwd,
+		encoding: "utf8",
+		timeout: timeoutMs,
+		env: { ...process.env, AFOL_TEST: process.env.AFOL_TEST ?? "" },
+	});
+	return {
+		status: r.status ?? -1,
+		out: `${r.stdout ?? ""}${r.stderr ?? ""}`,
+	};
+}
+
+function git(cwd: string, args: string[]): { status: number; out: string } {
+	return run("git", args, cwd);
+}
+
+function isGitRepo(dir: string): boolean {
+	return git(dir, ["rev-parse", "--is-inside-work-tree"]).out.includes("true");
+}
+
+function gitState(dir: string): {
+	clean: boolean;
+	merging: boolean;
+	detached: boolean;
+	head: string;
+} {
+	const porcelain = git(dir, ["status", "--porcelain"]).out.trim();
+	const gitDirRaw = git(dir, ["rev-parse", "--git-dir"]).out.trim().split("\n")[0] ?? "";
+	const gitDir = gitDirRaw.startsWith("/") ? gitDirRaw : join(dir, gitDirRaw);
+	const merging =
+		existsSync(join(gitDir, "MERGE_HEAD")) ||
+		existsSync(join(gitDir, "REBASE_HEAD")) ||
+		existsSync(join(gitDir, "rebase-merge")) ||
+		existsSync(join(gitDir, "rebase-apply"));
+	const branch = git(dir, ["branch", "--show-current"]).out.trim();
+	const head = git(dir, ["rev-parse", "HEAD"]).out.trim().split("\n")[0] ?? "";
+	return {
+		clean: porcelain.length === 0,
+		merging,
+		detached: branch.length === 0,
+		head,
+	};
+}
+
+function usesAfol(dir: string): boolean {
+	return (
+		existsSync(join(dir, ".afol")) ||
+		existsSync(join(dir, ".agents", "config.json"))
+	);
+}
+
+function updateCheck(
+	afol: string,
+	cwd: string,
+): { writes: number; conflicts: number; revision: string; ok: boolean } {
+	const r = run(afol, ["update", "check", "--json"], cwd);
+	try {
+		const line = (r.out.match(/^\{.*\}$/m) ?? [""])[0];
+		const parsed = JSON.parse(line);
+		const data = parsed.data ?? {};
+		const changes = data.changes ?? {};
+		const writes =
+			(changes.create ?? 0) + (changes.update ?? 0) + (changes.remove ?? 0);
+		return {
+			writes,
+			conflicts: changes.conflict ?? 0,
+			revision: String(data.currentRevision ?? "?"),
+			ok: parsed.ok === true,
+		};
+	} catch {
+		return { writes: -1, conflicts: -1, revision: "?", ok: false };
+	}
+}
+
+function strictFailures(afol: string, cwd: string): number {
+	const r = run(
+		afol,
+		["validate", "project", "--strict", "--json"],
+		cwd,
+	);
+	try {
+		const line = (r.out.match(/^\{.*\}$/m) ?? [""])[0];
+		const parsed = JSON.parse(line);
+		const checks = parsed.checks ?? parsed.data?.checks ?? [];
+		return checks.filter((c: { ok?: boolean }) => !c.ok).length;
+	} catch {
+		return -1;
+	}
+}
+
+function extractPasteBlock(output: string): string[] {
+	const lines = output.split("\n");
+	for (let i = 0; i < lines.length - 1; i += 1) {
+		if (
+			lines[i]?.trimStart().startsWith("cd '") &&
+			lines[i + 1]?.trimStart().startsWith("python3 -c")
+		) {
+			return [lines[i]?.trim() ?? "", lines[i + 1]?.trim() ?? ""];
+		}
+	}
+	return [];
+}
+
+function upgradeOne(
+	name: string,
+	dir: string,
+	afol: string,
+): Row {
+	const started = Date.now();
+	const base: Row = {
+		name,
+		path: dir,
+		status: "skip",
+		reason: "",
+		seconds: 0,
+		mergeLine: "",
+		discardLine: "",
+	};
+	const finish = () => {
+		base.seconds = Math.round((Date.now() - started) / 100) / 10;
+		return base;
+	};
+
+	const state = gitState(dir);
+	const short = state.head.slice(0, 8) || "unknown";
+	const branch = `afol-upgrade-${short}`;
+	base.mergeLine = `cd '${dir}' && git merge ${branch}`;
+	base.discardLine = `cd '${dir}' && git branch -D ${branch}`;
+
+	const workParent = mkdtempSync(join(tmpdir(), `oua-${name.replace(/[^A-Za-z0-9]/g, "_")}-`));
+	const worktree = join(workParent, "wt");
+
+	try {
+		// if a stale worktree from an interrupted run is registered, drop it
+		const wtList = git(dir, ["worktree", "list", "--porcelain"]).out;
+		for (const line of wtList.split("\n")) {
+			if (line.startsWith("worktree ") && line.includes("oua-")) {
+				const stale = line.slice("worktree ".length).trim();
+				if (stale !== dir) {
+					git(dir, ["worktree", "remove", "--force", stale]);
+				}
+			}
+		}
+		git(dir, ["worktree", "prune"]);
+
+		const branchExists =
+			git(dir, ["branch", "--list", branch]).out.trim().length > 0;
+		if (branchExists) {
+			// finished earlier or interrupted halfway: the branch can only be
+			// reused if it sits exactly at HEAD (interrupted before the commit).
+			const branchSha = git(dir, ["rev-parse", branch]).out.trim().split("\n")[0] ?? "";
+			if (branchSha !== state.head) {
+				base.status = "upgraded";
+				base.reason = "upgrade branch already finished in an earlier run";
+				return finish();
+			}
+		}
+
+		const add = git(dir, ["worktree", "add", worktree, "-b", branch, state.head]);
+		if (add.status !== 0) {
+			if (add.out.includes("already exists")) {
+				// interrupted before commit: branch still at HEAD, force-add
+				rmSync(worktree, { recursive: true, force: true });
+				const retry = git(dir, [
+					"worktree", "add", "--force", worktree, branch,
+				]);
+				if (retry.status !== 0) {
+					base.status = "needs-you";
+					base.reason = `worktree add failed: ${retry.out.trim().slice(0, 100)}`;
+					return finish();
+				}
+			} else {
+				base.status = "needs-you";
+				base.reason = `worktree add failed: ${add.out.trim().slice(0, 100)}`;
+				return finish();
+			}
+		}
+
+		const strictBefore = strictFailures(afol, worktree);
+
+		const created = run(afol, [
+			"new", "upgrade", "-t", "T-01 Apply scaffold update",
+			"--no-spec-required", "--reason", "upgrade",
+		], worktree);
+		const sid = (created.out.match(/session created: (\S+)/) ?? [])[1] ?? "";
+		if (!sid) {
+			git(dir, ["worktree", "remove", "--force", worktree]);
+			base.status = "needs-you";
+			base.reason = "could not create the upgrade session";
+			return finish();
+		}
+		run(afol, ["st", "T-01", "--session", sid], worktree);
+
+		let apply = run(afol, [
+			"update", "apply", "--session", sid, "--task-id", "T-01",
+			"--reason", "upgrade",
+		], worktree, 300_000);
+
+		if (apply.status === 4) {
+			const block = extractPasteBlock(apply.out);
+			if (block.length === 2) {
+				run("bash", ["-c", `${block[0]} && ${block[1]}`], worktree);
+				apply = run(afol, [
+					"update", "apply", "--session", sid, "--task-id", "T-01",
+					"--reason", "upgrade",
+				], worktree, 300_000);
+			}
+		}
+
+		const strictAfter = strictFailures(afol, worktree);
+		const worse =
+			strictBefore >= 0 && strictAfter >= 0 && strictAfter > strictBefore;
+
+		if (apply.status !== 0 || worse) {
+			git(dir, ["worktree", "remove", "--force", worktree]);
+			git(dir, ["worktree", "prune"]);
+			base.status = "needs-you";
+			base.reason =
+				apply.status !== 0
+					? `apply ended with exit ${apply.status}; nothing was written to your branch`
+					: `strict problems grew (${strictBefore} -> ${strictAfter}); nothing was written to your branch`;
+			return finish();
+		}
+
+		// commit exactly what the upgrade wrote, inside the worktree only
+		git(worktree, ["add", "-A"]);
+		const diff = git(worktree, ["diff", "--cached", "--quiet"]);
+		if (diff.status !== 0) {
+			git(worktree, [
+				"-c", "user.email=afol-upgrade@local", "-c", "user.name=afol-upgrade",
+				"commit", "-qm", "afol upgrade",
+			]);
+		}
+		git(dir, ["worktree", "remove", "--force", worktree]);
+		git(dir, ["worktree", "prune"]);
+
+		base.status = "upgraded";
+		base.reason = `strict ${strictBefore} -> ${strictAfter}`;
+		return finish();
+	} finally {
+		rmSync(workParent, { recursive: true, force: true });
+	}
+}
+
+function main(): number {
+	const args = process.argv.slice(2);
+	const positional: string[] = [];
+	let apply = false;
+	let only: string[] = [];
+	let afol = process.env.AFOL_BIN ?? "";
+	for (let i = 0; i < args.length; i += 1) {
+		const arg = args[i];
+		if (arg === "--apply") apply = true;
+		else if (arg === "--only") only = (args[i + 1] ?? "").split(",").filter(Boolean), i += 1;
+		else if (arg === "--afol") afol = args[i + 1] ?? "", i += 1;
+		else if (arg && !arg.startsWith("-")) positional.push(arg);
+	}
+	const folder = resolve(positional[0] ?? "");
+	if (!positional[0] || !existsSync(folder)) {
+		console.error("usage: owner-upgrade-all <folder> [--apply] [--only a,b] [--afol path]");
+		return 2;
+	}
+	if (!afol) {
+		const home = process.env.HOME ?? "~";
+		for (const candidate of [
+			join(home, "afol-repo", "afol"),
+		]) {
+			if (existsSync(candidate)) {
+				afol = candidate;
+				break;
+			}
+		}
+		if (!afol) {
+			const which = run("bash", ["-lc", "command -v afol"], folder);
+			afol = which.out.trim().split("\n")[0] ?? "";
+		}
+	}
+	if (!afol || !existsSync(afol)) {
+		console.error(`afol binary not found; pass --afol <path>.`);
+		return 2;
+	}
+
+	const entries = readdirSync(folder, { withFileTypes: true })
+		.filter((entry) => entry.isDirectory())
+		.map((entry) => entry.name)
+		.sort();
+	const rows: Row[] = [];
+	for (const name of entries) {
+		if (only.length > 0 && !only.includes(name)) continue;
+		const dir = join(folder, name);
+		const row: Row = {
+			name,
+			path: dir,
+			status: "skip",
+			reason: "",
+			seconds: 0,
+			mergeLine: "",
+			discardLine: "",
+		};
+		if (!usesAfol(dir)) {
+			continue; // not an AFOL project at all: not even worth a line
+		}
+		if (!isGitRepo(dir)) {
+			row.reason = "not a git repo";
+			rows.push(row);
+			continue;
+		}
+		const state = gitState(dir);
+		if (!state.clean) {
+			row.reason = "uncommitted or untracked files — commit or clean first";
+			rows.push(row);
+			continue;
+		}
+		if (state.merging) {
+			row.reason = "a merge or rebase is under way";
+			rows.push(row);
+			continue;
+		}
+		const check = updateCheck(afol, dir);
+		const short = state.head.slice(0, 8);
+		row.mergeLine = `cd '${dir}' && git merge afol-upgrade-${short}`;
+		row.discardLine = `cd '${dir}' && git branch -D afol-upgrade-${short}`;
+		if (check.writes === 0 && check.conflicts === 0) {
+			row.status = "already-current";
+			row.reason = `nothing to write (revision ${check.revision})`;
+			rows.push(row);
+			continue;
+		}
+		if (!check.ok) {
+			row.status = "skip";
+			row.reason = "update check failed to read the project";
+			rows.push(row);
+			continue;
+		}
+		row.status = "ready";
+		row.reason =
+			`${check.writes} write(s), ${check.conflicts} conflict(s), revision ${check.revision}` +
+			(state.detached ? " — note: detached HEAD" : "");
+		rows.push(row);
+	}
+
+	// dry run / planning lines
+	for (const row of rows) {
+		if (row.status === "ready") {
+			console.log(`${row.name}: ready — ${row.reason}`);
+		} else if (row.status === "already-current") {
+			console.log(`${row.name}: already current — ${row.reason}`);
+		} else {
+			console.log(`${row.name}: skip, because ${row.reason}`);
+		}
+	}
+	const readyCount = rows.filter((row) => row.status === "ready").length;
+	const planned = rows.filter((row) => row.status !== "skip").length;
+	console.log(
+		`${readyCount} ready, ${rows.length - planned} skipped of ${rows.length} AFOL project(s) in ${folder}`,
+	);
+	if (!apply) {
+		console.log("dry run — nothing written. Add --apply to upgrade the ready ones.");
+		return 0;
+	}
+
+	// apply phase
+	const results: Row[] = [];
+	for (const row of rows) {
+		if (row.status === "already-current") {
+			results.push(row);
+			continue;
+		}
+		if (row.status !== "ready") {
+			results.push(row);
+			continue;
+		}
+		const result = upgradeOne(row.name, row.path, afol);
+		results.push(result);
+		console.log(`${result.name}: ${result.status} — ${result.reason} (${result.seconds}s)`);
+	}
+
+	console.log("");
+	console.log("| project | result | seconds | why |");
+	console.log("| --- | --- | --- | --- |");
+	for (const row of results) {
+		console.log(
+			`| ${row.name} | ${row.status} | ${row.seconds} | ${row.reason || "—"} |`,
+		);
+	}
+	const upgraded = results.filter((row) => row.status === "upgraded");
+	if (upgraded.length > 0) {
+		console.log("");
+		console.log("for each finished project — merge it, or throw it away:");
+		for (const row of upgraded) {
+			console.log(`${row.name} merge:   ${row.mergeLine}`);
+			console.log(`${row.name} discard: ${row.discardLine}`);
+		}
+	}
+	return 0;
+}
+
+process.exit(main());
