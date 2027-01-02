@@ -59,7 +59,10 @@ function setup(name: string): { root: string; session: string } {
 	return { root, session: created.session };
 }
 
-function entries(root: string, session: string): Array<Record<string, unknown>> {
+function entries(
+	root: string,
+	session: string,
+): Array<Record<string, unknown>> {
 	const path = join(root, ".afol", "wb", session, ".evidence.jsonl");
 	if (!existsSync(path)) return [];
 	return readFileSync(path, "utf8")
@@ -81,10 +84,14 @@ describe("check freshness detection", () => {
 		const run = runKernel(root, ["done", "T-01", "-x", "sh check.sh"]);
 		expect(run.status).toBe(0);
 		const ev = entries(root, session).find((e) => e.result === "passed");
-		const changed = ev?.check_changed_in_task as { path: string; kind: string }[] | undefined;
+		const changed = ev?.check_changed_in_task as
+			| { path: string; kind: string }[]
+			| undefined;
 		expect(changed?.some((c) => c.path === "check.sh")).toBe(true);
 		const out = `${run.stdout}${run.stderr}`;
-		expect(out).toContain("the check itself is new/changed in this task: check.sh");
+		expect(out).toContain(
+			"the check itself is new/changed in this task: check.sh",
+		);
 	});
 
 	test("an unchanged old script produces no note", () => {
@@ -106,18 +113,25 @@ describe("check freshness detection", () => {
 		const run = runKernel(root, ["done", "T-01", "-x", "sh check.sh"]);
 		expect(run.status).toBe(0);
 		const ev = entries(root, session).find((e) => e.result === "passed");
-		const changed = ev?.check_changed_in_task as { path: string; kind: string }[] | undefined;
+		const changed = ev?.check_changed_in_task as
+			| { path: string; kind: string }[]
+			| undefined;
 		expect(changed?.some((c) => c.path === "check.sh")).toBe(true);
 	});
 
 	test("a file named only inside the script is detected one level deep", () => {
 		const { root, session } = setup("innerref");
-		writeFileSync(join(root, "inner.py", ), "print('ok')\n");
-		writeFileSync(join(root, "runner.sh"), "#!/bin/sh\npython3 inner.py\nexit 0\n");
+		writeFileSync(join(root, "inner.py"), "print('ok')\n");
+		writeFileSync(
+			join(root, "runner.sh"),
+			"#!/bin/sh\npython3 inner.py\nexit 0\n",
+		);
 		const run = runKernel(root, ["done", "T-01", "-x", "sh runner.sh"]);
 		expect(run.status).toBe(0);
 		const ev = entries(root, session).find((e) => e.result === "passed");
-		const changed = ev?.check_changed_in_task as { path: string; kind: string }[] | undefined;
+		const changed = ev?.check_changed_in_task as
+			| { path: string; kind: string }[]
+			| undefined;
 		expect(changed?.some((c) => c.path === "inner.py")).toBe(true);
 	});
 
@@ -148,7 +162,14 @@ describe("check freshness detection", () => {
 		const { root, session } = setup("closesum");
 		writeFileSync(join(root, "check.sh"), "#!/bin/sh\nexit 0\n");
 		runKernel(root, ["done", "T-01", "-x", "sh check.sh"]);
-		const close = runKernel(root, ["close", "--session", session, "--allow-no-report", "--reason", "test"]);
+		const close = runKernel(root, [
+			"close",
+			"--session",
+			session,
+			"--allow-no-report",
+			"--reason",
+			"test",
+		]);
 		const out = `${close.stdout}${close.stderr}`;
 		expect(out).toContain("the check itself was new/changed in");
 		expect(out).toContain("check.sh");
@@ -159,7 +180,14 @@ describe("check freshness detection", () => {
 		writeFileSync(join(root, "check.sh"), "#!/bin/sh\nexit 0\n");
 		ageFile(join(root, "check.sh"));
 		runKernel(root, ["done", "T-01", "-x", "sh check.sh"]);
-		const close = runKernel(root, ["close", "--session", session, "--allow-no-report", "--reason", "test"]);
+		const close = runKernel(root, [
+			"close",
+			"--session",
+			session,
+			"--allow-no-report",
+			"--reason",
+			"test",
+		]);
 		const out = `${close.stdout}${close.stderr}`;
 		expect(out).not.toContain("the check itself was new/changed");
 	});

@@ -306,7 +306,7 @@ export function runVerificationAsync(
 				...(status === "passed" && detectZeroTestRun(outputTail)
 					? { zeroTestsRun: true }
 					: {}),
-					outputTail,
+				outputTail,
 			});
 		});
 	});

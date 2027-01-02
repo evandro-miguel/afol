@@ -201,12 +201,17 @@ describe("stale worktree never reuses evidence", () => {
 			: 0;
 	}
 
-	function setupGitTask(name: string, multi = false): { root: string; session: string } {
+	function setupGitTask(
+		name: string,
+		multi = false,
+	): { root: string; session: string } {
 		const root = mkdtempSync(join(tmpdir(), `done-stale-${name}-`));
 		writeProjectContract(root);
 		gitSetup(root);
 		const created = multi
-			? newWorkstream(root, `stale ${name}`, { tasks: ["first task", "second task"] })
+			? newWorkstream(root, `stale ${name}`, {
+					tasks: ["first task", "second task"],
+				})
 			: newWorkstream(root, `stale ${name}`);
 		startTask(root, { session: created.session, taskId: "T-01" });
 		if (multi) startTask(root, { session: created.session, taskId: "T-02" });
@@ -367,12 +372,24 @@ describe("stale worktree never reuses evidence", () => {
 		const { root, session } = setupGitTask("batch", true);
 		try {
 			const first = runKernel(root, [
-				"d", "-S", session, "-T", "T-01..T-02", "-x", "sh check.sh",
+				"d",
+				"-S",
+				session,
+				"-T",
+				"T-01..T-02",
+				"-x",
+				"sh check.sh",
 			]);
 			expect(first.status).toBe(0);
 			expect(execCount(root)).toBe(1);
 			const retry = runKernel(root, [
-				"d", "-S", session, "-T", "T-01..T-02", "-x", "sh check.sh",
+				"d",
+				"-S",
+				session,
+				"-T",
+				"T-01..T-02",
+				"-x",
+				"sh check.sh",
 			]);
 			expect(execCount(root)).toBe(1);
 			expect(`${retry.stdout}${retry.stderr}`).toContain("not re-executed");
@@ -384,11 +401,25 @@ describe("stale worktree never reuses evidence", () => {
 	test("batch path: tracked edit re-executes once for all tasks", () => {
 		const { root, session } = setupGitTask("batchstale", true);
 		try {
-			runKernel(root, ["d", "-S", session, "-T", "T-01..T-02", "-x", "sh check.sh"]);
+			runKernel(root, [
+				"d",
+				"-S",
+				session,
+				"-T",
+				"T-01..T-02",
+				"-x",
+				"sh check.sh",
+			]);
 			expect(execCount(root)).toBe(1);
 			writeFileSync(join(root, "code.txt"), "bad");
 			const retry = runKernel(root, [
-				"d", "-S", session, "-T", "T-01..T-02", "-x", "sh check.sh",
+				"d",
+				"-S",
+				session,
+				"-T",
+				"T-01..T-02",
+				"-x",
+				"sh check.sh",
 			]);
 			expect(execCount(root)).toBe(2);
 			expect(`${retry.stdout}${retry.stderr}`).not.toContain("not re-executed");

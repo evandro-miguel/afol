@@ -15,15 +15,15 @@ import {
 	evolutionProjectionRepairFields,
 } from "../services/workbench/lifecycle";
 import {
-	loadEvidenceEntries,
-	sessionPaths,
-} from "../services/workbench/session-reader";
-import {
 	bindCurrentContextSession,
 	compensateCarriedContinuationBinding,
 	removeBinding,
 	type SessionBinding,
 } from "../services/workbench/session-context";
+import {
+	loadEvidenceEntries,
+	sessionPaths,
+} from "../services/workbench/session-reader";
 import {
 	eventLedgerNearLimitWarningCodes,
 	observeLedgerNearLimitWarnings,

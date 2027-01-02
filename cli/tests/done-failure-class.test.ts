@@ -58,7 +58,10 @@ function setup(name: string): { root: string; session: string } {
 	return { root, session: created.session };
 }
 
-function evidenceEntries(root: string, session: string): Array<Record<string, unknown>> {
+function evidenceEntries(
+	root: string,
+	session: string,
+): Array<Record<string, unknown>> {
 	const path = join(root, ".afol", "wb", session, ".evidence.jsonl");
 	if (!existsSync(path)) return [];
 	return readFileSync(path, "utf8")
@@ -77,7 +80,12 @@ describe("round-29 failure class recording", () => {
 		const failed = entries.find((e) => e.result === "failed");
 		expect(failed).toBeTruthy();
 		expect(failed?.failure_class).toBe("ran and failed");
-		expect(typeof failed?.exit_code === "number" || typeof failed?.exitCode === "number" || failed?.exit_code === 3 || failed?.verification_status).toBeTruthy();
+		expect(
+			typeof failed?.exit_code === "number" ||
+				typeof failed?.exitCode === "number" ||
+				failed?.exit_code === 3 ||
+				failed?.verification_status,
+		).toBeTruthy();
 	});
 
 	test("tail file holds last output lines, is git-ignored, message points there", () => {

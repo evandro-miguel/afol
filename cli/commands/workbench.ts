@@ -21,6 +21,7 @@ import {
 	transitionAdmitEvidence,
 } from "../services/project/evidence-transition-admission";
 import { admitLegacyEvidenceIssues } from "../services/project/legacy-evidence-baseline";
+import { detectCheckChangedInTask } from "../services/workbench/check-freshness";
 import {
 	TaskCompletionBusyError,
 	type TaskCompletionLease,
@@ -97,16 +98,14 @@ import {
 } from "./workbench/hints";
 import { writeJsonError } from "./workbench/shared";
 import type { DoneArgs, VerificationSpec } from "./workbench/types";
-import { detectCheckChangedInTask } from "../services/workbench/check-freshness";
 import {
-	type ObservedVerificationStatus,
 	type ObservedVerificationResult,
+	type ObservedVerificationStatus,
 	resolveRequiredSpecCheck,
 	resolveSession,
 	runVerificationAsync,
 	verificationFailureClass,
 } from "./workbench/verify";
-
 
 const VERIFICATION_TMP_IGNORE_RULE = ".afol/tmp/";
 
@@ -155,7 +154,6 @@ function writeVerificationOutputTail(
 		return null;
 	}
 }
-
 
 function checkChangedNote(
 	root: string,
@@ -1587,11 +1585,7 @@ async function executeDoneLocked(
 					...(parsed.note ? { note: parsed.note } : {}),
 					...{
 						warnings: [
-							...donePassedWarnings(
-								strengthWarning,
-								verification,
-								command,
-							),
+							...donePassedWarnings(strengthWarning, verification, command),
 							...(checkNote.note ? [checkNote.note] : []),
 						],
 					},

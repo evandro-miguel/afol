@@ -1435,25 +1435,130 @@ export function declaredEvidenceCompletionNote(
 }
 
 const POSIX_BUILTINS_AND_KEYWORDS = new Set([
-	"if", "then", "else", "elif", "fi", "for", "while", "until", "do", "done",
-	"case", "esac", "in", "function", "select", "time", "coproc",
-	"cd", "echo", "exit", "export", "pwd", "readonly", "set", "shift", "test",
-	"umask", "wait", "eval", "exec", "trap", "type", "hash", "command",
-	"builtin", "local", "return", "break", "continue", "source", "declare",
-	"typeset", "let", "mapfile", "read", "printf", "unset", "shopt", "pushd",
-	"popd", "dirs", "jobs", "fg", "bg", "kill", "getopts", "true", "false",
-	"alias", "unalias", "enable", "help", "logout", "suspend", "ulimit",
-	"caller", "disown", "fc", "history", "compgen", "complete", "compopt",
-	".", ":", "[", "[[",
+	"if",
+	"then",
+	"else",
+	"elif",
+	"fi",
+	"for",
+	"while",
+	"until",
+	"do",
+	"done",
+	"case",
+	"esac",
+	"in",
+	"function",
+	"select",
+	"time",
+	"coproc",
+	"cd",
+	"echo",
+	"exit",
+	"export",
+	"pwd",
+	"readonly",
+	"set",
+	"shift",
+	"test",
+	"umask",
+	"wait",
+	"eval",
+	"exec",
+	"trap",
+	"type",
+	"hash",
+	"command",
+	"builtin",
+	"local",
+	"return",
+	"break",
+	"continue",
+	"source",
+	"declare",
+	"typeset",
+	"let",
+	"mapfile",
+	"read",
+	"printf",
+	"unset",
+	"shopt",
+	"pushd",
+	"popd",
+	"dirs",
+	"jobs",
+	"fg",
+	"bg",
+	"kill",
+	"getopts",
+	"true",
+	"false",
+	"alias",
+	"unalias",
+	"enable",
+	"help",
+	"logout",
+	"suspend",
+	"ulimit",
+	"caller",
+	"disown",
+	"fc",
+	"history",
+	"compgen",
+	"complete",
+	"compopt",
+	".",
+	":",
+	"[",
+	"[[",
 ]);
 
 // cmd.exe builtins — AFOL uses Node shell:true on win32, which is cmd.exe.
 const CMD_BUILTINS = new Set([
-	"assoc", "break", "call", "cd", "chdir", "cls", "color", "copy", "date",
-	"del", "dir", "echo", "endlocal", "erase", "exit", "for", "ftype", "goto",
-	"if", "md", "mkdir", "mklink", "move", "path", "pause", "popd", "prompt",
-	"pushd", "rd", "rem", "ren", "rename", "rmdir", "set", "setlocal", "shift",
-	"start", "time", "title", "type", "ver", "verify", "vol", "where",
+	"assoc",
+	"break",
+	"call",
+	"cd",
+	"chdir",
+	"cls",
+	"color",
+	"copy",
+	"date",
+	"del",
+	"dir",
+	"echo",
+	"endlocal",
+	"erase",
+	"exit",
+	"for",
+	"ftype",
+	"goto",
+	"if",
+	"md",
+	"mkdir",
+	"mklink",
+	"move",
+	"path",
+	"pause",
+	"popd",
+	"prompt",
+	"pushd",
+	"rd",
+	"rem",
+	"ren",
+	"rename",
+	"rmdir",
+	"set",
+	"setlocal",
+	"shift",
+	"start",
+	"time",
+	"title",
+	"type",
+	"ver",
+	"verify",
+	"vol",
+	"where",
 ]);
 
 function statIsFile(candidate: string): boolean {
@@ -1475,7 +1580,8 @@ function windowsPathLookup(
 	for (const dir of pathEnv.split(";")) {
 		if (!dir) continue;
 		if (hasExt) {
-			if (statIsFile(`${dir}\\${word}`) || statIsFile(`${dir}/${word}`)) return true;
+			if (statIsFile(`${dir}\\${word}`) || statIsFile(`${dir}/${word}`))
+				return true;
 			continue;
 		}
 		for (const ext of pathext) {
@@ -1492,7 +1598,10 @@ function windowsPathLookup(
 			for (const entry of readdirSync(dir)) {
 				const entryLower = entry.toLowerCase();
 				if (hasExt && entryLower === lower) return true;
-				if (!hasExt && pathext.some((ext) => entryLower === `${lower}${ext.toLowerCase()}`)) {
+				if (
+					!hasExt &&
+					pathext.some((ext) => entryLower === `${lower}${ext.toLowerCase()}`)
+				) {
 					return true;
 				}
 			}
@@ -1532,7 +1641,13 @@ export function unresolvableCommandWord(
 	const trimmed = command.trimStart();
 	if (trimmed.length === 0) return null;
 	const first = trimmed[0] ?? "";
-	if (first === "(" || first === "{" || first === "!" || first === '"' || first === "'") {
+	if (
+		first === "(" ||
+		first === "{" ||
+		first === "!" ||
+		first === '"' ||
+		first === "'"
+	) {
 		return null;
 	}
 	if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(trimmed)) return null;
@@ -1545,7 +1660,9 @@ export function unresolvableCommandWord(
 		if (hasSep) {
 			const normalized = word.replace(/\\/g, "/");
 			const full =
-				/^[A-Za-z]:[\\/]/.test(word) || word.startsWith("\\") || word.startsWith("/")
+				/^[A-Za-z]:[\\/]/.test(word) ||
+				word.startsWith("\\") ||
+				word.startsWith("/")
 					? normalized
 					: join(root, normalized);
 			try {

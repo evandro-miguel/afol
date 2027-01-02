@@ -1951,14 +1951,14 @@ export function recordEvidence(
 					}
 				: {}),
 			...(input.failureClass ? { failure_class: input.failureClass } : {}),
-		...(input.checkChangedInTask && input.checkChangedInTask.length > 0
-			? {
-					check_changed_in_task: input.checkChangedInTask.map((entry) => ({
-						path: entry.path,
-						kind: entry.kind,
-					})),
-				}
-			: {}),
+			...(input.checkChangedInTask && input.checkChangedInTask.length > 0
+				? {
+						check_changed_in_task: input.checkChangedInTask.map((entry) => ({
+							path: entry.path,
+							kind: entry.kind,
+						})),
+					}
+				: {}),
 		};
 		if (provenance === "observed" && input.exitCode === 0) {
 			const worktree = captureEvidenceWorktree(root);
@@ -1981,7 +1981,10 @@ export function recordEvidence(
 		if (input.signal) {
 			evidence.signal = input.signal;
 		}
-		if (typeof input.durationMs === "number" && evidence.duration_ms === undefined) {
+		if (
+			typeof input.durationMs === "number" &&
+			evidence.duration_ms === undefined
+		) {
 			evidence.duration_ms = input.durationMs;
 		}
 		if (completionPolicy === "artifact") {

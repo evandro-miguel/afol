@@ -74,9 +74,11 @@ const FILEISH_TOKEN = /^[^\s;&|<>(){}"']+$/;
 // The check itself means scripts and test files — not every data file a
 // check reads. `test -f notes.md` flagging the notes the agent just wrote
 // would be noise on nearly every task.
-const SCRIPT_OR_TEST_FILE = /\.(sh|bash|zsh|py|js|ts|mjs|cjs|rb|pl|ps1|cmd|bat)$/i;
+const SCRIPT_OR_TEST_FILE =
+	/\.(sh|bash|zsh|py|js|ts|mjs|cjs|rb|pl|ps1|cmd|bat)$/i;
 const TESTISH_PATH = /(^|\/|\\)(tests?|spec|scripts?|checks?)(\/|\\)/i;
-const TESTISH_NAME = /(test|spec|check|validate|verify)[^/\\]*\.[A-Za-z0-9]{1,6}$/i;
+const TESTISH_NAME =
+	/(test|spec|check|validate|verify)[^/\\]*\.[A-Za-z0-9]{1,6}$/i;
 
 function isCheckFile(token: string): boolean {
 	return (
@@ -111,9 +113,27 @@ function tokenToProjectFile(root: string, token: string): string | null {
 // is executed or interpreted as part of the check. A file merely named as
 // data (test -f app.ts, grep x notes.md) is the work product, not the check.
 const RUNNERS = new Set([
-	"sh", "bash", "zsh", "dash", "python", "python3", "pytest", "node", "bun",
-	"tsx", "ts-node", "deno", "ruby", "perl", "pwsh", "powershell", "cmd",
-	"php", "lua", "rscript", "julia",
+	"sh",
+	"bash",
+	"zsh",
+	"dash",
+	"python",
+	"python3",
+	"pytest",
+	"node",
+	"bun",
+	"tsx",
+	"ts-node",
+	"deno",
+	"ruby",
+	"perl",
+	"pwsh",
+	"powershell",
+	"cmd",
+	"php",
+	"lua",
+	"rscript",
+	"julia",
 ]);
 
 /** Project files the check executes or interprets. */
@@ -154,10 +174,14 @@ export function commandFileTokens(root: string, command: string): string[] {
 	return [...out];
 }
 
-const SCRIPT_REF = /(?:^|\s)(\.?\.?\/[\w./\\ -]+\.(?:py|js|ts|sh|rb|pl|ps1|cmd|bat)|[\w-]+\.(?:py|js|ts|sh|rb|pl|ps1|cmd|bat))/gm;
+const SCRIPT_REF =
+	/(?:^|\s)(\.?\.?\/[\w./\\ -]+\.(?:py|js|ts|sh|rb|pl|ps1|cmd|bat)|[\w-]+\.(?:py|js|ts|sh|rb|pl|ps1|cmd|bat))/gm;
 
 /** One level: project files a shell script itself names directly. */
-export function scriptReferencedFiles(root: string, scriptRelPath: string): string[] {
+export function scriptReferencedFiles(
+	root: string,
+	scriptRelPath: string,
+): string[] {
 	try {
 		const full = join(root, scriptRelPath);
 		const text = readFileSync(full, "utf8");
