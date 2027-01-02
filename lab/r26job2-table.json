@@ -1,21 +1,39 @@
 {
  "round": 26,
- "job2": {
+ "job2_final": {
+  "sha": "9097c59",
   "blind20": {
    "worked": 5,
    "marked_template": 11,
+   "accepted_initially": 4,
    "still_refused": 0,
    "no_next_command": 0,
-   "accepted_initially": 4,
-   "baseline_was": "1 worked/5 refused/10 missing"
+   "baseline": "1 worked / 5 refused / 10 missing at 3af79e1"
+  },
+  "frozen41": {
+   "worked": 5,
+   "named_next": 32,
+   "neither": 4,
+   "worse": 0
+  },
+  "frozen15": {
+   "worked": 8,
+   "named_next": 6,
+   "neither": 1,
+   "worse": 0
   },
   "driver": {
    "calls": 6,
    "failed": 2,
    "bytes": 1912,
-   "note": "driver blind-pastes the marked template; a reading agent saves the call"
+   "cap": 1928,
+   "note": "driver blind-pastes the marked template; a reading agent saves that call"
   },
-  "frozen41": "pending-final",
-  "new15": "pending-final"
+  "testci": {
+   "pass": 3092,
+   "fail": 0,
+   "skip": 5,
+   "exit": 0
+  }
  }
 }

@@ -1,0 +1,21 @@
+counts: {"accepted-initially": 4, "worked": 5, "marked-template": 11}
+  case 1: accepted-initially
+  case 2: accepted-initially
+  case 3: worked next_rc=0
+  case 4: worked next_rc=0
+  case 5: worked next_rc=0
+  case 6: accepted-initially
+  case 7: worked next_rc=0
+  case 8: worked next_rc=0
+  case 9: marked-template
+  case 10: accepted-initially
+  case 11: marked-template
+  case 12: marked-template
+  case 13: marked-template
+  case 14: marked-template
+  case 15: marked-template
+  case 16: marked-template
+  case 17: marked-template
+  case 18: marked-template
+  case 19: marked-template
+  case 20: marked-template
