@@ -6,7 +6,7 @@
  * and real open task ids of this project, never placeholders when the value
  * is known.
  */
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { resolveProjectPaths } from "../project/paths";
 import { sessionPaths } from "./session-reader";
@@ -48,7 +48,10 @@ function readPlanTitles(planPath: string): Map<string, string> {
 	for (const line of readFileSync(planPath, "utf8").split(/\r?\n/)) {
 		const match = line.match(/\b(T-\d{2,3})\b[:\s)–—-]+\s*(.+)$/);
 		if (match?.[1] && match[2]) {
-			const title = match[2].replace(/[[\]`*_]/g, "").trim().slice(0, 60);
+			const title = match[2]
+				.replace(/[[\]`*_]/g, "")
+				.trim()
+				.slice(0, 60);
 			if (title && !titles.has(match[1])) {
 				titles.set(match[1], title);
 			}
@@ -200,4 +203,27 @@ export function closestFlag(input: string, valid: readonly string[]): string {
 		}
 	}
 	return best;
+}
+
+/** All task rows of a session regardless of state, read-only. */
+export function listAllTaskRows(root: string, session: string): TaskRef[] {
+	if (!session) {
+		return [];
+	}
+	const paths = sessionPaths(root, session);
+	if (!existsSync(paths.taskPath)) {
+		return [];
+	}
+	const rows: TaskRef[] = [];
+	for (const line of readFileSync(paths.taskPath, "utf8").split(/\r?\n/)) {
+		const row = parseStateBoardTaskRow(line);
+		if (row) {
+			rows.push({
+				taskId: row.taskId,
+				title: row.notes ?? "",
+				state: row.state,
+			});
+		}
+	}
+	return rows;
 }

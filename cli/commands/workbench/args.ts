@@ -4,6 +4,7 @@ import { selectSingleOpenTask } from "../../services/workbench/lifecycle";
 import {
 	buildNextStepLines,
 	closestFlag,
+	listAllTaskRows,
 	listLiveSessions,
 	listStartedTasks,
 } from "../../services/workbench/next-step";
@@ -68,10 +69,9 @@ function resolveTaskWithGuidance(
 		command: commandName,
 		session: resolution.session,
 	});
-	throw new Error(
-		`Missing --task-id for ${commandName}.\n${lines.join("\n")}`,
-	);
+	throw new Error(`Missing --task-id for ${commandName}.\n${lines.join("\n")}`);
 }
+
 import { isNoopExecutionCommand } from "../../services/workbench/verify";
 import { type FlagDef, parseFlagSpec } from "../flag-spec";
 import type {
@@ -223,7 +223,9 @@ export function parseNewArgs(args: string[]): NewCommandArgs {
 		rest.push(arg);
 	}
 	if (!theme || theme === "--help" || theme === "-h") {
-		throw new Error("Missing theme for new workstream.");
+		throw new Error(
+			'Missing theme for new workstream.\nnext: afol new "<theme>" -t "T-01 <task>" --no-spec-required --reason "<why>"',
+		);
 	}
 	if (rest.length > 0) {
 		const close = closestFlag(rest[0] ?? "", [
@@ -314,7 +316,14 @@ export function parseCloseArgs(args: string[], root: string): CloseArgs {
 			i += 1;
 			continue;
 		}
-		throw new Error(`Unknown close argument: ${arg}`);
+		let closeHint = "";
+		try {
+			const resolved = resolveSessionDetailed(root, session, "close");
+			closeHint = `\nnext: afol close --session ${resolved.session}`;
+		} catch {
+			closeHint = "";
+		}
+		throw new Error(`Unknown close argument: ${arg}${closeHint}`);
 	}
 	if (reason.trim() && !allowNoReport && !carryOpen) {
 		throw new Error("Missing --allow-no-report for close reason.");
@@ -409,8 +418,7 @@ export function parseSessionTaskArgs(
 				command: commandName,
 				session: resolvedSession,
 			});
-			const message =
-				error instanceof Error ? error.message : String(error);
+			const message = error instanceof Error ? error.message : String(error);
 			throw new Error(`${message}\n${lines.join("\n")}`);
 		}
 	}
@@ -424,6 +432,18 @@ export function parseSessionTaskArgs(
 		);
 	}
 	const taskIds = parseTaskSelector(taskId);
+	if (taskIds.length === 1) {
+		const rows = listAllTaskRows(root, resolvedSession);
+		if (rows.length > 0 && !rows.some((row) => row.taskId === taskIds[0])) {
+			const lines = buildNextStepLines(root, {
+				command: commandName,
+				session: resolvedSession,
+			});
+			throw new Error(
+				`Task ${taskIds[0]} not found in session ${resolvedSession}.\n${lines.join("\n")}`,
+			);
+		}
+	}
 	return {
 		session: resolvedSession,
 		taskId: taskIds[0] ?? taskId,
@@ -438,6 +458,8 @@ export function parseSessionTaskArgs(
 export function parseEvidenceArgs(args: string[], root: string): EvidenceArgs {
 	let session = "";
 	let taskId = "";
+	let positionalCommand = "";
+	let positionalResult = "";
 	let command = "";
 	let result = "";
 	let artifact = "";
@@ -502,6 +524,20 @@ export function parseEvidenceArgs(args: string[], root: string): EvidenceArgs {
 			taskId = arg;
 			continue;
 		}
+		if (arg && !arg.startsWith("-") && taskId && !positionalCommand) {
+			positionalCommand = arg;
+			continue;
+		}
+		if (
+			arg &&
+			!arg.startsWith("-") &&
+			taskId &&
+			positionalCommand &&
+			!positionalResult
+		) {
+			positionalResult = arg;
+			continue;
+		}
 		const close = closestFlag(arg ?? "", [
 			"--json",
 			"--session",
@@ -518,6 +554,12 @@ export function parseEvidenceArgs(args: string[], root: string): EvidenceArgs {
 	}
 
 	const evidenceResolution = resolveSessionDetailed(root, session, "evidence");
+	if (positionalCommand) {
+		const esc = positionalCommand.replace(/(["\\$`])/g, "\\$1");
+		throw new Error(
+			`evidence does not take positional command text.\nnext: afol evidence --session ${evidenceResolution.session} --task-id ${taskId || "T-01"} --command "${esc}" --result "${positionalResult || "pass"}"`,
+		);
+	}
 	if (!taskId) {
 		taskId = resolveTaskWithGuidance(root, "evidence", evidenceResolution);
 	}
