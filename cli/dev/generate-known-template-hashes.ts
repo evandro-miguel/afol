@@ -131,7 +131,7 @@ export function mergePreservedHashes(
 export function serializeKnownTemplateHashes(
 	data: Record<string, Record<string, string>>,
 ): string {
-	return `${JSON.stringify({ version: 1, paths: data }, null, 2)}\n`;
+	return `${JSON.stringify({ version: 1, paths: data }, null, "\t")}\n`;
 }
 
 if (import.meta.main) {
