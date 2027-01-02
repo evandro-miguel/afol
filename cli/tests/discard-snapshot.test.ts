@@ -22,6 +22,14 @@ function runKernel(cwd: string, args: string[]): ReturnType<typeof spawnSync> {
 	});
 }
 
+const GIT_ENV = {
+	...process.env,
+	GIT_AUTHOR_NAME: "test",
+	GIT_AUTHOR_EMAIL: "t@t",
+	GIT_COMMITTER_NAME: "test",
+	GIT_COMMITTER_EMAIL: "t@t",
+};
+
 function writeProjectContract(root: string): void {
 	mkdirSync(join(root, ".agents"), { recursive: true });
 	writeFileSync(
@@ -55,9 +63,9 @@ function setup(name: string): string {
 	const root = mkdtempSync(join(tmpdir(), `ds-${name}-`));
 	writeProjectContract(root);
 	writeFileSync(join(root, "notes.md"), "original content", "utf8");
-	spawnSync("git", ["init", "-q", "."], { cwd: root });
-	spawnSync("git", ["add", "-A"], { cwd: root });
-	spawnSync("git", ["commit", "-q", "-m", "init"], { cwd: root });
+	spawnSync("git", ["init", "-q", "."], { cwd: root, env: GIT_ENV });
+	spawnSync("git", ["add", "-A"], { cwd: root, env: GIT_ENV });
+	spawnSync("git", ["commit", "-q", "-m", "init"], { cwd: root, env: GIT_ENV });
 	return root;
 }
 
@@ -135,6 +143,7 @@ describe("discard snapshot: the five tester holes", () => {
 		emptySession(root);
 		spawnSync("git", ["commit", "-q", "--allow-empty", "-m", "empty"], {
 			cwd: root,
+			env: GIT_ENV,
 		});
 		const result = tryDiscard(root);
 		expect(result.status).not.toBe(0);
