@@ -138,7 +138,7 @@ describe("operator UX journeys", () => {
 			]);
 			expect(prematureDone.status).toBe(2);
 			expect(prematureDone.stdout as string).toContain(
-				"authorization must be observed with exit_code 0",
+				"requires passed evidence observed with exit_code 0",
 			);
 
 			const doneProc = runKernel(root, [

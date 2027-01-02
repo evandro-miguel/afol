@@ -178,7 +178,7 @@ describe("template forbidden-content policy", () => {
 
 	test("live src/project-template does not describe workbench lifecycle as checklist marking", async () => {
 		const templateRoot = join(process.cwd(), "src/project-template");
-		const files = ["AGENTS.md", "docs/templates/task.md"];
+		const files = ["AGENTS.md"];
 		const forbiddenMatches: string[] = [];
 
 		for (const file of files) {

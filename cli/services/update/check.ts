@@ -81,6 +81,7 @@ export type UpdateOperation =
 	  })
 	| (UpdateDiffOperation & {
 			kind: "conflict";
+			keyConflicts?: ManagedJsonKeyConflict[];
 	  })
 	| (UpdateDiffOperation & {
 			kind: "create";
@@ -271,6 +272,7 @@ function collectCurrentManifestEntries(
 	currentManifest: RawManifest | null,
 	currentLock: RawManifest | null,
 	targetPaths: UpdateFilePath[],
+	sourceManifest: RawManifest | null = null,
 ): Record<string, BootstrapManifestEntry> {
 	const manifest: Record<string, BootstrapManifestEntry> = {};
 	const templatePathSet = new Set(targetPaths);
@@ -295,6 +297,7 @@ function collectCurrentManifestEntries(
 			manifest[resolvedPath] = {
 				owner: manifest[resolvedPath]?.owner ?? "managed",
 				hash,
+				managedHash: hash,
 			};
 		}
 	};
@@ -303,11 +306,57 @@ function collectCurrentManifestEntries(
 	assignManagedHashes(currentLock);
 
 	const ownership = currentManifest?.ownership;
+	const sourceGenerated =
+		sourceManifest?.ownership &&
+		typeof sourceManifest.ownership === "object" &&
+		!Array.isArray(sourceManifest.ownership)
+			? (sourceManifest.ownership as Record<string, unknown>).generated
+			: null;
 	if (!ownership || typeof ownership !== "object" || Array.isArray(ownership)) {
-		return manifest;
+		if (!Array.isArray(sourceGenerated)) {
+			return manifest;
+		}
+	}
+	// Paths the incoming template declares generated are generated even when
+	// the old project manifest does not list them yet: AFOL rewrites them on
+	// every upgrade, so owner text there must hit the generated conflict (move
+	// aside or delete), never a keep-resolution whose mark the next upgrade
+	// would refuse.
+	const effectiveOwnership: Record<string, unknown> = {
+		...(ownership && typeof ownership === "object" && !Array.isArray(ownership)
+			? (ownership as Record<string, unknown>)
+			: {}),
+	};
+	if (Array.isArray(sourceGenerated)) {
+		const currentGenerated = effectiveOwnership.generated;
+		const merged = [
+			...(Array.isArray(currentGenerated) ? currentGenerated : []),
+			...sourceGenerated,
+		];
+		effectiveOwnership.generated = [...new Set(merged)];
 	}
 
-	for (const [ownerName, rawPaths] of Object.entries(ownership)) {
+	const ownershipMatches = (ownerName: string): Record<string, true> => {
+		const matched: Record<string, true> = {};
+		const rawPaths = effectiveOwnership[ownerName];
+		if (!Array.isArray(rawPaths)) return matched;
+		for (const rawPath of rawPaths) {
+			if (typeof rawPath !== "string") continue;
+			const patterns = manifestTemplatePatterns(rawPath);
+			for (const templatePath of targetPaths) {
+				if (
+					patterns.some((pattern) => isTemplatePathMatch(pattern, templatePath))
+				) {
+					matched[templatePath] = true;
+				}
+			}
+		}
+		return matched;
+	};
+	const generatedMatched = ownershipMatches("generated");
+	const projectOwnedMatched = ownershipMatches("project-owned");
+
+	for (const [ownerName, rawPaths] of Object.entries(effectiveOwnership)) {
 		if (!isManagedOwnership(ownerName) || !Array.isArray(rawPaths)) {
 			continue;
 		}
@@ -315,10 +364,6 @@ function collectCurrentManifestEntries(
 			if (typeof rawPath !== "string") {
 				continue;
 			}
-			const exactOwnershipPath = resolveManifestTemplatePath(
-				rawPath,
-				templatePathSet,
-			);
 			const patterns = manifestTemplatePatterns(rawPath);
 			for (const templatePath of targetPaths) {
 				if (
@@ -328,17 +373,36 @@ function collectCurrentManifestEntries(
 				) {
 					continue;
 				}
-				if (
-					manifest[templatePath]?.hash &&
-					(ownerName === "managed" || exactOwnershipPath !== templatePath)
-				) {
+				if (manifest[templatePath]?.hash && ownerName === "managed") {
 					continue;
 				}
-				manifest[templatePath] =
-					ownerName === "managed"
-						? { ...manifest[templatePath], owner: ownerName }
-						: { owner: ownerName };
+				// Exactness is the best match for this owner, not the last one
+				// scanned: when both an exact entry and a folder entry cover the
+				// same path, the exact entry is the owner's own decision and
+				// wins regardless of array order (a folder entry must not shadow
+				// it, or exact-marked deletions would come back).
+				const exactOwnership =
+					patterns.includes(templatePath) ||
+					(manifest[templatePath]?.owner === ownerName &&
+						manifest[templatePath]?.exactOwnership === true);
+				// Keep any managed_hashes registration on the entry regardless
+				// of the ownership outcome: it is AFOL's record of the bytes it
+				// wrote itself, and the planner uses it to tell untouched
+				// machinery (safe to update) apart from owner text.
+				manifest[templatePath] = {
+					...manifest[templatePath],
+					owner: ownerName,
+					exactOwnership,
+				};
 			}
+		}
+	}
+
+	for (const templatePath of targetPaths) {
+		if (generatedMatched[templatePath] && projectOwnedMatched[templatePath]) {
+			// Generated paths are rebuilt by AFOL and can never be kept; the
+			// mark is refused as a conflict instead of accepted and overwritten.
+			manifest[templatePath] = { owner: "conflict" };
 		}
 	}
 
@@ -544,11 +608,262 @@ function hasUnsafeManifestEdits(
 	return false;
 }
 
-function safeManagedContent(
+/**
+ * Top-level keys AFOL owns in `.agents/manifest.json`: they always receive
+ * the incoming template value. `ownership` and `managed_hashes` are not in
+ * this list because they merge entry by entry instead of replacing.
+ */
+export const AFOL_OWNED_MANIFEST_KEYS: readonly string[] = [
+	"version",
+	"kernel",
+	"commands",
+	"command_stability",
+	"allowed_payload",
+	"optional",
+	"managed_hashes",
+];
+
+/**
+ * Top-level keys AFOL owns in `.agents/lock.json`. `revision` is not in this
+ * list: it changes with every upgrade by definition, so it merges silently.
+ * `project` is the project's own identity and is never AFOL-owned.
+ */
+export const AFOL_OWNED_LOCK_KEYS: readonly string[] = [
+	"schema_version",
+	"locked",
+];
+
+import knownLegacyValuesJson from "./known-legacy-managed-values.json";
+
+/** Canonical JSON: object keys sorted recursively, so equal values hash equal. */
+export function canonicalJson(value: unknown): string {
+	if (Array.isArray(value)) {
+		return `[${value.map((entry) => canonicalJson(entry)).join(",")}]`;
+	}
+	if (value !== null && typeof value === "object") {
+		const entries = Object.entries(value as Record<string, unknown>).sort(
+			([a], [b]) => (a < b ? -1 : a > b ? 1 : 0),
+		);
+		return `{${entries
+			.map(([key, entry]) => `${JSON.stringify(key)}:${canonicalJson(entry)}`)
+			.join(",")}}`;
+	}
+	return JSON.stringify(value) ?? "null";
+}
+
+function canonicalValueHash(value: unknown): string {
+	return createHash("sha256")
+		.update(canonicalJson(value), "utf8")
+		.digest("hex");
+}
+
+const KNOWN_LEGACY_MANAGED_VALUES = (
+	knownLegacyValuesJson as {
+		paths: Record<string, Record<string, string[]>>;
+	}
+).paths;
+
+/**
+ * True when the value appears in some historical template version of the
+ * file: pure version drift, never owner text. Owner-invented values are not
+ * in the list, because the generator only ever records template contents.
+ */
+export function isKnownLegacyManagedValue(
+	path: ".agents/manifest.json" | ".agents/lock.json",
+	key: string,
+	value: unknown,
+): boolean {
+	const hashes = KNOWN_LEGACY_MANAGED_VALUES[path]?.[key];
+	if (!hashes) {
+		return false;
+	}
+	return hashes.includes(canonicalValueHash(value));
+}
+
+export type ManagedJsonKeyConflict = {
+	key: string;
+	ownerValue: unknown;
+	newValue: unknown;
+};
+
+export type ManagedJsonMerge = {
+	merged: string;
+	keyConflicts: ManagedJsonKeyConflict[];
+	invalidJson: boolean;
+};
+
+function readJsonObject(text: string): RawManifest | null {
+	try {
+		const value = JSON.parse(text) as unknown;
+		if (value === null || typeof value !== "object" || Array.isArray(value)) {
+			return null;
+		}
+		return value as RawManifest;
+	} catch {
+		return null;
+	}
+}
+
+function deepCopy<T>(value: T): T {
+	return value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T);
+}
+
+/**
+ * Key-by-key merge of `.agents/manifest.json` or `.agents/lock.json`. Every
+ * owner key survives exactly as it is; only AFOL-owned keys receive the new
+ * template value, and an owner-invented value for one of those keys is
+ * reported as one conflict per key — never the whole file.
+ */
+export function mergeManagedJson(
+	path: ".agents/manifest.json" | ".agents/lock.json",
+	currentText: string,
+	sourceText: string,
+): ManagedJsonMerge {
+	const source = readJsonObject(sourceText);
+	const current = readJsonObject(currentText);
+	if (!current) {
+		return { merged: sourceText, keyConflicts: [], invalidJson: true };
+	}
+	if (!source) {
+		return { merged: sourceText, keyConflicts: [], invalidJson: false };
+	}
+	const merged: RawManifest = deepCopy(current);
+	const keyConflicts: ManagedJsonKeyConflict[] = [];
+	const ownedKeys =
+		path === ".agents/manifest.json"
+			? AFOL_OWNED_MANIFEST_KEYS
+			: AFOL_OWNED_LOCK_KEYS;
+
+	for (const key of Object.keys(source)) {
+		if (key === "ownership" && path === ".agents/manifest.json") {
+			// Union per owner type: template entries plus the owner's entries.
+			const sourceOwnership = isObject(source[key])
+				? (source[key] as RawManifest)
+				: {};
+			const currentOwnership = isObject(merged[key])
+				? (merged[key] as RawManifest)
+				: {};
+			const out: RawManifest = { ...currentOwnership };
+			for (const [ownerType, sourceEntries] of Object.entries(
+				sourceOwnership,
+			)) {
+				const currentEntries = Array.isArray(out[ownerType])
+					? (out[ownerType] as unknown[])
+					: [];
+				const additions = Array.isArray(sourceEntries)
+					? sourceEntries.filter((entry) => !currentEntries.includes(entry))
+					: [];
+				out[ownerType] = [...currentEntries, ...additions];
+			}
+			merged[key] = out;
+			continue;
+		}
+		if (key === "managed_hashes") {
+			// AFOL's own bookkeeping merges per entry; the incoming template wins
+			// entries it knows and the owner's extra entries survive.
+			const sourceHashes = isObject(source[key])
+				? (source[key] as RawManifest)
+				: {};
+			const currentHashes = isObject(merged[key])
+				? (merged[key] as RawManifest)
+				: {};
+			merged[key] = { ...currentHashes, ...sourceHashes };
+			continue;
+		}
+		if (key === "project" && path === ".agents/lock.json") {
+			continue;
+		}
+		if (key === "revision" && path === ".agents/lock.json") {
+			merged[key] = deepCopy(source[key]);
+			continue;
+		}
+		const isOwned = ownedKeys.includes(key) || !(key in current);
+		if (!isOwned) {
+			continue;
+		}
+		if (
+			key in current &&
+			!isDeepStrictEqual(current[key], source[key]) &&
+			ownedKeys.includes(key) &&
+			!isKnownLegacyManagedValue(path, key, current[key])
+		) {
+			keyConflicts.push({
+				key,
+				ownerValue: deepCopy(current[key]),
+				newValue: deepCopy(source[key]),
+			});
+		}
+		merged[key] = deepCopy(source[key]);
+	}
+	return {
+		merged: `${JSON.stringify(merged, null, 2)}\n`,
+		keyConflicts,
+		invalidJson: false,
+	};
+}
+
+export function safeManagedContent(
 	path: UpdateFilePath,
 	currentText: string,
 	sourceText: string,
 ): string {
+	if (path === ".agents/manifest.json") {
+		let source: RawManifest | null = null;
+		let current: RawManifest | null = null;
+		try {
+			source = JSON.parse(sourceText) as RawManifest;
+		} catch {
+			return sourceText;
+		}
+		try {
+			current = JSON.parse(currentText) as RawManifest;
+		} catch {
+			return sourceText;
+		}
+		if (
+			!source ||
+			typeof source !== "object" ||
+			Array.isArray(source) ||
+			!current ||
+			typeof current !== "object" ||
+			Array.isArray(current)
+		) {
+			return sourceText;
+		}
+		// Carry over the owner's project-owned additions that name template
+		// paths; nothing else from the old manifest survives the write.
+		const templatePaths = new Set(Object.keys(DEFAULT_TEMPLATE_FILES));
+		const sourceOwnership = isObject(source.ownership) ? source.ownership : {};
+		const currentOwnership = isObject(current.ownership)
+			? current.ownership
+			: {};
+		const sourceOwned = Array.isArray(sourceOwnership["project-owned"])
+			? (sourceOwnership["project-owned"] as unknown[])
+			: [];
+		const currentOwned = Array.isArray(currentOwnership["project-owned"])
+			? (currentOwnership["project-owned"] as unknown[])
+			: [];
+		const carried = currentOwned.filter(
+			(entry): entry is string =>
+				typeof entry === "string" &&
+				!sourceOwned.includes(entry) &&
+				manifestTemplatePatterns(entry).some((pattern) =>
+					[...templatePaths].some((templatePath) =>
+						isTemplatePathMatch(pattern, templatePath),
+					),
+				),
+		);
+		if (carried.length > 0) {
+			if (!isObject(source.ownership)) source.ownership = {};
+			const ownershipOut = source.ownership as Record<string, unknown>;
+			const base = Array.isArray(ownershipOut["project-owned"])
+				? (ownershipOut["project-owned"] as unknown[])
+				: [];
+			ownershipOut["project-owned"] = [...base, ...carried];
+		}
+		return `${JSON.stringify(source, null, 2)}
+`;
+	}
 	if (path === ".agents/lock.json") {
 		let source: RawManifest | null = null;
 		let current: RawManifest | null = null;
@@ -686,6 +1001,7 @@ function planUpdateOperations(
 		currentManifest,
 		currentLock,
 		updateTargets,
+		readJsonText(sourceManifestContent),
 	);
 
 	const entries = [
@@ -759,6 +1075,67 @@ function planUpdateOperations(
 					entry.currentContent === entry.sourceContent
 						? "same-content"
 						: "same-revision",
+			});
+			continue;
+		}
+
+		if (
+			entry.path === ".agents/manifest.json" ||
+			entry.path === ".agents/lock.json"
+		) {
+			// AFOL merges these two files itself, key by key: every owner key
+			// survives exactly, AFOL-owned keys receive the new value, and an
+			// owner-invented value for an AFOL-owned key is one conflict per
+			// key — never the whole file.
+			const merge = mergeManagedJson(
+				entry.path,
+				entry.currentContent,
+				entry.sourceContent,
+			);
+			if (merge.invalidJson) {
+				operations.push({
+					kind: "conflict",
+					path: entry.path,
+					owner: "conflict",
+					reason:
+						entry.path === ".agents/manifest.json"
+							? "manifest-invalid-json"
+							: "lock-invalid-json",
+					diff: buildPatch(
+						entry.path,
+						entry.currentContent,
+						entry.sourceContent,
+					),
+				});
+				continue;
+			}
+			if (merge.keyConflicts.length > 0) {
+				operations.push({
+					kind: "conflict",
+					path: entry.path,
+					owner: "conflict",
+					reason: "json-keys-owner-edited",
+					keyConflicts: merge.keyConflicts,
+					diff: buildPatch(entry.path, entry.currentContent, merge.merged),
+				});
+				continue;
+			}
+			if (merge.merged === entry.currentContent) {
+				operations.push({
+					kind: "skip-identical",
+					path: entry.path,
+					owner,
+					reason: "same-content",
+				});
+				continue;
+			}
+			operations.push({
+				kind: "update-managed",
+				path: entry.path,
+				owner,
+				reason: entry.managedReason,
+				nextContent: merge.merged,
+				diff: buildPatch(entry.path, entry.currentContent, merge.merged),
 			});
 			continue;
 		}
@@ -1031,6 +1408,34 @@ export function checkTemplateUpdate(
 	const sourceLock = readJsonText(sourceLockContent);
 	const sourceManifest = readJsonText(sourceManifestContent);
 
+	const generatedOverlapPaths = new Set<string>();
+	const ownershipRaw = currentManifest?.ownership;
+	if (isObject(ownershipRaw)) {
+		const generatedRaw = ownershipRaw.generated;
+		const projectOwnedRaw = ownershipRaw["project-owned"];
+		if (Array.isArray(generatedRaw) && Array.isArray(projectOwnedRaw)) {
+			for (const templatePath of updateTargets) {
+				const generatedHit = generatedRaw.some(
+					(entry) =>
+						typeof entry === "string" &&
+						manifestTemplatePatterns(entry).some((pattern) =>
+							isTemplatePathMatch(pattern, templatePath),
+						),
+				);
+				const projectOwnedHit = projectOwnedRaw.some(
+					(entry) =>
+						typeof entry === "string" &&
+						manifestTemplatePatterns(entry).some((pattern) =>
+							isTemplatePathMatch(pattern, templatePath),
+						),
+				);
+				if (generatedHit && projectOwnedHit) {
+					generatedOverlapPaths.add(templatePath);
+				}
+			}
+		}
+	}
+
 	const operations = planUpdateOperations(
 		currentManifest,
 		currentLock,
@@ -1041,6 +1446,14 @@ export function checkTemplateUpdate(
 	)
 		.concat(collectRemovedTemplateOperations(projectRoot, removedPaths))
 		.concat(planCompletionLockGitignore(projectRoot));
+	for (const operation of operations) {
+		if (
+			operation.kind === "conflict" &&
+			generatedOverlapPaths.has(operation.path)
+		) {
+			operation.reason = "project-owned-mark-on-generated-path";
+		}
+	}
 
 	const hasSource = updateTargets.length > 0;
 	const currentRevision = revisionOf(currentLock);
@@ -1073,6 +1486,7 @@ export function checkTemplateUpdate(
 
 type FormatUpdateCheckOptions = {
 	verbose?: boolean;
+	projectRoot?: string;
 };
 
 function operationSummary(result: UpdateCheckResult): {
@@ -1146,7 +1560,6 @@ export function formatUpdateCheck(
 	options: FormatUpdateCheckOptions = {},
 ): string {
 	const preserveOnly =
-		mode === "apply" &&
 		result.operations.some(
 			(operation) => operation.kind === "preserve-project-owned",
 		) &&
@@ -1244,6 +1657,126 @@ export function formatUpdateCheck(
 		const remaining = operations.length - visibleOperations.length;
 		if (remaining > 0) {
 			lines.push(`... ${remaining} more`);
+		}
+	}
+
+	if (mode === "apply") {
+		const conflictOperations = result.operations.filter(
+			(operation) => operation.kind === "conflict",
+		);
+		const conflictCount = conflictOperations.length;
+		if (conflictCount > 0) {
+			const _conflictReasons = new Map(
+				conflictOperations.map(
+					(operation) => [operation.path, operation.reason] as const,
+				),
+			);
+			const invalidJson = conflictOperations.some(
+				(operation) =>
+					operation.reason === "manifest-invalid-json" ||
+					operation.reason === "lock-invalid-json",
+			);
+			lines.push(
+				"next step: nothing was written. One line per conflict below; the pasteable block at the end resolves everything it can. Then rerun afol update apply.",
+			);
+			const movesAside: string[] = [];
+			const ownershipAdditions: string[] = [];
+			const ownershipRemovals: string[] = [];
+			const keyDrops = new Set<string>();
+			for (const operation of conflictOperations) {
+				const path = operation.path;
+				if (
+					operation.reason === "manifest-invalid-json" ||
+					operation.reason === "lock-invalid-json"
+				) {
+					lines.push(
+						`conflict-fix ${path}: the file is not valid JSON. Fix it by hand — nothing was written.`,
+					);
+					continue;
+				}
+				if (operation.reason === "json-keys-owner-edited") {
+					for (const keyConflict of operation.keyConflicts ?? []) {
+						keyDrops.add(keyConflict.key);
+						lines.push(
+							`conflict-fix ${path} key "${keyConflict.key}": your value ${JSON.stringify(keyConflict.ownerValue)} — AFOL owns this key; the new value is ${JSON.stringify(keyConflict.newValue)}. The block below accepts it; edit the file yourself to keep a different outcome.`,
+						);
+					}
+					continue;
+				}
+				if (operation.reason === "project-owned-mark-on-generated-path") {
+					ownershipRemovals.push(path);
+					lines.push(
+						`conflict-fix ${path}: this path is generated by AFOL and cannot be kept: the block below removes it from ownership.project-owned; AFOL rebuilds it from the template.`,
+					);
+					continue;
+				}
+				if (operation.reason === "generated-unrecognized-content") {
+					movesAside.push(path);
+					lines.push(
+						`conflict-fix ${path}: generated by AFOL, but it holds text AFOL does not recognise. The block below moves your text aside to ${path}.owner-copy — or take the template instead: delete the file yourself before pasting.`,
+					);
+					continue;
+				}
+				if (path !== ".agents/manifest.json" && path !== ".agents/lock.json") {
+					ownershipAdditions.push(path);
+					lines.push(
+						`conflict-fix ${path}: edited and unmarked. The block below marks it project-owned (cost: no later AFOL fixes) — or take the template instead: delete the file yourself before pasting.`,
+					);
+					continue;
+				}
+				lines.push(`conflict-fix ${path}: see the lines above.`);
+			}
+			if (!invalidJson && options.projectRoot) {
+				// One self-contained python program does everything: it starts by
+				// going to the project root, so it pastes correctly from any
+				// folder, and it is the only command the owner needs.
+				const pythonList = (items: string[]): string =>
+					`[${items.map((item) => `"${item}"`).join(",")}]`;
+				const steps: string[] = [
+					"import json,os,shutil",
+					`os.chdir("${options.projectRoot}")`,
+				];
+				if (movesAside.length > 0) {
+					steps.push(
+						`[(shutil.move(x,x+".owner-copy") if os.path.exists(x) else None) for x in ${pythonList(movesAside)}]`,
+					);
+				}
+				const needsManifest =
+					ownershipAdditions.length > 0 ||
+					ownershipRemovals.length > 0 ||
+					keyDrops.size > 0;
+				if (needsManifest) {
+					steps.push('p=".agents/manifest.json"');
+					steps.push("m=json.load(open(p)) if os.path.exists(p) else {}");
+					if (ownershipAdditions.length > 0 || ownershipRemovals.length > 0) {
+						steps.push(
+							'o=m.setdefault("ownership",{}).setdefault("project-owned",[])',
+						);
+					}
+					if (ownershipAdditions.length > 0) {
+						steps.push(
+							`[o.append(x) for x in ${pythonList(ownershipAdditions)} if x not in o]`,
+						);
+					}
+					if (ownershipRemovals.length > 0) {
+						steps.push(
+							`[o.remove(x) for x in ${pythonList(ownershipRemovals)} if x in o]`,
+						);
+					}
+					if (keyDrops.size > 0) {
+						steps.push(
+							`[m.pop(k,None) for k in ${pythonList([...keyDrops].sort())}]`,
+						);
+					}
+					steps.push('json.dump(m,open(p,"w"),indent=2)');
+					steps.push('open(p,"a").write("\\n")');
+				}
+				lines.push(
+					"to resolve, paste this whole block once — it is one command — then rerun afol update apply:",
+				);
+				lines.push(`cd '${options.projectRoot}'`);
+				lines.push(`python3 -c '${steps.join(";")}'`);
+			}
 		}
 	}
 

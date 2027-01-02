@@ -4,6 +4,7 @@ import type { BoundedSourceLimits } from "../io/safe-source";
 import { resolveProjectPaths } from "../project/paths";
 import {
 	appendEventLedgerRecord,
+	type DurableJsonlIo,
 	EventLedgerValidationError,
 	inspectEventLedgerText,
 	readEventLedgerRecords,
@@ -103,6 +104,7 @@ export function appendTelemetryEvent(
 	root: string,
 	event: Omit<TelemetryEvent, "id" | "ts" | "source" | "schema_version">,
 	deferredRecords?: Record<string, unknown>[],
+	ledgerIo: DurableJsonlIo = {},
 ): TelemetryEvent {
 	const now = new Date();
 	const fullEvent: TelemetryEvent = {
@@ -116,7 +118,7 @@ export function appendTelemetryEvent(
 	if (deferredRecords) {
 		deferredRecords.push(fullEvent as unknown as Record<string, unknown>);
 	} else {
-		appendEventLedgerRecord(root, fullEvent);
+		appendEventLedgerRecord(root, fullEvent, ledgerIo);
 	}
 	return fullEvent;
 }

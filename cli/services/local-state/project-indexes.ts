@@ -12,6 +12,7 @@ import { listRules, type RuleEntry } from "../catalog/rules";
 import { listSkills, type SkillEntry } from "../catalog/skills";
 import { atomicWriteText } from "../io/atomic";
 import { resolveProjectPaths } from "../project/paths";
+import { withLocalStateRebuildHint } from "./rebuild-hint";
 
 type ValidationResult = {
 	ok: boolean;
@@ -494,12 +495,22 @@ function validateSnapshot<T extends LocalIndexMeta>(
 	sourceLatest: number,
 ): ValidationResult {
 	if (!snapshot || !isIsoDate(snapshot.generated_at)) {
-		return { ok: false, message: `invalid ${kind} snapshot: ${indexPath}` };
+		return {
+			ok: false,
+			message: withLocalStateRebuildHint(
+				`invalid ${kind} snapshot: ${indexPath}`,
+			),
+		};
 	}
 
 	const generatedAt = Date.parse(snapshot.generated_at);
 	if (generatedAt + FRESHNESS_CLOCK_SKEW_MS < sourceLatest) {
-		return { ok: false, message: `stale ${kind} snapshot: ${indexPath}` };
+		return {
+			ok: false,
+			message: withLocalStateRebuildHint(
+				`stale ${kind} snapshot: ${indexPath}`,
+			),
+		};
 	}
 
 	return { ok: true, message: `ok ${kind} snapshot: ${indexPath}` };
@@ -538,7 +549,9 @@ export function validateRulesIndex(root: string): ValidationResult {
 	if (!existsSync(indexPath)) {
 		return {
 			ok: false,
-			message: `missing rules index snapshot: ${indexPath}; run afol local-state rebuild`,
+			message: withLocalStateRebuildHint(
+				`missing rules index snapshot: ${indexPath}`,
+			),
 		};
 	}
 
@@ -558,7 +571,12 @@ export function validateRulesIndex(root: string): ValidationResult {
 				typeof entry.touched_at !== "string",
 		)
 	) {
-		return { ok: false, message: `invalid rules index snapshot: ${indexPath}` };
+		return {
+			ok: false,
+			message: withLocalStateRebuildHint(
+				`invalid rules index snapshot: ${indexPath}`,
+			),
+		};
 	}
 
 	return validateSnapshot(
@@ -599,7 +617,9 @@ export function validateSkillsIndex(root: string): ValidationResult {
 	if (!existsSync(indexPath)) {
 		return {
 			ok: false,
-			message: `missing skills index snapshot: ${indexPath}; run afol local-state rebuild`,
+			message: withLocalStateRebuildHint(
+				`missing skills index snapshot: ${indexPath}`,
+			),
 		};
 	}
 
@@ -618,7 +638,9 @@ export function validateSkillsIndex(root: string): ValidationResult {
 	) {
 		return {
 			ok: false,
-			message: `invalid skills index snapshot: ${indexPath}`,
+			message: withLocalStateRebuildHint(
+				`invalid skills index snapshot: ${indexPath}`,
+			),
 		};
 	}
 
@@ -668,7 +690,9 @@ export function validateSpecsIndex(root: string): ValidationResult {
 	if (!existsSync(indexPath)) {
 		return {
 			ok: false,
-			message: `missing specs index snapshot: ${indexPath}; run afol local-state rebuild`,
+			message: withLocalStateRebuildHint(
+				`missing specs index snapshot: ${indexPath}`,
+			),
 		};
 	}
 
@@ -685,7 +709,12 @@ export function validateSpecsIndex(root: string): ValidationResult {
 				typeof entry.touched_at !== "string",
 		)
 	) {
-		return { ok: false, message: `invalid specs index snapshot: ${indexPath}` };
+		return {
+			ok: false,
+			message: withLocalStateRebuildHint(
+				`invalid specs index snapshot: ${indexPath}`,
+			),
+		};
 	}
 
 	return validateSnapshot(
@@ -728,7 +757,9 @@ export function validateFilesIndex(root: string): ValidationResult {
 	if (!existsSync(indexPath)) {
 		return {
 			ok: false,
-			message: `missing files index snapshot: ${indexPath}; run afol local-state rebuild`,
+			message: withLocalStateRebuildHint(
+				`missing files index snapshot: ${indexPath}`,
+			),
 		};
 	}
 
@@ -745,7 +776,12 @@ export function validateFilesIndex(root: string): ValidationResult {
 				typeof entry.bytes !== "number",
 		)
 	) {
-		return { ok: false, message: `invalid files index snapshot: ${indexPath}` };
+		return {
+			ok: false,
+			message: withLocalStateRebuildHint(
+				`invalid files index snapshot: ${indexPath}`,
+			),
+		};
 	}
 
 	return validateSnapshot(

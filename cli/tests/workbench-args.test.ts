@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import {
 	parseCloseArgs,
 	parseDoneArgs,
@@ -316,6 +317,111 @@ describe("parseDoneArgs", () => {
 		expect(parsed.verifications).toEqual([
 			{ mode: "argv", executable: "bun", args: ["run", "typecheck"] },
 			{ mode: "argv", executable: "bun", args: ["test"] },
+		]);
+	});
+
+	test.each([
+		["&&", "true && false"],
+		["||", "true || false"],
+		["|", "printf x | cat"],
+		[";", "true; false"],
+		[">", "printf x > out"],
+		["<", "cat < input"],
+	])("rejects unquoted shell operator %s in --test", (operator, command) => {
+		expect(() =>
+			parseDoneArgs(
+				["--session", "260530_2256_cli-native", "T-01", "--test", command],
+				process.cwd(),
+			),
+		).toThrow(`unquoted shell operator '${operator}'`);
+	});
+
+	test("rejects frozen synthetic regression shapes from real argv failures", () => {
+		const fixture = JSON.parse(
+			readFileSync(
+				new URL(
+					"./fixtures/done-shell-operator-regressions.json",
+					import.meta.url,
+				),
+				"utf8",
+			),
+		) as {
+			cases: Array<{ id: string; command: string; expected_refusal: string }>;
+		};
+		expect(fixture.cases.map((entry) => entry.id)).toEqual([
+			"synthetic-export-chain",
+			"synthetic-cd-chain",
+			"synthetic-two-step-false-pass",
+		]);
+		for (const entry of fixture.cases) {
+			expect(() =>
+				parseDoneArgs(
+					[
+						"--session",
+						"260530_2256_cli-native",
+						"T-01",
+						"--test",
+						entry.command,
+					],
+					process.cwd(),
+				),
+			).toThrow(entry.expected_refusal);
+		}
+	});
+
+	test.each(["cd", "export", "source"])(
+		"rejects shell builtin %s at the start of --test",
+		(builtin) => {
+			expect(() =>
+				parseDoneArgs(
+					[
+						"--session",
+						"260530_2256_cli-native",
+						"T-01",
+						"--test",
+						`${builtin} value`,
+					],
+					process.cwd(),
+				),
+			).toThrow(`shell builtin '${builtin}'`);
+		},
+	);
+
+	test("allows quoted or escaped shell operators as argv content", () => {
+		for (const command of [
+			"python3 -c 'print(1 | 2)'",
+			"printf 'a|b' file",
+			"python3 -c \"print('a && b')\"",
+			"printf 'x;y'",
+			"python3 -c 'print(1 > 0)'",
+			"python3 -c 'print(1 < 2)'",
+			"echo a\\;b",
+		]) {
+			expect(() =>
+				parseDoneArgs(
+					["--session", "260530_2256_cli-native", "T-01", "--test", command],
+					process.cwd(),
+				),
+			).not.toThrow();
+		}
+	});
+
+	test("leaves positional argv explicit even when arguments look like operators", () => {
+		const parsed = parseDoneArgs(
+			[
+				"--session",
+				"260530_2256_cli-native",
+				"T-01",
+				"--",
+				"true",
+				"&&",
+				"false",
+			],
+			process.cwd(),
+		);
+
+		expect(parsed.verifications).toEqual([
+			{ mode: "argv", executable: "true", args: ["&&", "false"] },
 		]);
 	});
 

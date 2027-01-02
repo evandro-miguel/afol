@@ -1,10 +1,80 @@
+import { findUnquotedShellOperator } from "../../core/command-line";
 import type { NewWorkstreamMetadata } from "../../services/workbench/lifecycle";
 import { selectSingleOpenTask } from "../../services/workbench/lifecycle";
+import {
+	buildNextStepLines,
+	closestFlag,
+	listAllTaskRows,
+	listLiveSessions,
+	listStartedTasks,
+} from "../../services/workbench/next-step";
 import {
 	defaultAllowGlobalFallback,
 	resolveSession as resolveEffectiveSession,
 } from "../../services/workbench/session-context";
-import { isNoopExecutionCommand } from "../../services/workbench/verify";
+
+type DetailedSessionResolution = {
+	session: string;
+	source: "explicit" | "env" | "context" | "global";
+};
+
+function resolveSessionDetailed(
+	root: string,
+	session: string,
+	commandName: string,
+): DetailedSessionResolution {
+	const resolved = resolveEffectiveSession(root, {
+		explicit: session,
+		allowGlobalFallback: defaultAllowGlobalFallback(),
+	});
+	if (resolved) {
+		return resolved;
+	}
+	// No session resolved: guide with the live sessions of this project.
+	const live = listLiveSessions(root);
+	if (live.length > 0) {
+		const lines = buildNextStepLines(root, {
+			command: commandName,
+			session: live[0] as string,
+		});
+		throw new Error(
+			`Missing --session for ${commandName}; set --session, AFOL_SESSION, or bind the current context with afol session bind.\n${lines.join("\n")}`,
+		);
+	}
+	throw new Error(
+		`Missing --session for ${commandName}; set --session, AFOL_SESSION, or bind the current context with afol session bind. No live session exists yet.\nnext: afol new "<theme>" -t "T-01 <task>" --no-spec-required --reason "<why>"`,
+	);
+}
+
+/**
+ * done/evidence may pick the task themselves only when exactly one task is
+ * started in that session AND the session came from --session, AFOL_SESSION
+ * or the branch/worktree binding — never from the shared global pointer.
+ */
+function resolveTaskWithGuidance(
+	root: string,
+	commandName: string,
+	resolution: DetailedSessionResolution,
+): string {
+	const started = listStartedTasks(root, resolution.session);
+	if (started.length === 1 && resolution.source !== "global") {
+		const task = started[0];
+		console.error(
+			`using task ${task?.taskId}: the only started task in session ${resolution.session}`,
+		);
+		return task?.taskId ?? "";
+	}
+	const lines = buildNextStepLines(root, {
+		command: commandName,
+		session: resolution.session,
+	});
+	throw new Error(`Missing --task-id for ${commandName}.\n${lines.join("\n")}`);
+}
+
+import {
+	isNoopExecutionCommand,
+	unresolvableCommandWord,
+} from "../../services/workbench/verify";
 import { type FlagDef, parseFlagSpec } from "../flag-spec";
 import type {
 	CloseArgs,
@@ -87,6 +157,7 @@ export function parseNewArgs(args: string[]): NewCommandArgs {
 	const metadata: NewWorkstreamMetadata = {};
 	let json = false;
 	let noSpecRequired = false;
+	let force = false;
 	for (let index = 0; index < args.length; index += 1) {
 		const arg = args[index];
 		const value = args[index + 1];
@@ -134,9 +205,19 @@ export function parseNewArgs(args: string[]): NewCommandArgs {
 			noSpecRequired = true;
 			continue;
 		}
+		if (arg === "--force") {
+			force = true;
+			continue;
+		}
+		if (arg === "--start") {
+			metadata.startImmediately = true;
+			continue;
+		}
 		if (arg === "--reason") {
 			if (!value) {
-				throw new Error("Missing value for --reason in new.");
+				throw new Error(
+					'Missing value for --reason in new.\nnext: afol new "<put your theme here>" -t "T-01 <put your task here>" --no-spec-required --reason "<put your reason here>"',
+				);
 			}
 			metadata.noSpecRequiredReason = value;
 			index += 1;
@@ -144,7 +225,9 @@ export function parseNewArgs(args: string[]): NewCommandArgs {
 		}
 		if (arg === "--task") {
 			if (!value) {
-				throw new Error("Missing value for --task in new.");
+				throw new Error(
+					'Missing value for --task in new.\nnext: afol new "<put your theme here>" -t "T-01 <put your task here>" --no-spec-required --reason "<put your reason here>"',
+				);
 			}
 			metadata.task ??= value;
 			metadata.tasks ??= [];
@@ -155,10 +238,31 @@ export function parseNewArgs(args: string[]): NewCommandArgs {
 		rest.push(arg);
 	}
 	if (!theme || theme === "--help" || theme === "-h") {
-		throw new Error("Missing theme for new workstream.");
+		throw new Error(
+			'Missing theme for new workstream.\nnext: afol new "<put your theme here>" -t "T-01 <put your task here>" --no-spec-required --reason "<put your reason here>"',
+		);
 	}
 	if (rest.length > 0) {
-		throw new Error(`Unknown new argument: ${rest[0]}`);
+		const close = closestFlag(rest[0] ?? "", [
+			"--json",
+			"--research",
+			"--no-plan",
+			"--intent",
+			"--feature-id",
+			"--parent-spec",
+			"--no-spec-required",
+			"--reason",
+			"--task",
+			"--force",
+			"--start",
+		]);
+		throw new Error(
+			`Unknown new argument: ${rest[0]}` +
+				(close ? `; did you mean ${close}?` : ""),
+		);
+	}
+	if (force) {
+		metadata.forceDuplicate = true;
 	}
 	if (metadata.noSpecRequiredReason && !noSpecRequired) {
 		throw new Error("Missing --no-spec-required for new reason.");
@@ -184,6 +288,7 @@ export function parseCloseArgs(args: string[], root: string): CloseArgs {
 	let json = false;
 	let allowNoReport = false;
 	let carryOpen = false;
+	let discard = false;
 	let reason = "";
 	let summary = "";
 	let admitLegacyBaseline = false;
@@ -210,6 +315,10 @@ export function parseCloseArgs(args: string[], root: string): CloseArgs {
 			carryOpen = true;
 			continue;
 		}
+		if (arg === "--discard") {
+			discard = true;
+			continue;
+		}
 		if (arg === "--admit-legacy-baseline") {
 			admitLegacyBaseline = true;
 			continue;
@@ -232,10 +341,25 @@ export function parseCloseArgs(args: string[], root: string): CloseArgs {
 			i += 1;
 			continue;
 		}
-		throw new Error(`Unknown close argument: ${arg}`);
+		let closeHint = "";
+		try {
+			const resolved = resolveSessionDetailed(root, session, "close");
+			closeHint = `\nnext: afol close --session ${resolved.session}`;
+		} catch {
+			closeHint = "";
+		}
+		throw new Error(`Unknown close argument: ${arg}${closeHint}`);
 	}
-	if (reason.trim() && !allowNoReport && !carryOpen) {
+	if (reason.trim() && !allowNoReport && !carryOpen && !discard) {
 		throw new Error("Missing --allow-no-report for close reason.");
+	}
+	if (discard && !reason.trim()) {
+		throw new Error("Missing --reason for close --discard.");
+	}
+	if (discard && (allowNoReport || carryOpen || summary.trim())) {
+		throw new Error(
+			"Cannot combine --discard with --allow-no-report, --carry-open, or --summary.",
+		);
 	}
 	if (allowNoReport && !reason.trim()) {
 		throw new Error("Missing --reason for close allow-no-report.");
@@ -254,6 +378,7 @@ export function parseCloseArgs(args: string[], root: string): CloseArgs {
 		json,
 		allowNoReport,
 		carryOpen,
+		discard,
 		reason,
 		summary,
 		admitLegacyBaseline,
@@ -305,7 +430,20 @@ export function parseSessionTaskArgs(
 		if (arg === "--task-id") {
 			const value = args[i + 1];
 			if (!value) {
-				throw new Error(`Missing value for --task-id in ${commandName}.`);
+				let hint = "";
+				try {
+					const resolved = resolveSessionDetailed(root, session, commandName);
+					const lines = buildNextStepLines(root, {
+						command: commandName,
+						session: resolved.session,
+					});
+					hint = `\n${lines.join("\n")}`;
+				} catch {
+					hint = "";
+				}
+				throw new Error(
+					`Missing value for --task-id in ${commandName}.${hint}`,
+				);
 			}
 			taskId = value;
 			i += 1;
@@ -317,14 +455,42 @@ export function parseSessionTaskArgs(
 		}
 		throw new Error(`Unknown ${commandName} argument: ${arg}`);
 	}
-	const resolvedSession = resolveSession(root, session, commandName);
+	const detailed = resolveSessionDetailed(root, session, commandName);
+	const resolvedSession = detailed.session;
 	if (!taskId && options.allowAutoTask) {
-		taskId = selectSingleOpenTask(root, resolvedSession);
+		try {
+			taskId = selectSingleOpenTask(root, resolvedSession);
+		} catch (error) {
+			const lines = buildNextStepLines(root, {
+				command: commandName,
+				session: resolvedSession,
+			});
+			const message = error instanceof Error ? error.message : String(error);
+			throw new Error(`${message}\n${lines.join("\n")}`);
+		}
 	}
 	if (!taskId) {
-		throw new Error(`Missing --task-id for ${commandName}.`);
+		const lines = buildNextStepLines(root, {
+			command: commandName,
+			session: resolvedSession,
+		});
+		throw new Error(
+			`Missing --task-id for ${commandName}.\n${lines.join("\n")}`,
+		);
 	}
 	const taskIds = parseTaskSelector(taskId);
+	if (taskIds.length === 1) {
+		const rows = listAllTaskRows(root, resolvedSession);
+		if (rows.length > 0 && !rows.some((row) => row.taskId === taskIds[0])) {
+			const lines = buildNextStepLines(root, {
+				command: commandName,
+				session: resolvedSession,
+			});
+			throw new Error(
+				`Task ${taskIds[0]} not found in session ${resolvedSession}.\n${lines.join("\n")}`,
+			);
+		}
+	}
 	return {
 		session: resolvedSession,
 		taskId: taskIds[0] ?? taskId,
@@ -339,6 +505,8 @@ export function parseSessionTaskArgs(
 export function parseEvidenceArgs(args: string[], root: string): EvidenceArgs {
 	let session = "";
 	let taskId = "";
+	let positionalCommand = "";
+	let positionalResult = "";
 	let command = "";
 	let result = "";
 	let artifact = "";
@@ -361,7 +529,9 @@ export function parseEvidenceArgs(args: string[], root: string): EvidenceArgs {
 		}
 		if (arg === "--task-id") {
 			if (!value) {
-				throw new Error("Missing value for --task-id in evidence.");
+				throw new Error(
+					'Missing value for --task-id in evidence.\nnext: afol evidence --session <put your session here> --task-id T-01 --command "<put your command here>" --result pass',
+				);
 			}
 			taskId = value;
 			i += 1;
@@ -403,11 +573,44 @@ export function parseEvidenceArgs(args: string[], root: string): EvidenceArgs {
 			taskId = arg;
 			continue;
 		}
-		throw new Error(`Unknown evidence argument: ${arg}`);
+		if (arg && !arg.startsWith("-") && taskId && !positionalCommand) {
+			positionalCommand = arg;
+			continue;
+		}
+		if (
+			arg &&
+			!arg.startsWith("-") &&
+			taskId &&
+			positionalCommand &&
+			!positionalResult
+		) {
+			positionalResult = arg;
+			continue;
+		}
+		const close = closestFlag(arg ?? "", [
+			"--json",
+			"--session",
+			"--task-id",
+			"--command",
+			"--result",
+			"--artifact",
+			"--note",
+		]);
+		throw new Error(
+			`Unknown evidence argument: ${arg}` +
+				(close ? `; did you mean ${close}?` : ""),
+		);
 	}
 
+	const evidenceResolution = resolveSessionDetailed(root, session, "evidence");
+	if (positionalCommand) {
+		const esc = positionalCommand.replace(/(["\\$`])/g, "\\$1");
+		throw new Error(
+			`evidence does not take positional command text.\nnext: afol evidence --session ${evidenceResolution.session} --task-id ${taskId || "T-01"} --command "${esc}" --result "${positionalResult || "pass"}"`,
+		);
+	}
 	if (!taskId) {
-		throw new Error("Missing --task-id for evidence.");
+		taskId = resolveTaskWithGuidance(root, "evidence", evidenceResolution);
 	}
 	if (!command) {
 		throw new Error("Missing --command for evidence.");
@@ -417,7 +620,7 @@ export function parseEvidenceArgs(args: string[], root: string): EvidenceArgs {
 	}
 
 	return {
-		session: resolveSession(root, session, "evidence"),
+		session: evidenceResolution.session,
 		taskId,
 		command,
 		result,
@@ -438,6 +641,128 @@ function assertNonEmptyVerificationCommand(
 ): void {
 	if (!value.trim() || (argv && !(argv[0] ?? "").trim())) {
 		throw new Error(`Empty ${route} command in done.`);
+	}
+}
+
+function undoPasteSingleQuoting(quoted: string): string | null {
+	if (!quoted.startsWith("'")) return null;
+	let out = "";
+	let index = 1;
+	while (index < quoted.length) {
+		const char = quoted[index] ?? "";
+		if (char !== "'") {
+			out += char;
+			index += 1;
+			continue;
+		}
+		if (quoted.slice(index, index + 4) === "'\\''") {
+			out += "'";
+			index += 4;
+			continue;
+		}
+		if (index === quoted.length - 1) return out;
+		return null;
+	}
+	return null;
+}
+
+/**
+ * Encode raw so AFOL's own splitter reconstructs it byte for byte from inside
+ * a double-quoted section. The splitter keeps backslashes inside quotes
+ * literally except before a quote, where a run of k backslashes followed by a
+ * quote decodes as floor(k/2) backslashes plus, for odd k, a literal quote.
+ * Emitting 2k+1 backslashes before each quote therefore round-trips both the
+ * backslash run and the quote. `$` and backticks stay unescaped on purpose:
+ * bash -c must still run the original substitutions.
+ */
+function encodeForSplitterDoubleQuotes(raw: string): string {
+	let out = "";
+	let index = 0;
+	while (index < raw.length) {
+		const char = raw[index] ?? "";
+		if (char === "\\") {
+			let run = 0;
+			while (raw[index + run] === "\\") run += 1;
+			if (raw[index + run] === '"') {
+				out += `${"\\".repeat(2 * run + 1)}"`;
+				index += run + 1;
+				continue;
+			}
+			out += "\\".repeat(run);
+			index += run;
+			continue;
+		}
+		if (char === '"') {
+			out += '\\"';
+			index += 1;
+			continue;
+		}
+		out += char;
+		index += 1;
+	}
+	return out;
+}
+
+/**
+ * The original command re-quoted so it survives as one bash -c argument:
+ * the suggested form can be pasted back into a POSIX shell as is.
+ * Before printing, the form is undone through the same outer quoting and
+ * AFOL's own splitter; only a byte-exact round-trip is printed. A missing
+ * hint is better than a wrong one.
+ */
+export function bashShellWrappedForm(raw: string): string | null {
+	if (raw.includes("\0")) return null;
+	const payload = `bash -c "${encodeForSplitterDoubleQuotes(raw)}"`;
+	const quoted = `'${payload.replace(/'/g, "'\\''")}'`;
+	const undone = undoPasteSingleQuoting(quoted);
+	if (undone === null) return null;
+	let argv: string[] = [];
+	try {
+		argv = splitCommandLine(undone);
+	} catch {
+		return null;
+	}
+	if (
+		argv.length !== 3 ||
+		argv[0] !== "bash" ||
+		argv[1] !== "-c" ||
+		argv[2] !== raw
+	) {
+		return null;
+	}
+	return `-x ${quoted}`;
+}
+
+function argvShellRepairHint(raw: string): string {
+	const wrapped = bashShellWrappedForm(raw);
+	if (wrapped) return `Working form: ${wrapped}.`;
+	return 'Fix: one -x per step, or local --test-shell "<cmd>".';
+}
+
+function assertArgvOnlyVerificationCommand(
+	raw: string,
+	argv: readonly string[],
+): void {
+	const shellOperator = findUnquotedShellOperator(raw);
+	if (shellOperator) {
+		throw new DoneArgumentError(
+			`-x runs one program without a shell: found unquoted shell operator '${shellOperator.operator}'. ${argvShellRepairHint(raw)}`,
+		);
+	}
+	const executable = argv[0] ?? "";
+	if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(executable)) {
+		throw new DoneArgumentError(
+			`-x runs one program without a shell: '${executable}' looks like NAME=value; use 'env ${raw}' or the bash form. ${argvShellRepairHint(raw)}`,
+		);
+	}
+	if (
+		executable === "cd" ||
+		executable === "export" ||
+		executable === "source"
+	) {
+		throw new DoneArgumentError(
+			`-x runs one program without a shell: starts with shell builtin '${executable}'. ${argvShellRepairHint(raw)}`,
+		);
 	}
 }
 
@@ -487,6 +812,8 @@ type DoneFlagState = {
 	note: string;
 	json: boolean;
 	verificationTimeoutMs: number;
+	noReuse: boolean;
+	closeAfter: boolean;
 };
 
 const DONE_FLAG_SPECS: FlagDef<DoneFlagState>[] = [
@@ -524,6 +851,7 @@ const DONE_FLAG_SPECS: FlagDef<DoneFlagState>[] = [
 			}
 			const argv = splitCommandLine(raw);
 			assertNonEmptyVerificationCommand(raw, "--test", argv);
+			assertArgvOnlyVerificationCommand(raw, argv);
 			const verification: VerificationSpec = {
 				mode: "argv",
 				executable: argv[0] ?? "",
@@ -565,6 +893,8 @@ const DONE_FLAG_SPECS: FlagDef<DoneFlagState>[] = [
 	{ names: ["--command"], kind: "value", key: "evidenceCommand" },
 	{ names: ["--result"], kind: "value", key: "evidenceResult" },
 	{ names: ["--require-spec-check"], kind: "flag", key: "requireSpecCheck" },
+	{ names: ["--no-reuse"], kind: "flag", key: "noReuse" },
+	{ names: ["--close"], kind: "flag", key: "closeAfter" },
 	{ names: ["--artifact"], kind: "value", key: "artifact" },
 	{ names: ["--note"], kind: "value", key: "note" },
 ];
@@ -579,6 +909,8 @@ export function parseDoneArgs(args: string[], root: string): DoneArgs {
 		evidenceCommand: null,
 		evidenceResult: null,
 		requireSpecCheck: false,
+		noReuse: false,
+		closeAfter: false,
 		artifact: "",
 		note: "",
 		json: false,
@@ -597,8 +929,9 @@ export function parseDoneArgs(args: string[], root: string): DoneArgs {
 		},
 		initialState,
 	);
+	const doneResolution = resolveSessionDetailed(root, parsed.session, "done");
 	if (!parsed.taskId) {
-		throw new Error("Missing --task-id for done.");
+		parsed.taskId = resolveTaskWithGuidance(root, "done", doneResolution);
 	}
 	let taskIds: string[];
 	try {
@@ -623,17 +956,31 @@ export function parseDoneArgs(args: string[], root: string): DoneArgs {
 	].some(isNoopExecutionCommand);
 	if (noop) {
 		throw new DoneArgumentError(
-			`Verification is a shell no-op and cannot authorize done. Use afol d ${taskIds[0]} -x "<cmd>".`,
+			`Verification is a shell no-op and cannot authorize done.\nnext: afol done -S ${doneResolution.session} -T ${taskIds[0]} -x "<put your real verification command here>" --close`,
 		);
 	}
+	const allCommands = [
+		...parsed.testCommands,
+		...(parsed.testShellCommand ? [parsed.testShellCommand] : []),
+	];
+	for (const command of allCommands) {
+		const word = unresolvableCommandWord(command, root);
+		if (word) {
+			throw new DoneArgumentError(
+				`not a command: ${word} — the first word of a verification must be a real command, a shell builtin, or an existing path.\nnext: afol done -S ${doneResolution.session} -T ${taskIds[0]} -x "<put your real verification command here>" --close`,
+			);
+		}
+	}
 	return {
-		session: resolveSession(root, parsed.session, "done"),
+		session: doneResolution.session,
 		taskId: taskIds[0] ?? parsed.taskId,
 		taskIds,
 		testCommands: parsed.testCommands,
 		testShellCommand: parsed.testShellCommand,
 		verifications: parsed.verifications,
 		verificationTimeoutMs: parsed.verificationTimeoutMs,
+		noReuse: parsed.noReuse,
+		closeAfter: parsed.closeAfter,
 		evidenceCommand: parsed.evidenceCommand,
 		evidenceResult: parsed.evidenceResult,
 		...(parsed.artifact ? { artifact: parsed.artifact } : {}),
@@ -655,24 +1002,24 @@ const DONE_VALUE_FLAGS = new Set([
 	"--verification-timeout-ms",
 ]);
 
-function tryPrimaryDoneTaskId(value: string | undefined): string | null {
+function tryDoneTaskSelector(value: string | undefined): string | null {
 	if (!value) return null;
 	try {
-		return parseTaskSelector(value)[0] ?? null;
+		parseTaskSelector(value);
+		return value;
 	} catch {
 		return null;
 	}
 }
 
-/** Best-effort task id from argv when parseDoneArgs throws before returning. */
-export function peekDoneTaskIdFromArgv(args: readonly string[]): string | null {
+function peekDoneTaskSelectorFromArgv(args: readonly string[]): string | null {
 	let positional: string | null = null;
 	let flagged: string | null = null;
 	for (let index = 0; index < args.length; index += 1) {
 		const arg = args[index];
 		if (!arg || arg === "--") break;
 		if (arg === "--task-id") {
-			flagged = tryPrimaryDoneTaskId(args[index + 1]);
+			flagged = tryDoneTaskSelector(args[index + 1]);
 			index += 1;
 			continue;
 		}
@@ -681,9 +1028,15 @@ export function peekDoneTaskIdFromArgv(args: readonly string[]): string | null {
 			continue;
 		}
 		if (arg.startsWith("-")) continue;
-		positional ??= tryPrimaryDoneTaskId(arg);
+		positional ??= tryDoneTaskSelector(arg);
 	}
 	return flagged ?? positional;
+}
+
+/** Best-effort task ids from argv when parseDoneArgs throws before returning. */
+export function peekDoneTaskIdsFromArgv(args: readonly string[]): string[] {
+	const selector = peekDoneTaskSelectorFromArgv(args);
+	return selector ? parseTaskSelector(selector) : [];
 }
 
 export function parseLogArgs(args: string[], root: string): LogArgs {

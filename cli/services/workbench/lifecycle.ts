@@ -15,6 +15,7 @@ import {
 	appendEventLedgerRecords,
 	appendValidatedEventLedgerRecords,
 	assertValidEventLedger,
+	type DurableJsonlIo,
 	readEventLedgerRecords,
 } from "../events/ledger";
 import { appendTelemetryEvent, firstToken } from "../events/telemetry";
@@ -54,6 +55,11 @@ import {
 import { readProjectConfig, resolveProjectPaths } from "../project/paths";
 import { resolveProjectPath } from "../project/root";
 import {
+	CLOSE_LOCAL_STATE_REPAIR_COMMAND,
+	captureCloseLocalStateIndexPresence,
+	refreshCloseLocalStateIndexes,
+} from "./close-local-state";
+import {
 	canonicalizeLogSummary,
 	closeMarkdownText,
 	readLogSummary,
@@ -64,6 +70,12 @@ import {
 	carryOpenMetadata,
 	carryOpenTransitionChain,
 } from "./continuation";
+import {
+	captureEvidenceWorktree,
+	evaluateCloseEvidenceFreshness,
+	type TaskEvidenceFreshness,
+} from "./evidence-freshness";
+import { buildNextStepLines, listLiveSessions } from "./next-step";
 import { readArchivedSessionState } from "./session-archive-state";
 import {
 	isSessionClosed,
@@ -85,6 +97,27 @@ import type { EvidenceEntry, EvidenceProvenance, TaskState } from "./types";
 
 export type { SessionLifecycleState } from "./session-lifecycle-state";
 export { sessionLifecycleState } from "./session-lifecycle-state";
+
+function sessionNotFoundError(
+	root: string,
+	_session: string,
+	sessionDir: string,
+): Error {
+	const live = listLiveSessions(root);
+	if (live.length > 0) {
+		const lines = buildNextStepLines(root, {
+			command: "start",
+			session: live[0] as string,
+		});
+		return new Error(
+			`Session folder not found: ${sessionDir}. Live sessions: ${live.join(", ")}.\n${lines.join("\n")}`,
+		);
+	}
+	return new Error(
+		`Session folder not found: ${sessionDir}. No live session exists yet.\nnext: afol new "<put your theme here>" -t "T-01 <put your task here>" --no-spec-required --reason "<put your reason here>"`,
+	);
+}
+
 export { isSessionClosed };
 
 import {
@@ -107,6 +140,7 @@ import {
 	assertArtifactCurrent,
 	type CompletionPolicy,
 	completionPolicyFromNotes,
+	declaredEvidenceCompletionCommand,
 	evidenceCompletionAuthorization,
 	evidenceCompletionStatus,
 	evidenceResultIsFailure,
@@ -123,20 +157,65 @@ const BLOCKING_STATES = new Set([
 	"tested_needs_spec_validation",
 	"problem",
 ]);
-const NEW_SESSION_LOCK_SESSION = "__workbench-new-session__";
+export const NEW_SESSION_LOCK_SESSION = "__workbench-new-session__";
 
 export type WorkbenchTaskRef = {
 	session: string;
 	taskId: string;
 };
 
+export class DoneEvidenceAuthorizationError extends Error {
+	readonly evidenceId?: string;
+	readonly evidenceProvenance?: string;
+	readonly evidenceExitCode?: number;
+	readonly evidenceRejection: string;
+	readonly recoveryCommand: string;
+
+	constructor(input: {
+		taskId: string;
+		session: string;
+		evidenceId?: string;
+		evidenceProvenance?: string;
+		evidenceExitCode?: number;
+		evidenceRejection: string;
+		evidenceReason: string;
+	}) {
+		const recoveryCommand = declaredEvidenceCompletionCommand(
+			input.session,
+			input.taskId,
+		);
+		super(
+			`Task ${input.taskId} requires passed evidence observed with exit_code 0: ${input.evidenceReason}.
+next: ${recoveryCommand}`,
+		);
+		this.name = "DoneEvidenceAuthorizationError";
+		if (input.evidenceId) this.evidenceId = input.evidenceId;
+		if (input.evidenceProvenance)
+			this.evidenceProvenance = input.evidenceProvenance;
+		if (input.evidenceExitCode !== undefined)
+			this.evidenceExitCode = input.evidenceExitCode;
+		this.evidenceRejection = input.evidenceRejection;
+		this.recoveryCommand = recoveryCommand;
+	}
+}
+
 export type RecordEvidenceInput = WorkbenchTaskRef & {
 	command: string;
 	result: string;
+	/** Verification wall-clock duration; stored as duration_ms on evidence. */
+	durationMs?: number;
+	/** Files the check depends on that were created/changed inside this task. */
+	checkChangedInTask?: readonly { path: string; kind: string }[];
+	/**
+	 * How an observed verification failed (timeout, command not found, ...).
+	 * Never output text — output can carry secrets and stays out of evidence.
+	 */
+	failureClass?: string;
 	exitCode?: number;
 	signal?: string;
 	artifact?: string;
 	note?: string;
+	warnings?: string[];
 	provenance?: EvidenceProvenance;
 	approvalContext?: OperationContext;
 	verification?: {
@@ -309,11 +388,14 @@ export type NewWorkstreamMetadata = {
 	pendingSpecReason?: string;
 	task?: string;
 	tasks?: string[];
+	forceDuplicate?: boolean;
+	startImmediately?: boolean;
 };
 
 export type CloseSessionOptions = {
 	allowNoReport?: boolean;
 	carryOpen?: boolean;
+	discard?: boolean;
 	onContinuationCreated?: (session: string) => void;
 	onContinuationRollback?: () => void;
 	reason?: string;
@@ -341,10 +423,13 @@ export type CloseSessionReport = {
 export type CloseSessionResult = string[] & {
 	report: CloseSessionReport;
 	continuation?: string;
+	evidence_freshness?: "fresh" | "stale" | "unknown";
+	evidence_freshness_reason?: string;
 };
 
 export type LifecycleAuxiliaryRuntime = {
 	beforeAuxiliary?: (label: string) => void;
+	eventLedgerIo?: DurableJsonlIo;
 	fencingCheck?: () => void;
 	afterActiveSessionWrite?: (session: string) => void;
 	deferNewSessionAuxiliary?: boolean;
@@ -376,6 +461,26 @@ type InternalLifecycleAuxiliaryRuntime = LifecycleAuxiliaryRuntime & {
 	sessionMutationValidated?: boolean;
 	authorizingEvidence?: EvidenceEntry;
 };
+
+export const EVOLUTION_PROJECTION_MISMATCH_MARKER =
+	"projection differs from canonical production-day journal";
+
+export const EVOLUTION_PROJECTION_REPAIR_COMMAND = "afol evolve repair --json";
+
+export const EVOLUTION_PROJECTION_CLOSE_WARNING = `close is safe; session observations not recorded in evolution: db projection differs from journal; owner runs in own terminal: ${EVOLUTION_PROJECTION_REPAIR_COMMAND}`;
+
+export function evolutionProjectionRepairFields(warnings: readonly string[]): {
+	close_safe: true;
+	not_recorded: string;
+	owner_command: string;
+} | null {
+	if (!warnings.includes(EVOLUTION_PROJECTION_CLOSE_WARNING)) return null;
+	return {
+		close_safe: true,
+		not_recorded: "session observations in evolution",
+		owner_command: EVOLUTION_PROJECTION_REPAIR_COMMAND,
+	};
+}
 
 function observeCompletedSession(
 	root: string,
@@ -414,8 +519,12 @@ function observeCompletedSession(
 				});
 		return result.warnings;
 	} catch (error) {
+		const message = (error as Error).message;
+		if (message.includes(EVOLUTION_PROJECTION_MISMATCH_MARKER)) {
+			return [EVOLUTION_PROJECTION_CLOSE_WARNING];
+		}
 		return [
-			`observer ${mode === "production-day" ? "production-day allocation" : "observation ingest"} failed after durable commit: ${(error as Error).message}`,
+			`observer ${mode === "production-day" ? "production-day allocation" : "observation ingest"} failed after durable commit: ${message}`,
 		];
 	}
 }
@@ -493,13 +602,14 @@ function auxiliaryWarning(
 	label: string,
 	action: () => void,
 	runtime: LifecycleAuxiliaryRuntime = {},
+	repairHint?: string,
 ): void {
 	try {
 		runtime.beforeAuxiliary?.(label);
 		action();
 	} catch (error) {
 		warnings.push(
-			`${label} failed after durable commit: ${(error as Error).message}`,
+			`${label} failed after durable commit: ${(error as Error).message}${repairHint ? `; run ${repairHint}` : ""}`,
 		);
 	}
 }
@@ -670,9 +780,10 @@ function refreshWorkbenchLocalState(
 function commitDeferredEventRecords(
 	root: string,
 	records: readonly Record<string, unknown>[],
+	io: DurableJsonlIo = {},
 ): void {
 	if (records.length > 0) {
-		appendValidatedEventLedgerRecords(root, records);
+		appendValidatedEventLedgerRecords(root, records, io);
 	}
 }
 
@@ -687,7 +798,7 @@ function commitDeferredEventRecordsWithWarning(
 ): void {
 	try {
 		runtime.beforeAuxiliary?.("workbench event commit");
-		commitDeferredEventRecords(root, records);
+		commitDeferredEventRecords(root, records, runtime.eventLedgerIo);
 	} catch {
 		warnings.push(EVENT_COMMIT_RECOVERY_WARNING);
 	}
@@ -738,7 +849,7 @@ function assertTaskInProgressLocked(
 ): void {
 	const paths = sessionPaths(root, session);
 	if (!existsSync(paths.sessionDir)) {
-		throw new Error(`Session folder not found: ${paths.sessionDir}`);
+		throw sessionNotFoundError(root, session, paths.sessionDir);
 	}
 	const row = ensureTaskExists(paths.taskPath, session, taskId);
 	if (row.state !== "in_progress") {
@@ -790,7 +901,7 @@ function parseTaskRowsFromContent(
 	return rows;
 }
 
-function readTaskRows(taskPath: string): IndexedTaskRow[] {
+export function readTaskRows(taskPath: string): IndexedTaskRow[] {
 	if (!existsSync(taskPath)) {
 		throw new Error(`Task file not found: ${taskPath}`);
 	}
@@ -909,7 +1020,7 @@ function sanitizeCarryOpenReason(reason: string): string {
 function ensureSessionOpenForMutation(root: string, session: string): void {
 	const paths = sessionPaths(root, session);
 	if (!existsSync(paths.sessionDir)) {
-		throw new Error(`Session folder not found: ${paths.sessionDir}`);
+		throw sessionNotFoundError(root, session, paths.sessionDir);
 	}
 	if (!existsSync(paths.taskPath)) {
 		throw new Error(
@@ -1087,6 +1198,12 @@ function evidenceId(now: Date): string {
 
 // Re-exported from session-reader for backward compat
 export { loadEvidenceEntries } from "./session-reader";
+
+export function countOpenTasks(root: string, session: string): number {
+	const paths = sessionPaths(root, session);
+	return readTaskRows(paths.taskPath).filter((row) => row.state !== "done")
+		.length;
+}
 
 export function selectSingleOpenTask(root: string, session: string): string {
 	const paths = sessionPaths(root, session);
@@ -1410,11 +1527,16 @@ export function startTasks(
 				warnings,
 				"workbench start event",
 				() =>
-					appendWorkbenchEvent(root, {
-						type: "workbench.start_task",
-						session: input.session,
-						taskId,
-					}),
+					appendWorkbenchEvent(
+						root,
+						{
+							type: "workbench.start_task",
+							session: input.session,
+							taskId,
+						},
+						undefined,
+						runtime.eventLedgerIo,
+					),
 				runtime,
 			);
 		}
@@ -1780,7 +1902,7 @@ export function recordEvidence(
 			ensureSessionOpenForMutation(root, input.session);
 		}
 		if (!existsSync(paths.sessionDir)) {
-			throw new Error(`Session folder not found: ${paths.sessionDir}`);
+			throw sessionNotFoundError(root, input.session, paths.sessionDir);
 		}
 		const now = new Date();
 		const sanitizedCommand = sanitizeEvidenceText(input.command);
@@ -1796,6 +1918,15 @@ export function recordEvidence(
 		);
 		const taskState = taskRow.state;
 		const completionPolicy = completionPolicyFromNotes(taskRow.notes);
+		const inputWarnings = [
+			...new Set(
+				(input.warnings ?? [])
+					.map((warning) =>
+						sanitizeEvidenceText(warning).replace(/\s+/g, " ").trim(),
+					)
+					.filter((warning) => warning.length > 0),
+			),
+		];
 		const evidence: EvidenceEntry = {
 			id: evidenceId(now),
 			task_id: input.taskId,
@@ -1809,6 +1940,7 @@ export function recordEvidence(
 			purpose: "completion",
 			authorization_type: completionPolicy,
 			attempt: taskRow.attempt,
+			...(inputWarnings.length > 0 ? { warnings: inputWarnings } : {}),
 			...(input.verification
 				? {
 						verification_run_id: input.verification.runId,
@@ -1821,7 +1953,20 @@ export function recordEvidence(
 						command_digest: verificationCommandDigest(sanitizedCommand),
 					}
 				: {}),
+			...(input.failureClass ? { failure_class: input.failureClass } : {}),
+			...(input.checkChangedInTask && input.checkChangedInTask.length > 0
+				? {
+						check_changed_in_task: input.checkChangedInTask.map((entry) => ({
+							path: entry.path,
+							kind: entry.kind,
+						})),
+					}
+				: {}),
 		};
+		if (provenance === "observed" && input.exitCode === 0) {
+			const worktree = captureEvidenceWorktree(root);
+			if (worktree) evidence.worktree = worktree;
+		}
 		if (provenance === "observed") {
 			const evolution = resolveEvolutionConfig(readProjectConfig(root));
 			if (evolution.configured) {
@@ -1838,6 +1983,12 @@ export function recordEvidence(
 		}
 		if (input.signal) {
 			evidence.signal = input.signal;
+		}
+		if (
+			typeof input.durationMs === "number" &&
+			evidence.duration_ms === undefined
+		) {
+			evidence.duration_ms = input.durationMs;
 		}
 		if (completionPolicy === "artifact") {
 			if (!input.artifact?.trim())
@@ -1907,7 +2058,7 @@ export function recordEvidence(
 		if (primaryError !== undefined) throw primaryError;
 		if (closeError !== undefined) throw closeError;
 		countHotPathOperation("workbench.canonical_write");
-		const warnings: string[] = [];
+		const warnings: string[] = [...inputWarnings];
 		auxiliaryWarning(
 			warnings,
 			"workbench evidence event",
@@ -2027,7 +2178,7 @@ export function appendTimelineEntry(
 		const paths = sessionPaths(root, session);
 		ensureSessionOpenForMutation(root, session);
 		if (!existsSync(paths.sessionDir)) {
-			throw new Error(`Session folder not found: ${paths.sessionDir}`);
+			throw sessionNotFoundError(root, session, paths.sessionDir);
 		}
 		if (!existsSync(paths.logPath)) {
 			throw new Error(`Log file not found: ${paths.logPath}`);
@@ -2301,6 +2452,7 @@ export function recordVerificationRunStep(
 		signal?: string;
 		artifact?: string;
 		note?: string;
+		warnings?: string[];
 	},
 	runtime: VerificationRunRuntime,
 ): EvidenceEntry {
@@ -2370,6 +2522,7 @@ export function recordVerificationRunStep(
 				},
 				...(input.artifact ? { artifact: input.artifact } : {}),
 				...(input.note ? { note: input.note } : {}),
+				...(input.warnings ? { warnings: input.warnings } : {}),
 			},
 			{
 				...runtime,
@@ -2525,9 +2678,42 @@ export function doneTask(
 					`Task ${input.taskId} requires evidence recorded after the latest problem/restart transition.`,
 				);
 			}
-			throw new Error(
-				`Task ${input.taskId} requires passed evidence; authorization must be observed with exit_code 0.`,
-			);
+			const latest = entries.at(-1);
+			const evidenceId = typeof latest?.id === "string" ? latest.id : undefined;
+			const evidenceProvenance =
+				typeof latest?.provenance === "string" ? latest.provenance : undefined;
+			const evidenceExitCode =
+				typeof latest?.exit_code === "number" ? latest.exit_code : undefined;
+			let evidenceRejection = "missing_evidence";
+			let evidenceReason = "no evidence found";
+			if (latest) {
+				const label = evidenceId ?? "latest evidence";
+				if (evidenceProvenance === "declared") {
+					evidenceRejection = "declared_not_observed";
+					const declaredCount = entries.filter(
+						(entry) => entry.provenance === "declared",
+					).length;
+					evidenceReason = `${label} is declared, not observed: ${declaredCount} declared note${declaredCount === 1 ? "" : "s"} found; AFOL has to run the check itself`;
+				} else if (evidenceProvenance !== "observed") {
+					evidenceRejection = "provenance_not_observed";
+					evidenceReason = `${label} has no observed provenance`;
+				} else if (evidenceExitCode !== 0) {
+					evidenceRejection = "observed_exit_nonzero";
+					evidenceReason = `${label} is observed with exit_code ${evidenceExitCode ?? "n/a"}, not 0`;
+				} else {
+					evidenceRejection = "not_authorizing";
+					evidenceReason = `${label} does not authorize completion`;
+				}
+			}
+			throw new DoneEvidenceAuthorizationError({
+				taskId: input.taskId,
+				session: input.session,
+				...(evidenceId ? { evidenceId } : {}),
+				...(evidenceProvenance ? { evidenceProvenance } : {}),
+				...(evidenceExitCode !== undefined ? { evidenceExitCode } : {}),
+				evidenceRejection,
+				evidenceReason,
+			});
 		}
 		const authorizingEntry = entries.find(
 			(entry) => entry.id === authorization.evidenceId,
@@ -2902,6 +3088,7 @@ export function closeSession(
 			throw new Error(`Session folder not found: ${session}`);
 		}
 		const state = readTaskLifecycleState(paths.taskPath, session);
+		const localStatePresence = captureCloseLocalStateIndexPresence(root);
 		let taskRows = readTaskRows(paths.taskPath);
 		let closeEventRecorded: boolean;
 		if (state.kind === "closed") {
@@ -2970,6 +3157,8 @@ export function closeSession(
 			return `preserved continuation ${continuationSession} as an open session; resume it and retry close${mappingStatus}`;
 		};
 		const checklistCloseWarnings: string[] = [];
+		let evidenceFreshness: TaskEvidenceFreshness[] = [];
+		let freshnessWarnings: string[] = [];
 		if (state.kind === "open") {
 			// Check the whole close before carrying tasks or publishing a report.
 			// A protected file would also reject the compensating write.
@@ -2989,9 +3178,9 @@ export function closeSession(
 				assertReplacementMetadata(paths.logPath);
 			if (reportStatus === "missing" && !options.allowNoReport)
 				assertReplacementMetadata(reportPath);
-			const blockingRows = taskRows.filter((row) =>
-				BLOCKING_STATES.has(row.state),
-			);
+			const blockingRows = options.discard
+				? []
+				: taskRows.filter((row) => BLOCKING_STATES.has(row.state));
 			if (blockingRows.length > 0) {
 				if (options.carryOpen) {
 					const reason = options.reason?.trim();
@@ -3053,12 +3242,12 @@ export function closeSession(
 					const first = blockingRows[0];
 					const next =
 						first?.state === "pending"
-							? `afol st ${first.taskId}`
+							? `afol start -S ${session} -T ${first.taskId}`
 							: first
-								? `afol d ${first.taskId} -x "<cmd>"`
+								? `afol done -S ${session} -T ${first.taskId} -x "<put your real verification command here>" --close`
 								: "afol s";
 					throw new Error(
-						`Session ${session} has blocking tasks: ${labels}. hint="${next}"`,
+						`Session ${session} has blocking tasks: ${labels}.\nnext: ${next}`,
 					);
 				}
 			} else if (options.carryOpen) {
@@ -3100,7 +3289,7 @@ export function closeSession(
 					!verification.issues.some(isBlockingVerifyIssue);
 			}
 			pushChecklistCloseWarnings(checklistCloseWarnings, verification);
-			if (!verification.allCompleted) {
+			if (!verification.allCompleted && !options.discard) {
 				const message =
 					verification.issues.map((issue) => issue.message).join("; ") ||
 					"strict verification failed";
@@ -3141,6 +3330,15 @@ export function closeSession(
 				summary = factualCloseSummary(taskRows, getReportEvidence());
 				summarySource = "state";
 			}
+			evidenceFreshness = evaluateCloseEvidenceFreshness(
+				root,
+				session,
+				taskRows,
+				getReportEvidence(),
+			);
+			freshnessWarnings = evidenceFreshness.flatMap((entry) =>
+				entry.warning ? [entry.warning] : [],
+			);
 			const summaryText = closeMarkdownText(summary);
 			const reportSummary =
 				summarySource === "flag" || summarySource === "log"
@@ -3159,6 +3357,7 @@ export function closeSession(
 							taskRows,
 							getReportEvidence(),
 							reportSummary,
+							freshnessWarnings,
 						),
 						{ syncDirectory: false },
 					);
@@ -3243,6 +3442,7 @@ export function closeSession(
 				? evaluateCloseWarnings(session, paths.sessionDir)
 				: [];
 		warnings.push(...checklistCloseWarnings);
+		warnings.push(...freshnessWarnings);
 		if (continuation) {
 			const continuationSession = continuation.session;
 			auxiliaryWarning(
@@ -3266,12 +3466,6 @@ export function closeSession(
 						cmd_type: "new",
 						outcome: "success",
 					}),
-				runtime,
-			);
-			auxiliaryWarning(
-				warnings,
-				"continuation local-state refresh",
-				() => refreshWorkbenchLocalState(root, continuationSession),
 				runtime,
 			);
 		}
@@ -3324,8 +3518,9 @@ export function closeSession(
 		auxiliaryWarning(
 			warnings,
 			"local-state refresh",
-			() => refreshWorkbenchLocalState(root, session),
+			() => refreshCloseLocalStateIndexes(root, localStatePresence),
 			runtime,
+			CLOSE_LOCAL_STATE_REPAIR_COMMAND,
 		);
 		const result = warnings as CloseSessionResult;
 		result.report = {
@@ -3336,6 +3531,16 @@ export function closeSession(
 					: reportRelativePath,
 			summary_source: summarySource,
 		};
+		if (evidenceFreshness.length > 0) {
+			const statuses = new Set(evidenceFreshness.map((entry) => entry.status));
+			result.evidence_freshness = statuses.has("stale")
+				? "stale"
+				: statuses.has("unknown")
+					? "unknown"
+					: "fresh";
+			const reason = evidenceFreshness.find((entry) => entry.reason)?.reason;
+			if (reason) result.evidence_freshness_reason = reason;
+		}
 		if (continuation) result.continuation = continuation.session;
 		else if (recoveredContinuation) result.continuation = recoveredContinuation;
 		return result;

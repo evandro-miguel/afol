@@ -1,0 +1,223 @@
+{
+  "compatibility": {
+    "legacy_json_error_messages": "preserved; detailed guidance is carried in error.hint and stable data fields",
+    "new_options": 0,
+    "proof_semantics": "unchanged",
+    "success_path_file_reads": "no new read call; guidance objects are constructed only in failure/refusal paths"
+  },
+  "declared_refusal": {
+    "example_reason": "E-... is declared, not observed",
+    "human_bytes": 226,
+    "human_lines": 2,
+    "json_fields": [
+      "evidence_id",
+      "evidence_provenance",
+      "evidence_rejection",
+      "recovery_command"
+    ],
+    "no_concrete_check": "the recorded declared text is not assumed executable; the message gives the afol d -S <session> <task> -x \"<cmd>\" recovery form and says to replace <cmd>"
+  },
+  "fixtures": {
+    "missing-program": {
+      "after": {
+        "human_bytes": 152,
+        "human_lines": 2,
+        "marker_leaked": false,
+        "rerun_works": true,
+        "status": "spawn_failed"
+      },
+      "before": {
+        "human_bytes": 30,
+        "json_fields": false,
+        "rerun_works": false
+      }
+    },
+    "no-permission": {
+      "after": {
+        "human_bytes": 134,
+        "human_lines": 2,
+        "marker_leaked": false,
+        "rerun_works": true,
+        "status": "spawn_failed"
+      },
+      "before": {
+        "human_bytes": 30,
+        "json_fields": false,
+        "rerun_works": false
+      }
+    },
+    "output-limit": {
+      "after": {
+        "human_bytes": 222,
+        "human_lines": 2,
+        "marker_leaked": false,
+        "rerun_works": true,
+        "status": "output_limit"
+      },
+      "before": {
+        "human_bytes": 30,
+        "json_fields": false,
+        "rerun_works": false
+      }
+    },
+    "real-test-failure": {
+      "after": {
+        "human_bytes": 133,
+        "human_lines": 2,
+        "marker_leaked": false,
+        "rerun_works": true,
+        "status": "failed"
+      },
+      "before": {
+        "human_bytes": 30,
+        "json_fields": false,
+        "rerun_works": false
+      }
+    },
+    "signal": {
+      "after": {
+        "human_bytes": 201,
+        "human_lines": 2,
+        "marker_leaked": false,
+        "rerun_works": true,
+        "status": "signaled"
+      },
+      "before": {
+        "human_bytes": 30,
+        "json_fields": false,
+        "rerun_works": false
+      }
+    },
+    "timeout": {
+      "after": {
+        "human_bytes": 174,
+        "human_lines": 2,
+        "marker_leaked": false,
+        "rerun_works": true,
+        "status": "timed_out"
+      },
+      "before": {
+        "human_bytes": 30,
+        "json_fields": false,
+        "rerun_works": false
+      }
+    }
+  },
+  "generated_at": "2027-01-01T14:35:00Z",
+  "implementation": {
+    "base": "fix/afol-done-shell-operators d0e99e7a73bb5d42bc2f7c2132a4aa1f73e204bf",
+    "branch": "lab/done-guidance",
+    "fixture_commit": "f8ac270412d272e1fb066bdb3748d77a080b8052",
+    "focused_after": {
+      "expectations": 95,
+      "fail": 0,
+      "pass": 9
+    },
+    "frozen_before": {
+      "fail": 8,
+      "note": "the shell-misuse upfront repair already passed because #74 owns that behavior",
+      "pass": 1
+    },
+    "implementation_commit": "398fab948b1d3637a1077140a2fa0e33a67422ae",
+    "review_commit": "c79a0dd44af9529108717c90b7d54e86f8018276"
+  },
+  "independent_review": {
+    "findings_resolved": [
+      "legacy JSON error-message compatibility required keeping the old error.message and moving detail to hint/data fields",
+      "shell-misuse detection now uses the existing unquoted-operator parser so quoted Python semicolons are not false positives",
+      "batch success no longer constructs guidance data"
+    ],
+    "method": "checklist review in-session; child sessions prohibited"
+  },
+  "local_gates_pre_receipt": {
+    "ci1_quick_gates": {
+      "template_check": 0,
+      "toolchain": 0,
+      "typecheck": 0
+    },
+    "public_audit_alone": {
+      "exit": 0
+    },
+    "template_check": {
+      "exit": 0,
+      "expectations": 265,
+      "fail": 0,
+      "pass": 27
+    },
+    "testci": {
+      "exit": 0,
+      "expectations": 18202,
+      "fail": 0,
+      "note": "run on runtime commit c79a0dd before this receipt-only file",
+      "pass": 2814,
+      "skip": 5,
+      "tests": 2819
+    },
+    "toolchain": {
+      "exit": 0
+    },
+    "typecheck": {
+      "exit": 0
+    }
+  },
+  "merge_rehearsal_before_receipt": {
+    "merge_into_all_prior_drafts": "clean ort merge, including #75 semantic overlap in workbench.ts",
+    "testci": "pending at receipt time"
+  },
+  "output_hiding": {
+    "existing_tests_unchanged": [
+      "done child failures retain a bounded classification without child output",
+      "records a child signal without persisting child output"
+    ],
+    "leaks": 0,
+    "marker_locations_checked": [
+      "stdout",
+      "stderr",
+      "JSON",
+      "evidence ledger",
+      "event ledger",
+      "verification-runs ledger"
+    ]
+  },
+  "owner_decisions": [
+    "merge order for the draft stack",
+    "whether declared evidence should ever be treated as executable recovery text"
+  ],
+  "replay_before": {
+    "all_draft_merge_before_this_pr": "same as pr74",
+    "already_solved": "#74 solves unquoted shell-operator/builtin misuse before execution; #75 and #77 do not solve plain failure facts or declared-evidence refusal guidance",
+    "main": {
+      "declared": "rc2 generic authorization refusal",
+      "plain_failure": "rc1 only \"--test failed with exit code 1\"",
+      "shell_shaped": "rc1 only \"--test failed with exit code 1\""
+    },
+    "pr74": {
+      "declared": "unchanged generic refusal",
+      "plain_failure": "unchanged one-line failure",
+      "shell_shaped": "rc2 upfront argv-only refusal with repeated -x or --test-shell repair"
+    }
+  },
+  "schema_version": 1,
+  "scope": "AFOL lab round 10 Part B done failure/refusal recovery guidance; synthetic fixtures only",
+  "success_timing": {
+    "added_median_ms": -21.992,
+    "after_median_ms": 123.141,
+    "before_median_ms": 145.133,
+    "note": "negative means the after median was lower; process startup noise dominates, and either way the +5 ms budget is met",
+    "runs_per_side": 20
+  },
+  "unverified": [
+    "live agent behavior",
+    "very long commands near the 4,096-byte parser cap may require truncation in the human message",
+    "non-UTF8 argv bytes are outside the TypeScript CLI input model"
+  ],
+  "wiki_fact_check": {
+    "confirmed": [
+      "argv verification uses shell:false and cwd:root",
+      "child output is counted for output-limit enforcement and not persisted",
+      "done refusal is emitted through evidenceCompletionAuthorization",
+      "afol evidence records provenance declared"
+    ],
+    "wrong_or_corrected": []
+  }
+}

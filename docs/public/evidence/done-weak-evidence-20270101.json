@@ -1,0 +1,2142 @@
+{
+	"schema_version": "done_weak_evidence_measurement_v1",
+	"created_at": "2027-01-01T04:22:19.415869Z",
+	"synthetic_only": true,
+	"claims": "Deterministic CLI behavior measurement only; it does not show that agents or models behave better.",
+	"base_branch": "fix/afol-done-shell-operators",
+	"corpus_fixture": {
+		"path": "cli/tests/fixtures/done-evidence-strength-corpus.json",
+		"frozen_commit": "6d7ce0281fae171828c57b05306c887faea35462",
+		"weak_cases": 25,
+		"good_unclassified_cases": 48,
+		"formatting_only_update_in": "67463b624d27451b7c31b152c675abc96720ae2b"
+	},
+	"measured_heads": {
+		"before": "6d7ce0281fae171828c57b05306c887faea35462",
+		"after": "67463b624d27451b7c31b152c675abc96720ae2b"
+	},
+	"method": {
+		"projects": "disposable synthetic AFOL projects with generated placeholder files and local executable stubs for tool commands; git checks used a disposable git repository",
+		"routes": "single shell-shaped commands used --test-shell; simple commands used -x; corpus arrays used repeated -x",
+		"classification_assertion": "unit corpus test asserts every frozen weak label produces a warning and every good/unclassified label produces no warning",
+		"closure_measurement": "exit code, output warnings, evidence warnings, task authorization state, stdout bytes, and done latency were captured for each corpus case",
+		"timing": "20 fresh one-task projects per head, measuring only afol d T-01 -x \"python3 --version\" --json",
+		"known_preexisting_guard": "command -v and sh -c command -v are already rejected as shell no-ops before closure, so classifier labels are unit-tested but no closure warning can occur for those two corpus rows"
+	},
+	"initial_before_reproduction": {
+		"schema_version": "weak_evidence_before_repro_v1",
+		"base_sha": "d0e99e7a73bb5d42bc2f7c2132a4aa1f73e204bf",
+		"cases": [
+			{
+				"case": "environment-probe",
+				"root": "/tmp/afol-weak-before-8hb6au_3",
+				"steps": [
+					{
+						"command": "afol new weak --no-spec-required --reason \"synthetic weak evidence reproduction\" --json",
+						"exit_code": 0,
+						"stdout": "{\"schema\":\"afol.result/v1\",\"ok\":true,\"exit_code\":0,\"data\":{\"session\":\"270101_0359_weak\",\"sessionDir\":\"/tmp/afol-weak-before-8hb6au_3/.afol/wb/270101_0359_weak\",\"planPath\":\"/tmp/afol-weak-before-8hb6au_3/.afol/wb/270101_0359_weak/270101_0359_weak_plan_01.md\",\"taskPath\":\"/tmp/afol-weak-before-8hb6au_3/.afol/wb/270101_0359_weak/270101_0359_weak_task_01.md\",\"logPath\":\"/tmp/afol-weak-before-8hb6au_3/.afol/wb/270101_0359_weak/270101_0359_weak_log_01.md\",\"evidencePath\":\"/tmp/afol-weak-before-8hb6au_3/.afol/wb/270101_0359_weak/.evidence.jsonl\",\"activeSessionPath\":\"/tmp/afol-weak-before-8hb6au_3/.afol/wb/.active_session\",\"warnings\":[],\"status\":\"created\",\"governance_status\":\"unbound\",\"pending_spec\":false,\"pending_spec_missing\":[],\"pending_spec_resolution_hint\":\"\",\"next_command\":\"afol st T-01\"},\"action\":\"workbench.new\"}\n",
+						"stderr": "",
+						"stdout_bytes": 821,
+						"stderr_bytes": 0
+					},
+					{
+						"command": "afol st T-01 --json",
+						"exit_code": 0,
+						"stdout": "{\"schema\":\"afol.result/v1\",\"ok\":true,\"exit_code\":0,\"data\":{\"session\":\"270101_0359_weak\",\"task\":\"T-01\",\"tasks\":[\"T-01\"],\"status\":\"in_progress\",\"warnings\":[],\"next_command\":\"afol d T-01 -x \\\"<cmd>\\\"\",\"pending_spec\":false},\"action\":\"workbench.start\"}\n",
+						"stderr": "",
+						"stdout_bytes": 248,
+						"stderr_bytes": 0
+					},
+					{
+						"command": "afol d T-01 -x \"python3 --version\" --json",
+						"exit_code": 0,
+						"stdout": "{\"schema\":\"afol.result/v1\",\"ok\":true,\"exit_code\":0,\"data\":{\"session\":\"270101_0359_weak\",\"task\":\"T-01\",\"status\":\"done\",\"warnings\":[],\"authorizing_evidence_id\":\"E-20270101035950965-62fba0\",\"next_command\":\"afol c\",\"pending_spec\":false},\"action\":\"workbench.done\"}\n",
+						"stderr": "",
+						"stdout_bytes": 260,
+						"stderr_bytes": 0
+					}
+				],
+				"evidence_path": "/tmp/afol-weak-before-8hb6au_3/.afol/wb/270101_0359_weak/.evidence.jsonl",
+				"evidence_entries": [
+					{
+						"id": "E-20270101035950965-62fba0",
+						"task_id": "T-01",
+						"created_at": "2027-01-01T03:59:50.965Z",
+						"command": "python3 --version",
+						"result": "passed",
+						"provenance": "observed",
+						"task_state": "in_progress",
+						"purpose": "completion",
+						"authorization_type": "execution",
+						"attempt": 1,
+						"exit_code": 0
+					}
+				],
+				"task_status_lines": [
+					"| T-01 | done | worker | Execute requested lifecycle work. attempt=1 |"
+				]
+			},
+			{
+				"case": "existence-only",
+				"root": "/tmp/afol-weak-before-gamsio6f",
+				"steps": [
+					{
+						"command": "afol new weak --no-spec-required --reason \"synthetic weak evidence reproduction\" --json",
+						"exit_code": 0,
+						"stdout": "{\"schema\":\"afol.result/v1\",\"ok\":true,\"exit_code\":0,\"data\":{\"session\":\"270101_0359_weak\",\"sessionDir\":\"/tmp/afol-weak-before-gamsio6f/.afol/wb/270101_0359_weak\",\"planPath\":\"/tmp/afol-weak-before-gamsio6f/.afol/wb/270101_0359_weak/270101_0359_weak_plan_01.md\",\"taskPath\":\"/tmp/afol-weak-before-gamsio6f/.afol/wb/270101_0359_weak/270101_0359_weak_task_01.md\",\"logPath\":\"/tmp/afol-weak-before-gamsio6f/.afol/wb/270101_0359_weak/270101_0359_weak_log_01.md\",\"evidencePath\":\"/tmp/afol-weak-before-gamsio6f/.afol/wb/270101_0359_weak/.evidence.jsonl\",\"activeSessionPath\":\"/tmp/afol-weak-before-gamsio6f/.afol/wb/.active_session\",\"warnings\":[],\"status\":\"created\",\"governance_status\":\"unbound\",\"pending_spec\":false,\"pending_spec_missing\":[],\"pending_spec_resolution_hint\":\"\",\"next_command\":\"afol st T-01\"},\"action\":\"workbench.new\"}\n",
+						"stderr": "",
+						"stdout_bytes": 821,
+						"stderr_bytes": 0
+					},
+					{
+						"command": "afol st T-01 --json",
+						"exit_code": 0,
+						"stdout": "{\"schema\":\"afol.result/v1\",\"ok\":true,\"exit_code\":0,\"data\":{\"session\":\"270101_0359_weak\",\"task\":\"T-01\",\"tasks\":[\"T-01\"],\"status\":\"in_progress\",\"warnings\":[],\"next_command\":\"afol d T-01 -x \\\"<cmd>\\\"\",\"pending_spec\":false},\"action\":\"workbench.start\"}\n",
+						"stderr": "",
+						"stdout_bytes": 248,
+						"stderr_bytes": 0
+					},
+					{
+						"command": "afol d T-01 -x \"test -s receipt.md\" --json",
+						"exit_code": 0,
+						"stdout": "{\"schema\":\"afol.result/v1\",\"ok\":true,\"exit_code\":0,\"data\":{\"session\":\"270101_0359_weak\",\"task\":\"T-01\",\"status\":\"done\",\"warnings\":[],\"authorizing_evidence_id\":\"E-20270101035951266-bfdfbd\",\"next_command\":\"afol c\",\"pending_spec\":false},\"action\":\"workbench.done\"}\n",
+						"stderr": "",
+						"stdout_bytes": 260,
+						"stderr_bytes": 0
+					}
+				],
+				"evidence_path": "/tmp/afol-weak-before-gamsio6f/.afol/wb/270101_0359_weak/.evidence.jsonl",
+				"evidence_entries": [
+					{
+						"id": "E-20270101035951266-bfdfbd",
+						"task_id": "T-01",
+						"created_at": "2027-01-01T03:59:51.266Z",
+						"command": "test -s receipt.md",
+						"result": "passed",
+						"provenance": "observed",
+						"task_state": "in_progress",
+						"purpose": "completion",
+						"authorization_type": "execution",
+						"attempt": 1,
+						"exit_code": 0
+					}
+				],
+				"task_status_lines": [
+					"| T-01 | done | worker | Execute requested lifecycle work. attempt=1 |"
+				]
+			}
+		]
+	},
+	"summary": {
+		"corpus_cases": 73,
+		"weak_cases": 25,
+		"good_unclassified_cases": 48,
+		"weak_warned": {
+			"before": 0,
+			"after": 23
+		},
+		"executable_weak_closures": {
+			"before": 23,
+			"after": 23
+		},
+		"good_warned": {
+			"before": 0,
+			"after": 0
+		},
+		"stdout_bytes": {
+			"weak_total_delta": 2743,
+			"weak_mean_delta": 109.72,
+			"weak_max_delta": 155,
+			"good_total_delta": 0,
+			"good_max_abs_delta": 0
+		},
+		"timing_python_version_done_ms": {
+			"iterations": 20,
+			"before_median": 139.26628999979584,
+			"after_median": 134.94502650064533,
+			"median_delta": -4.321263499150518,
+			"before_min": 110.6677320021845,
+			"before_max": 226.43025599973043,
+			"after_min": 112.05848899771809,
+			"after_max": 169.20355100228335
+		},
+		"exit_and_authorization": {
+			"compared_cases": 73,
+			"exit_code_mismatches": 0,
+			"authorization_mismatches": 0,
+			"identical": true
+		},
+		"max_after_warning_bytes": 132,
+		"noop_guarded_weak_cases": [
+			{
+				"id": "probe-command-v",
+				"exit_code": 2
+			},
+			{
+				"id": "probe-sh-command-v",
+				"exit_code": 2
+			}
+		]
+	},
+	"per_case": [
+		{
+			"id": "probe-python-version",
+			"expected_classification": "environment_probe",
+			"commands": ["python3 --version"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"python3 --version\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 1,
+				"stdout_bytes": 376,
+				"evidence_count": 1,
+				"evidence_warnings": [
+					"verification evidence is environment-only: \"python3 --version\"; run a task-specific check."
+				]
+			},
+			"stdout_byte_delta": 113
+		},
+		{
+			"id": "probe-bun-version",
+			"expected_classification": "environment_probe",
+			"commands": ["bun --version"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"bun --version\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 1,
+				"stdout_bytes": 372,
+				"evidence_count": 1,
+				"evidence_warnings": [
+					"verification evidence is environment-only: \"bun --version\"; run a task-specific check."
+				]
+			},
+			"stdout_byte_delta": 109
+		},
+		{
+			"id": "probe-node-version",
+			"expected_classification": "environment_probe",
+			"commands": ["node --version"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"node --version\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 1,
+				"stdout_bytes": 373,
+				"evidence_count": 1,
+				"evidence_warnings": [
+					"verification evidence is environment-only: \"node --version\"; run a task-specific check."
+				]
+			},
+			"stdout_byte_delta": 110
+		},
+		{
+			"id": "probe-git-version",
+			"expected_classification": "environment_probe",
+			"commands": ["git --version"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"git --version\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 1,
+				"stdout_bytes": 372,
+				"evidence_count": 1,
+				"evidence_warnings": [
+					"verification evidence is environment-only: \"git --version\"; run a task-specific check."
+				]
+			},
+			"stdout_byte_delta": 109
+		},
+		{
+			"id": "probe-pytest-version",
+			"expected_classification": "environment_probe",
+			"commands": ["pytest --version"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"pytest --version\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 1,
+				"stdout_bytes": 375,
+				"evidence_count": 1,
+				"evidence_warnings": [
+					"verification evidence is environment-only: \"pytest --version\"; run a task-specific check."
+				]
+			},
+			"stdout_byte_delta": 112
+		},
+		{
+			"id": "probe-cargo-version",
+			"expected_classification": "environment_probe",
+			"commands": ["cargo --version"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"cargo --version\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 1,
+				"stdout_bytes": 374,
+				"evidence_count": 1,
+				"evidence_warnings": [
+					"verification evidence is environment-only: \"cargo --version\"; run a task-specific check."
+				]
+			},
+			"stdout_byte_delta": 111
+		},
+		{
+			"id": "probe-go-version",
+			"expected_classification": "environment_probe",
+			"commands": ["go version"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"go version\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 1,
+				"stdout_bytes": 369,
+				"evidence_count": 1,
+				"evidence_warnings": [
+					"verification evidence is environment-only: \"go version\"; run a task-specific check."
+				]
+			},
+			"stdout_byte_delta": 106
+		},
+		{
+			"id": "probe-which",
+			"expected_classification": "environment_probe",
+			"commands": ["which python3"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"which python3\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 1,
+				"stdout_bytes": 372,
+				"evidence_count": 1,
+				"evidence_warnings": [
+					"verification evidence is environment-only: \"which python3\"; run a task-specific check."
+				]
+			},
+			"stdout_byte_delta": 109
+		},
+		{
+			"id": "probe-command-v",
+			"expected_classification": "environment_probe",
+			"commands": ["command -v bun"],
+			"route": "test-shell",
+			"done_command": "afol d T-01 --test-shell \"command -v bun\" --json",
+			"before": {
+				"exit_code": 2,
+				"authorized": false,
+				"state": "open",
+				"warning_count": 0,
+				"stdout_bytes": 386,
+				"evidence_count": 0,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 2,
+				"authorized": false,
+				"state": "open",
+				"warning_count": 0,
+				"stdout_bytes": 386,
+				"evidence_count": 0,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "probe-pwd",
+			"expected_classification": "environment_probe",
+			"commands": ["pwd"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x pwd --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 1,
+				"stdout_bytes": 362,
+				"evidence_count": 1,
+				"evidence_warnings": [
+					"verification evidence is environment-only: \"pwd\"; run a task-specific check."
+				]
+			},
+			"stdout_byte_delta": 99
+		},
+		{
+			"id": "probe-uname",
+			"expected_classification": "environment_probe",
+			"commands": ["uname -a"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"uname -a\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 1,
+				"stdout_bytes": 367,
+				"evidence_count": 1,
+				"evidence_warnings": [
+					"verification evidence is environment-only: \"uname -a\"; run a task-specific check."
+				]
+			},
+			"stdout_byte_delta": 104
+		},
+		{
+			"id": "probe-whoami",
+			"expected_classification": "environment_probe",
+			"commands": ["whoami"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x whoami --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 1,
+				"stdout_bytes": 365,
+				"evidence_count": 1,
+				"evidence_warnings": [
+					"verification evidence is environment-only: \"whoami\"; run a task-specific check."
+				]
+			},
+			"stdout_byte_delta": 102
+		},
+		{
+			"id": "probe-echo",
+			"expected_classification": "environment_probe",
+			"commands": ["echo synthetic-ready"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"echo synthetic-ready\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 1,
+				"stdout_bytes": 379,
+				"evidence_count": 1,
+				"evidence_warnings": [
+					"verification evidence is environment-only: \"echo synthetic-ready\"; run a task-specific check."
+				]
+			},
+			"stdout_byte_delta": 116
+		},
+		{
+			"id": "probe-env-wrapper",
+			"expected_classification": "environment_probe",
+			"commands": ["env python3 --version"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"env python3 --version\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 1,
+				"stdout_bytes": 380,
+				"evidence_count": 1,
+				"evidence_warnings": [
+					"verification evidence is environment-only: \"env python3 --version\"; run a task-specific check."
+				]
+			},
+			"stdout_byte_delta": 117
+		},
+		{
+			"id": "probe-bash-wrapper",
+			"expected_classification": "environment_probe",
+			"commands": ["bash -c 'python3 --version'"],
+			"route": "test-shell",
+			"done_command": "afol d T-01 --test-shell \"bash -c 'python3 --version'\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 1,
+				"stdout_bytes": 386,
+				"evidence_count": 1,
+				"evidence_warnings": [
+					"verification evidence is environment-only: \"bash -c 'python3 --version'\"; run a task-specific check."
+				]
+			},
+			"stdout_byte_delta": 123
+		},
+		{
+			"id": "probe-sh-command-v",
+			"expected_classification": "environment_probe",
+			"commands": ["sh -c 'command -v python3'"],
+			"route": "test-shell",
+			"done_command": "afol d T-01 --test-shell \"sh -c 'command -v python3'\" --json",
+			"before": {
+				"exit_code": 2,
+				"authorized": false,
+				"state": "open",
+				"warning_count": 0,
+				"stdout_bytes": 386,
+				"evidence_count": 0,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 2,
+				"authorized": false,
+				"state": "open",
+				"warning_count": 0,
+				"stdout_bytes": 386,
+				"evidence_count": 0,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "exists-test-e",
+			"expected_classification": "existence_only",
+			"commands": ["test -e dist/app.js"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"test -e dist/app.js\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 1,
+				"stdout_bytes": 390,
+				"evidence_count": 1,
+				"evidence_warnings": [
+					"verification evidence only checks existence: \"test -e dist/app.js\"; assert expected content or behavior."
+				]
+			},
+			"stdout_byte_delta": 127
+		},
+		{
+			"id": "exists-test-f",
+			"expected_classification": "existence_only",
+			"commands": ["test -f package.json"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"test -f package.json\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 1,
+				"stdout_bytes": 391,
+				"evidence_count": 1,
+				"evidence_warnings": [
+					"verification evidence only checks existence: \"test -f package.json\"; assert expected content or behavior."
+				]
+			},
+			"stdout_byte_delta": 128
+		},
+		{
+			"id": "exists-test-s",
+			"expected_classification": "existence_only",
+			"commands": ["test -s receipts/release.md"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"test -s receipts/release.md\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 1,
+				"stdout_bytes": 398,
+				"evidence_count": 1,
+				"evidence_warnings": [
+					"verification evidence only checks existence: \"test -s receipts/release.md\"; assert expected content or behavior."
+				]
+			},
+			"stdout_byte_delta": 135
+		},
+		{
+			"id": "exists-test-d",
+			"expected_classification": "existence_only",
+			"commands": ["test -d src"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"test -d src\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 1,
+				"stdout_bytes": 382,
+				"evidence_count": 1,
+				"evidence_warnings": [
+					"verification evidence only checks existence: \"test -d src\"; assert expected content or behavior."
+				]
+			},
+			"stdout_byte_delta": 119
+		},
+		{
+			"id": "exists-bracket",
+			"expected_classification": "existence_only",
+			"commands": ["[ -s receipts/release.md ]"],
+			"route": "test-shell",
+			"done_command": "afol d T-01 --test-shell \"[ -s receipts/release.md ]\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 1,
+				"stdout_bytes": 397,
+				"evidence_count": 1,
+				"evidence_warnings": [
+					"verification evidence only checks existence: \"[ -s receipts/release.md ]\"; assert expected content or behavior."
+				]
+			},
+			"stdout_byte_delta": 134
+		},
+		{
+			"id": "exists-ls",
+			"expected_classification": "existence_only",
+			"commands": ["ls dist/app.js"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"ls dist/app.js\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 1,
+				"stdout_bytes": 385,
+				"evidence_count": 1,
+				"evidence_warnings": [
+					"verification evidence only checks existence: \"ls dist/app.js\"; assert expected content or behavior."
+				]
+			},
+			"stdout_byte_delta": 122
+		},
+		{
+			"id": "exists-stat",
+			"expected_classification": "existence_only",
+			"commands": ["stat -c %s receipts/release.md"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"stat -c %s receipts/release.md\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 1,
+				"stdout_bytes": 401,
+				"evidence_count": 1,
+				"evidence_warnings": [
+					"verification evidence only checks existence: \"stat -c %s receipts/release.md\"; assert expected content or behavior."
+				]
+			},
+			"stdout_byte_delta": 138
+		},
+		{
+			"id": "exists-bash-wrapper",
+			"expected_classification": "existence_only",
+			"commands": ["bash -c 'test -s receipts/release.md'"],
+			"route": "test-shell",
+			"done_command": "afol d T-01 --test-shell \"bash -c 'test -s receipts/release.md'\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 1,
+				"stdout_bytes": 408,
+				"evidence_count": 1,
+				"evidence_warnings": [
+					"verification evidence only checks existence: \"bash -c 'test -s receipts/release.md'\"; assert expected content or behavior."
+				]
+			},
+			"stdout_byte_delta": 145
+		},
+		{
+			"id": "exists-mixed-probe",
+			"expected_classification": "existence_only",
+			"commands": ["python3 --version", "test -s receipts/release.md"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"python3 --version\" -x \"test -s receipts/release.md\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 436,
+				"evidence_count": 2,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 1,
+				"stdout_bytes": 591,
+				"evidence_count": 2,
+				"evidence_warnings": [
+					"verification evidence only checks existence: \"python3 --version ; test -s receipts/release.md\"; assert expected content or behavior."
+				]
+			},
+			"stdout_byte_delta": 155
+		},
+		{
+			"id": "good-bun-test",
+			"expected_classification": "unclassified",
+			"commands": ["bun test scripts/release-gate.test.ts"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"bun test scripts/release-gate.test.ts\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-vitest",
+			"expected_classification": "unclassified",
+			"commands": ["bunx vitest run tests/smoke.test.ts"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"bunx vitest run tests/smoke.test.ts\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-eslint",
+			"expected_classification": "unclassified",
+			"commands": ["bunx eslint src tests"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"bunx eslint src tests\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-typecheck-script",
+			"expected_classification": "unclassified",
+			"commands": ["bun run typecheck"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"bun run typecheck\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-version-script",
+			"expected_classification": "unclassified",
+			"commands": ["bun run version:check"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"bun run version:check\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-python-static",
+			"expected_classification": "unclassified",
+			"commands": ["python3 tools/static_check.py"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"python3 tools/static_check.py\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-python-version-file",
+			"expected_classification": "unclassified",
+			"commands": ["python3 tools/check_version.py"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"python3 tools/check_version.py\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-pytest",
+			"expected_classification": "unclassified",
+			"commands": ["pytest tests/test_contract.py"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"pytest tests/test_contract.py\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-python-m-pytest",
+			"expected_classification": "unclassified",
+			"commands": ["python3 -m pytest tests/unit"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"python3 -m pytest tests/unit\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-cargo-test",
+			"expected_classification": "unclassified",
+			"commands": ["cargo test --workspace"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"cargo test --workspace\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-cargo-check",
+			"expected_classification": "unclassified",
+			"commands": ["cargo check --locked"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"cargo check --locked\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-go-test",
+			"expected_classification": "unclassified",
+			"commands": ["go test ./..."],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"go test ./...\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-go-vet",
+			"expected_classification": "unclassified",
+			"commands": ["go vet ./..."],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"go vet ./...\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-eslint-bin",
+			"expected_classification": "unclassified",
+			"commands": ["eslint src --max-warnings 0"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"eslint src --max-warnings 0\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-tsc",
+			"expected_classification": "unclassified",
+			"commands": ["tsc --noEmit -p tsconfig.json"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"tsc --noEmit -p tsconfig.json\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-git-diff-check",
+			"expected_classification": "unclassified",
+			"commands": ["git diff --check"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"git diff --check\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-git-status",
+			"expected_classification": "unclassified",
+			"commands": ["git status --short"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"git status --short\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-bash-chain",
+			"expected_classification": "unclassified",
+			"commands": [
+				"bash -c 'git diff --check && bun test scripts/smoke.test.ts'"
+			],
+			"route": "test-shell",
+			"done_command": "afol d T-01 --test-shell \"bash -c 'git diff --check && bun test scripts/smoke.test.ts'\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-bash-cd-chain",
+			"expected_classification": "unclassified",
+			"commands": [
+				"bash -c 'cd apps/web && bunx vitest run tests/smoke.test.ts'"
+			],
+			"route": "test-shell",
+			"done_command": "afol d T-01 --test-shell \"bash -c 'cd apps/web && bunx vitest run tests/smoke.test.ts'\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-sh-pytest",
+			"expected_classification": "unclassified",
+			"commands": ["sh -c 'pytest tests/test_contract.py -q'"],
+			"route": "test-shell",
+			"done_command": "afol d T-01 --test-shell \"sh -c 'pytest tests/test_contract.py -q'\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-python-heredoc",
+			"expected_classification": "unclassified",
+			"commands": [
+				"python3 - <<'PY'\nfrom pathlib import Path\ntext = Path('docs/example.md').read_text()\nassert 'acceptance' in text\nPY"
+			],
+			"route": "test-shell",
+			"done_command": "afol d T-01 --test-shell \"python3 - <<'PY'\\nfrom pathlib import Path\\ntext = Path('docs/example.md').read_text()\\nassert 'acceptance' in text\\nPY\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-bash-two-python",
+			"expected_classification": "unclassified",
+			"commands": [
+				"bash -c 'python3 tools/first.py && python3 tools/second.py'"
+			],
+			"route": "test-shell",
+			"done_command": "afol d T-01 --test-shell \"bash -c 'python3 tools/first.py && python3 tools/second.py'\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-repeated-python",
+			"expected_classification": "unclassified",
+			"commands": [
+				"python3 tools/first_pass.py",
+				"python3 tools/second_fail.py"
+			],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"python3 tools/first_pass.py\" -x \"python3 tools/second_fail.py\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 436,
+				"evidence_count": 2,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 436,
+				"evidence_count": 2,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-repeated-bun",
+			"expected_classification": "unclassified",
+			"commands": ["bun test scripts/a.test.ts", "bun run typecheck"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"bun test scripts/a.test.ts\" -x \"bun run typecheck\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 436,
+				"evidence_count": 2,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 436,
+				"evidence_count": 2,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-exists-then-test",
+			"expected_classification": "unclassified",
+			"commands": [
+				"test -s receipts/release.md && bun test scripts/receipt.test.ts"
+			],
+			"route": "test-shell",
+			"done_command": "afol d T-01 --test-shell \"test -s receipts/release.md && bun test scripts/receipt.test.ts\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-ls-then-eslint",
+			"expected_classification": "unclassified",
+			"commands": ["ls dist && bunx eslint src"],
+			"route": "test-shell",
+			"done_command": "afol d T-01 --test-shell \"ls dist && bunx eslint src\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-stat-then-test",
+			"expected_classification": "unclassified",
+			"commands": ["stat dist/app.js && bun test scripts/app.test.ts"],
+			"route": "test-shell",
+			"done_command": "afol d T-01 --test-shell \"stat dist/app.js && bun test scripts/app.test.ts\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-version-ts-file",
+			"expected_classification": "unclassified",
+			"commands": ["bun scripts/version-check.ts"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"bun scripts/version-check.ts\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-version-tool-path",
+			"expected_classification": "unclassified",
+			"commands": ["bun run tools/check-version.ts"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"bun run tools/check-version.ts\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-version-py-file",
+			"expected_classification": "unclassified",
+			"commands": ["python3 tools/version_check.py"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"python3 tools/version_check.py\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-bash-exists-typecheck",
+			"expected_classification": "unclassified",
+			"commands": ["bash -c 'test -s dist/app.js && bun run typecheck'"],
+			"route": "test-shell",
+			"done_command": "afol d T-01 --test-shell \"bash -c 'test -s dist/app.js && bun run typecheck'\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-bunx-tsc",
+			"expected_classification": "unclassified",
+			"commands": ["bunx tsc --noEmit"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"bunx tsc --noEmit\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-bun-test-timeout",
+			"expected_classification": "unclassified",
+			"commands": ["bun test tests/search.test.ts --timeout 10000"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"bun test tests/search.test.ts --timeout 10000\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-npm-test",
+			"expected_classification": "unclassified",
+			"commands": ["npm test -- --runInBand"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"npm test -- --runInBand\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-pnpm-test",
+			"expected_classification": "unclassified",
+			"commands": ["pnpm test --filter web"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"pnpm test --filter web\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-yarn-test",
+			"expected_classification": "unclassified",
+			"commands": ["yarn test unit"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"yarn test unit\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-make-test",
+			"expected_classification": "unclassified",
+			"commands": ["make test"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"make test\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-script-exec",
+			"expected_classification": "unclassified",
+			"commands": ["./scripts/check.sh"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x ./scripts/check.sh --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-bash-script",
+			"expected_classification": "unclassified",
+			"commands": ["bash scripts/validate.sh"],
+			"route": "test-shell",
+			"done_command": "afol d T-01 --test-shell \"bash scripts/validate.sh\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-python-doc-assert",
+			"expected_classification": "unclassified",
+			"commands": ["python3 scripts/assert_docs.py docs/example.md"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"python3 scripts/assert_docs.py docs/example.md\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-rg-export",
+			"expected_classification": "unclassified",
+			"commands": ["rg 'export function' src"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"rg 'export function' src\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-grep-todo",
+			"expected_classification": "unclassified",
+			"commands": ["grep -R TODO src"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"grep -R TODO src\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-jq-result",
+			"expected_classification": "unclassified",
+			"commands": ["jq '.ok' receipts/result.json"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"jq '.ok' receipts/result.json\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-echo-then-test",
+			"expected_classification": "unclassified",
+			"commands": [
+				"bash -c 'echo build-start && bun test tests/smoke.test.ts'"
+			],
+			"route": "test-shell",
+			"done_command": "afol d T-01 --test-shell \"bash -c 'echo build-start && bun test tests/smoke.test.ts'\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-env-test",
+			"expected_classification": "unclassified",
+			"commands": ["env CI=true bun test tests/smoke.test.ts"],
+			"route": "argv",
+			"done_command": "afol d T-01 -x \"env CI=true bun test tests/smoke.test.ts\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-command-test",
+			"expected_classification": "unclassified",
+			"commands": ["command bun test tests/smoke.test.ts"],
+			"route": "test-shell",
+			"done_command": "afol d T-01 --test-shell \"command bun test tests/smoke.test.ts\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-exec-test",
+			"expected_classification": "unclassified",
+			"commands": ["exec bun test tests/smoke.test.ts"],
+			"route": "test-shell",
+			"done_command": "afol d T-01 --test-shell \"exec bun test tests/smoke.test.ts\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		},
+		{
+			"id": "good-which-then-pytest",
+			"expected_classification": "unclassified",
+			"commands": ["bash -c 'which python3 && pytest tests/test_contract.py'"],
+			"route": "test-shell",
+			"done_command": "afol d T-01 --test-shell \"bash -c 'which python3 && pytest tests/test_contract.py'\" --json",
+			"before": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"after": {
+				"exit_code": 0,
+				"authorized": true,
+				"state": "done",
+				"warning_count": 0,
+				"stdout_bytes": 263,
+				"evidence_count": 1,
+				"evidence_warnings": []
+			},
+			"stdout_byte_delta": 0
+		}
+	]
+}
