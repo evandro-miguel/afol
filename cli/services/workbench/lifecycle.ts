@@ -185,7 +185,7 @@ export class DoneEvidenceAuthorizationError extends Error {
 			input.taskId,
 		);
 		super(
-			`Task ${input.taskId} requires passed evidence; authorization must be observed with exit_code 0: ${input.evidenceReason}.
+			`Task ${input.taskId} requires passed evidence observed with exit_code 0: ${input.evidenceReason}.
 next: ${recoveryCommand}`,
 		);
 		this.name = "DoneEvidenceAuthorizationError";
