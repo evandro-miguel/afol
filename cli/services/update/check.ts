@@ -296,6 +296,7 @@ function collectCurrentManifestEntries(
 			manifest[resolvedPath] = {
 				owner: manifest[resolvedPath]?.owner ?? "managed",
 				hash,
+				managedHash: hash,
 			};
 		}
 	};
@@ -349,14 +350,15 @@ function collectCurrentManifestEntries(
 					continue;
 				}
 				const exactOwnership = patterns.includes(templatePath);
-				manifest[templatePath] =
-					ownerName === "managed"
-						? {
-								...manifest[templatePath],
-								owner: ownerName,
-								exactOwnership,
-							}
-						: { owner: ownerName, exactOwnership };
+				// Keep any managed_hashes registration on the entry regardless
+				// of the ownership outcome: it is AFOL's record of the bytes it
+				// wrote itself, and the planner uses it to tell untouched
+				// machinery (safe to update) apart from owner text.
+				manifest[templatePath] = {
+					...manifest[templatePath],
+					owner: ownerName,
+					exactOwnership,
+				};
 			}
 		}
 	}

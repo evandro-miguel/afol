@@ -15,6 +15,12 @@ export type BootstrapManifestEntry = {
 	owner: ManagedOwnership;
 	hash?: string;
 	exactOwnership?: boolean;
+	/**
+	 * Hash registered in managed_hashes: bytes AFOL itself last wrote. Kept
+	 * separate from hash, which a project-owned entry may use to pin owner
+	 * content. Only managedHash proves the bytes are AFOL's own.
+	 */
+	managedHash?: string;
 };
 
 /**
@@ -259,6 +265,30 @@ export function planBootstrapOperations(
 					path,
 					"legacy-template-index",
 					"generated",
+					currentContent,
+					templateContent,
+				),
+			);
+			continue;
+		}
+
+		if (
+			manifestEntry?.owner === "project-owned" &&
+			!manifestEntry.exactOwnership &&
+			manifestEntry.managedHash !== undefined &&
+			manifestEntry.managedHash === currentHash
+		) {
+			// The bytes are exactly what AFOL itself last wrote (registered in
+			// managed_hashes), so there is no owner text to protect: folder
+			// coverage is a template default, not an owner decision, and AFOL
+			// machinery under it still receives template fixes. An exact owner
+			// mark always wins over this, because it is a deliberate claim.
+			operations.push(
+				buildOperationWithPatch(
+					"update-managed",
+					path,
+					"managed-hash-matches-manifest",
+					"managed",
 					currentContent,
 					templateContent,
 				),
