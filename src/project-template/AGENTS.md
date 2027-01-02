@@ -52,7 +52,7 @@ Select the governing spec before substantial implementation; specs are durable f
 (`-F <feature> -P <spec>` or `--feature-id <F-id> --parent-spec <spec-id>`) and replace the
 scaffold-only `test -d .afol` check with checks for the actual change.
 
-Ordinary work: `afol n` with `-t` and `--start` creates and starts T-01; `afol d -x --close` closes when the proof passes and no other task is open. Scaffold smoke, waived:
+Ordinary work: `afol n` with `-t` and `--start` creates and starts T-01; `afol d -x --close` closes when the proof passes. Scaffold smoke, waived:
 
 ```bash
 afol n scaffold-check -t Verify-scaffold --start --no-spec-required --reason template-example
@@ -67,7 +67,13 @@ implementation details in code, tests, and focused docs. `afol evidence` is diag
 required step before completion. Do not mark work complete from intention alone; evidence must name
 the command, artifact, or observed behavior that proves the acceptance criteria.
 
-A one-pass task can use `afol qt <theme> -t "<task>" -c "<check>"` instead. `-x` is argv-only, must pass; repeat -x, no shell operators. Batch:
+A one-pass task can use the one-shot path:
+
+```bash
+afol qt <theme> -t "<task>" -c "<check>"
+```
+
+`-x` is argv-only, must pass; repeat -x, no shell operators. Batch:
 `afol d T-01..T-n -x "<check>"`.
 
 Evolution learnings follow a proposal-before-apply cycle. Inspect with `afol evolve` and `afol help
