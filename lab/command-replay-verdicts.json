@@ -1,0 +1,221 @@
+{
+ "old": {
+  "correct": 5,
+  "weak-error": 2,
+  "wrong": 21,
+  "silent-lie": 13
+ },
+ "new": {
+  "correct": 27,
+  "weak-error": 6,
+  "wrong": 8,
+  "silent-lie": 0
+ },
+ "rows": [
+  {
+   "id": "cli-close-noargs",
+   "old": "weak-error",
+   "new": "weak-error"
+  },
+  {
+   "id": "cli-done-no-check",
+   "old": "wrong",
+   "new": "weak-error"
+  },
+  {
+   "id": "cli-done-noargs",
+   "old": "wrong",
+   "new": "wrong"
+  },
+  {
+   "id": "cli-done-shell-and",
+   "old": "wrong",
+   "new": "weak-error"
+  },
+  {
+   "id": "cli-evidence-notes",
+   "old": "wrong",
+   "new": "wrong"
+  },
+  {
+   "id": "cli-evidence-reverify",
+   "old": "wrong",
+   "new": "wrong"
+  },
+  {
+   "id": "cli-evidence-weak-head",
+   "old": "wrong",
+   "new": "wrong"
+  },
+  {
+   "id": "cli-evidence-weak-printf",
+   "old": "wrong",
+   "new": "wrong"
+  },
+  {
+   "id": "cli-new-unbound",
+   "old": "wrong",
+   "new": "wrong"
+  },
+  {
+   "id": "cli-qt-noop-check",
+   "old": "weak-error",
+   "new": "weak-error"
+  },
+  {
+   "id": "cli-st-no-task",
+   "old": "wrong",
+   "new": "wrong"
+  },
+  {
+   "id": "cli-status-json",
+   "old": "correct",
+   "new": "correct"
+  },
+  {
+   "id": "cli-status-json-longform",
+   "old": "correct",
+   "new": "correct"
+  },
+  {
+   "id": "cli-update-apply-bare",
+   "old": "correct",
+   "new": "weak-error"
+  },
+  {
+   "id": "cli-update-apply-reason",
+   "old": "correct",
+   "new": "weak-error"
+  },
+  {
+   "id": "cli-validate-strict-noproject",
+   "old": "correct",
+   "new": "correct"
+  },
+  {
+   "id": "shell-01",
+   "old": "silent-lie",
+   "new": "correct"
+  },
+  {
+   "id": "shell-02",
+   "old": "silent-lie",
+   "new": "correct"
+  },
+  {
+   "id": "shell-03",
+   "old": "wrong",
+   "new": "correct"
+  },
+  {
+   "id": "shell-04",
+   "old": "wrong",
+   "new": "correct"
+  },
+  {
+   "id": "shell-05",
+   "old": "wrong",
+   "new": "correct"
+  },
+  {
+   "id": "shell-06",
+   "old": "wrong",
+   "new": "correct"
+  },
+  {
+   "id": "shell-07",
+   "old": "silent-lie",
+   "new": "correct"
+  },
+  {
+   "id": "shell-08",
+   "old": "silent-lie",
+   "new": "correct"
+  },
+  {
+   "id": "shell-09",
+   "old": "silent-lie",
+   "new": "correct"
+  },
+  {
+   "id": "shell-10",
+   "old": "silent-lie",
+   "new": "correct"
+  },
+  {
+   "id": "shell-11",
+   "old": "silent-lie",
+   "new": "correct"
+  },
+  {
+   "id": "shell-12",
+   "old": "silent-lie",
+   "new": "correct"
+  },
+  {
+   "id": "shell-13",
+   "old": "silent-lie",
+   "new": "correct"
+  },
+  {
+   "id": "shell-14",
+   "old": "wrong",
+   "new": "correct"
+  },
+  {
+   "id": "shell-15",
+   "old": "wrong",
+   "new": "correct"
+  },
+  {
+   "id": "shell-16",
+   "old": "wrong",
+   "new": "correct"
+  },
+  {
+   "id": "shell-17",
+   "old": "silent-lie",
+   "new": "correct"
+  },
+  {
+   "id": "shell-18",
+   "old": "wrong",
+   "new": "wrong"
+  },
+  {
+   "id": "shell-19",
+   "old": "silent-lie",
+   "new": "correct"
+  },
+  {
+   "id": "shell-20",
+   "old": "silent-lie",
+   "new": "correct"
+  },
+  {
+   "id": "shell-21",
+   "old": "wrong",
+   "new": "correct"
+  },
+  {
+   "id": "shell-22",
+   "old": "wrong",
+   "new": "correct"
+  },
+  {
+   "id": "shell-23",
+   "old": "wrong",
+   "new": "correct"
+  },
+  {
+   "id": "shell-24",
+   "old": "wrong",
+   "new": "correct"
+  },
+  {
+   "id": "shell-25",
+   "old": "silent-lie",
+   "new": "correct"
+  }
+ ]
+}

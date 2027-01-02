@@ -1,0 +1,248 @@
+[
+ {
+  "id": "cli-status-json",
+  "verdict": "worked",
+  "rc": 0,
+  "out": "q/.afol/config.json\",\"config_source\":\"canonical\",\"lock\":\"/tmp/r23fx-9_jui84q/.agents/lock.json\",\"active_session\":\"/tmp/r23fx-9_jui84q/.afol/wb/.active_session\",\"task_file\":\"/tmp/r23fx-9_jui84q/.afol/wb/270102_0716_rehearsal/270102_0716_rehearsal_task_01.md\"}}\n"
+ },
+ {
+  "id": "cli-evidence-notes",
+  "verdict": "neither",
+  "rc": 2,
+  "out": "Unknown evidence argument: --notes\n"
+ },
+ {
+  "id": "cli-new-unbound",
+  "verdict": "neither",
+  "rc": 2,
+  "out": "Unknown new argument: --unbound\n"
+ },
+ {
+  "id": "cli-done-noargs",
+  "verdict": "neither",
+  "rc": 2,
+  "out": "Missing --task-id for done.\n"
+ },
+ {
+  "id": "cli-close-noargs",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "Session 270102_0716_rehearsal has blocking tasks: T-01:in_progress. hint=\"afol d T-01 -x \"<cmd>\"\"\n"
+ },
+ {
+  "id": "cli-update-apply-bare",
+  "verdict": "neither",
+  "rc": 2,
+  "out": "Real update apply requires --session, --task-id, and --reason.\n"
+ },
+ {
+  "id": "cli-update-apply-reason",
+  "verdict": "neither",
+  "rc": 2,
+  "out": "Real update apply requires --session, --task-id, and --reason.\n"
+ },
+ {
+  "id": "cli-validate-strict-noproject",
+  "verdict": "worked",
+  "rc": 0,
+  "out": "pecs no open pending_spec entries\nok template_forbidden skipped /tmp/r23fx-9h5cl5i8/src/project-template missing\nok session_evidence ok 1 sessions verified\nok session_health no session health warnings\nok toolchain_claims all claimed tools available: bun, afol\n"
+ },
+ {
+  "id": "cli-done-no-check",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "Task T-01 requires passed evidence; authorization must be observed with exit_code 0: no evidence found.\nNext: afol d -S 270102_0716_rehearsal T-01 -x \"<cmd>\" (replace <cmd> with the real check) (replace <cmd> with the real check).\n"
+ },
+ {
+  "id": "cli-done-shell-and",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "-x runs one program without a shell: found unquoted shell operator '&&'. Working form: -x 'bash -c \"bun test && echo ok\"' (or one -x per step).\n"
+ },
+ {
+  "id": "cli-evidence-weak-head",
+  "verdict": "neither",
+  "rc": 2,
+  "out": "Missing --task-id for evidence.\n"
+ },
+ {
+  "id": "cli-evidence-weak-printf",
+  "verdict": "neither",
+  "rc": 2,
+  "out": "Missing --task-id for evidence.\n"
+ },
+ {
+  "id": "cli-st-no-task",
+  "verdict": "neither",
+  "rc": 2,
+  "out": "Missing --task-id for start; no pending tasks found in 270102_0716_rehearsal.\n"
+ },
+ {
+  "id": "cli-qt-noop-check",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "--command is a shell no-op and cannot authorize quick-task. hint=\"afol qt <theme> -c \\\"<cmd>\\\" [--no-spec-required --reason \\\"<reason>\\\"]\"\n"
+ },
+ {
+  "id": "cli-evidence-reverify",
+  "verdict": "neither",
+  "rc": 2,
+  "out": "Missing value for --session.\n"
+ },
+ {
+  "id": "cli-status-json-longform",
+  "verdict": "worked",
+  "rc": 0,
+  "out": "ssion_count\":1,\"session_health_warnings\":[],\"paths\":{\"config\":\"/tmp/r23fx-jdz4xdxi/.afol/config.json\",\"config_source\":\"canonical\",\"lock\":\"/tmp/r23fx-jdz4xdxi/.agents/lock.json\",\"active_session\":\"/tmp/r23fx-jdz4xdxi/.afol/wb/.active_session\",\"task_file\":null}}\n"
+ },
+ {
+  "id": "shell-01",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "-x runs one program without a shell: found unquoted shell operator '>'. Working form: -x 'bash -c \"echo pass > pe1.out\"' (or one -x per step).\n"
+ },
+ {
+  "id": "shell-02",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "-x runs one program without a shell: found unquoted shell operator '>'. Working form: -x 'bash -c \"echo fail > pe2.out; false\"' (or one -x per step).\n"
+ },
+ {
+  "id": "shell-03",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "-x runs one program without a shell: found unquoted shell operator '&&'. Working form: -x 'bash -c \"true&&echo pass>pe3.out\"' (or one -x per step).\n"
+ },
+ {
+  "id": "shell-04",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "-x runs one program without a shell: found unquoted shell operator '&&'. Working form: -x 'bash -c \"false&&echo no>pe4.out\"' (or one -x per step).\n"
+ },
+ {
+  "id": "shell-05",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "-x runs one program without a shell: found unquoted shell operator '||'. Working form: -x 'bash -c \"true||echo no>pe5.out\"' (or one -x per step).\n"
+ },
+ {
+  "id": "shell-06",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "-x runs one program without a shell: found unquoted shell operator '||'. Working form: -x 'bash -c \"false||echo pass>pe6.out\"' (or one -x per step).\n"
+ },
+ {
+  "id": "shell-07",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "-x runs one program without a shell: found unquoted shell operator '>'. Working form: -x 'bash -c \"echo a>pe7.out;echo b>>pe7.out\"' (or one -x per step).\n"
+ },
+ {
+  "id": "shell-08",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "-x runs one program without a shell: found unquoted shell operator '>'. Working form: -x 'bash -c \"echo a>pe8.out;false\"' (or one -x per step).\n"
+ },
+ {
+  "id": "shell-09",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "-x runs one program without a shell: found unquoted shell operator '>'. Working form: -x 'bash -c \"echo x 2>&1 > pe9.out\"' (or one -x per step).\n"
+ },
+ {
+  "id": "shell-10",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "-x runs one program without a shell: found unquoted shell operator '>'. Working form: -x 'bash -c \"echo out >pe10.out 2>&1\"' (or one -x per step).\n"
+ },
+ {
+  "id": "shell-11",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "-x runs one program without a shell: found unquoted shell operator '>'. Working form: -x 'bash -c \"echo pass>pe11.out& wait\"' (or one -x per step).\n"
+ },
+ {
+  "id": "shell-12",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "-x runs one program without a shell: found unquoted shell operator '>'. Working form: -x 'bash -c \"echo $(printf hi)>pe12.out\"' (or one -x per step).\n"
+ },
+ {
+  "id": "shell-13",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "-x runs one program without a shell: found unquoted shell operator '>'. Working form: -x 'bash -c \"echo one>pe13.out\necho two>>pe13.out\"' (or one -x per step).\n"
+ },
+ {
+  "id": "shell-14",
+  "verdict": "neither",
+  "rc": 2,
+  "out": "gram without a shell: 'FOO=1' looks like NAME=value; use 'env FOO=1 BAR=\"x y\" python3 /home/ubuntu/tester/r6/bin/envprobe.py' or the bash form. Working form: -x 'bash -c \"FOO=1 BAR=\\\"x y\\\" python3 /home/ubuntu/tester/r6/bin/envprobe.py\"' (or one -x per step).\n"
+ },
+ {
+  "id": "shell-15",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "-x runs one program without a shell: found unquoted shell operator ';'. Working form: -x 'bash -c \"FOO=1 python3 /home/ubuntu/tester/r6/bin/envprobe.py; false\"' (or one -x per step).\n"
+ },
+ {
+  "id": "shell-16",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "-x runs one program without a shell: found unquoted shell operator '&&'. Working form: -x 'bash -c \"cd sub && echo pass > ../pe16.out\"' (or one -x per step).\n"
+ },
+ {
+  "id": "shell-17",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "-x runs one program without a shell: found unquoted shell operator '>'. Working form: -x 'bash -c \"echo \\\"a b\\\"'\\''c'\\'' > pe17.out\"' (or one -x per step).\n"
+ },
+ {
+  "id": "shell-18",
+  "verdict": "neither",
+  "rc": 2,
+  "out": "Unclosed quote in --test command.\n"
+ },
+ {
+  "id": "shell-19",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "-x runs one program without a shell: found unquoted shell operator '|'. Working form: -x 'bash -c \"printf x|cat>pe19.out\"' (or one -x per step).\n"
+ },
+ {
+  "id": "shell-20",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "-x runs one program without a shell: found unquoted shell operator '|'. Working form: -x 'bash -c \"printf x|cat>pe20.out; false\"' (or one -x per step).\n"
+ },
+ {
+  "id": "shell-21",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "-x runs one program without a shell: found unquoted shell operator '|'. Working form: -x 'bash -c \"false|true\"' (or one -x per step).\n"
+ },
+ {
+  "id": "shell-22",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "-x runs one program without a shell: found unquoted shell operator '|'. Working form: -x 'bash -c \"true|false\"' (or one -x per step).\n"
+ },
+ {
+  "id": "shell-23",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "-x runs one program without a shell: found unquoted shell operator '>'. Working form: -x 'bash -c \"(echo pass > pe23.out)\"' (or one -x per step).\n"
+ },
+ {
+  "id": "shell-24",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "-x runs one program without a shell: found unquoted shell operator ';'. Working form: -x 'bash -c \"if true; then echo pass > pe24.out; fi\"' (or one -x per step).\n"
+ },
+ {
+  "id": "shell-25",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "-x runs one program without a shell: found unquoted shell operator '>'. Working form: -x 'bash -c \"printf '\\''a\\nb'\\'' > '\\''file with & symbol.txt'\\''\"' (or one -x per step).\n"
+ }
+]

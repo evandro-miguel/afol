@@ -1,0 +1,248 @@
+[
+ {
+  "id": "cli-status-json",
+  "verdict": "worked",
+  "rc": 0,
+  "out": "7/.afol/config.json\",\"config_source\":\"canonical\",\"lock\":\"/tmp/r23fx-rgpzq4n7/.agents/lock.json\",\"active_session\":\"/tmp/r23fx-rgpzq4n7/.afol/wb/.active_session\",\"task_file\":\"/tmp/r23fx-rgpzq4n7/.afol/wb/270102_0713_rehearsal/270102_0713_rehearsal_task_01.md\"}}\n"
+ },
+ {
+  "id": "cli-evidence-notes",
+  "verdict": "neither",
+  "rc": 2,
+  "out": "Unknown evidence argument: --notes\n"
+ },
+ {
+  "id": "cli-new-unbound",
+  "verdict": "neither",
+  "rc": 2,
+  "out": "Unknown new argument: --unbound\n"
+ },
+ {
+  "id": "cli-done-noargs",
+  "verdict": "neither",
+  "rc": 2,
+  "out": "Missing --task-id for done.\n"
+ },
+ {
+  "id": "cli-close-noargs",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "Session 270102_0713_rehearsal has blocking tasks: T-01:in_progress. hint=\"afol d T-01 -x \"<cmd>\"\"\n"
+ },
+ {
+  "id": "cli-update-apply-bare",
+  "verdict": "worked",
+  "rc": 0,
+  "out": "ted:3, ignored:2, conflict:0\noperations: total=1 create=0 update=0 remove=0 conflict=0 preserve=1\napply operations:\n- preserve .afol/config.json\napply details (1 operations):\npreserve-project-owned .afol/config.json manifest-owner-project-owned\nbatch_id: none\n"
+ },
+ {
+  "id": "cli-update-apply-reason",
+  "verdict": "worked",
+  "rc": 0,
+  "out": "ted:3, ignored:2, conflict:0\noperations: total=1 create=0 update=0 remove=0 conflict=0 preserve=1\napply operations:\n- preserve .afol/config.json\napply details (1 operations):\npreserve-project-owned .afol/config.json manifest-owner-project-owned\nbatch_id: none\n"
+ },
+ {
+  "id": "cli-validate-strict-noproject",
+  "verdict": "worked",
+  "rc": 0,
+  "out": "pecs no open pending_spec entries\nok template_forbidden skipped /tmp/r23fx-whedx8_n/src/project-template missing\nok session_evidence ok 1 sessions verified\nok session_health no session health warnings\nok toolchain_claims all claimed tools available: bun, afol\n"
+ },
+ {
+  "id": "cli-done-no-check",
+  "verdict": "neither",
+  "rc": 2,
+  "out": "Task T-01 requires passed evidence; authorization must be observed with exit_code 0.\n"
+ },
+ {
+  "id": "cli-done-shell-and",
+  "verdict": "neither",
+  "rc": 1,
+  "out": "--test failed with exit code 1\n"
+ },
+ {
+  "id": "cli-evidence-weak-head",
+  "verdict": "neither",
+  "rc": 2,
+  "out": "Missing --task-id for evidence.\n"
+ },
+ {
+  "id": "cli-evidence-weak-printf",
+  "verdict": "neither",
+  "rc": 2,
+  "out": "Missing --task-id for evidence.\n"
+ },
+ {
+  "id": "cli-st-no-task",
+  "verdict": "neither",
+  "rc": 2,
+  "out": "Missing --task-id for start; no pending tasks found in 270102_0713_rehearsal.\n"
+ },
+ {
+  "id": "cli-qt-noop-check",
+  "verdict": "named-next",
+  "rc": 2,
+  "out": "--command is a shell no-op and cannot authorize quick-task. hint=\"afol qt <theme> -c \\\"<cmd>\\\" [--no-spec-required --reason \\\"<reason>\\\"]\"\n"
+ },
+ {
+  "id": "cli-evidence-reverify",
+  "verdict": "neither",
+  "rc": 2,
+  "out": "Missing value for --session.\n"
+ },
+ {
+  "id": "cli-status-json-longform",
+  "verdict": "worked",
+  "rc": 0,
+  "out": "ssion_count\":1,\"session_health_warnings\":[],\"paths\":{\"config\":\"/tmp/r23fx-pwa19_3b/.afol/config.json\",\"config_source\":\"canonical\",\"lock\":\"/tmp/r23fx-pwa19_3b/.agents/lock.json\",\"active_session\":\"/tmp/r23fx-pwa19_3b/.afol/wb/.active_session\",\"task_file\":null}}\n"
+ },
+ {
+  "id": "shell-01",
+  "verdict": "worked",
+  "rc": 0,
+  "out": "task done: T-01\nauthorizing evidence: E-20270102071334498-dad79d\nhint=\"afol c\"\n"
+ },
+ {
+  "id": "shell-02",
+  "verdict": "worked",
+  "rc": 0,
+  "out": "task done: T-01\nauthorizing evidence: E-20270102071335073-6ae359\nhint=\"afol c\"\n"
+ },
+ {
+  "id": "shell-03",
+  "verdict": "neither",
+  "rc": 1,
+  "out": "--test failed with exit code 1\n"
+ },
+ {
+  "id": "shell-04",
+  "verdict": "neither",
+  "rc": 1,
+  "out": "--test failed with exit code 1\n"
+ },
+ {
+  "id": "shell-05",
+  "verdict": "neither",
+  "rc": 1,
+  "out": "--test failed with exit code 1\n"
+ },
+ {
+  "id": "shell-06",
+  "verdict": "neither",
+  "rc": 1,
+  "out": "--test failed with exit code 1\n"
+ },
+ {
+  "id": "shell-07",
+  "verdict": "worked",
+  "rc": 0,
+  "out": "task done: T-01\nauthorizing evidence: E-20270102071338394-c04acc\nhint=\"afol c\"\n"
+ },
+ {
+  "id": "shell-08",
+  "verdict": "worked",
+  "rc": 0,
+  "out": "task done: T-01\nauthorizing evidence: E-20270102071339030-daf6be\nhint=\"afol c\"\n"
+ },
+ {
+  "id": "shell-09",
+  "verdict": "worked",
+  "rc": 0,
+  "out": "task done: T-01\nauthorizing evidence: E-20270102071339704-e37834\nhint=\"afol c\"\n"
+ },
+ {
+  "id": "shell-10",
+  "verdict": "worked",
+  "rc": 0,
+  "out": "task done: T-01\nauthorizing evidence: E-20270102071340312-ae6787\nhint=\"afol c\"\n"
+ },
+ {
+  "id": "shell-11",
+  "verdict": "worked",
+  "rc": 0,
+  "out": "task done: T-01\nauthorizing evidence: E-20270102071340903-701426\nhint=\"afol c\"\n"
+ },
+ {
+  "id": "shell-12",
+  "verdict": "worked",
+  "rc": 0,
+  "out": "task done: T-01\nauthorizing evidence: E-20270102071341461-a60493\nhint=\"afol c\"\n"
+ },
+ {
+  "id": "shell-13",
+  "verdict": "worked",
+  "rc": 0,
+  "out": "task done: T-01\nauthorizing evidence: E-20270102071342041-278478\nhint=\"afol c\"\n"
+ },
+ {
+  "id": "shell-14",
+  "verdict": "neither",
+  "rc": 1,
+  "out": "--test failed with exit code 1\n"
+ },
+ {
+  "id": "shell-15",
+  "verdict": "neither",
+  "rc": 1,
+  "out": "--test failed with exit code 1\n"
+ },
+ {
+  "id": "shell-16",
+  "verdict": "neither",
+  "rc": 1,
+  "out": "--test failed with exit code 1\n"
+ },
+ {
+  "id": "shell-17",
+  "verdict": "worked",
+  "rc": 0,
+  "out": "task done: T-01\nauthorizing evidence: E-20270102071344577-ea89a3\nhint=\"afol c\"\n"
+ },
+ {
+  "id": "shell-18",
+  "verdict": "neither",
+  "rc": 2,
+  "out": "Unclosed quote in --test command.\n"
+ },
+ {
+  "id": "shell-19",
+  "verdict": "worked",
+  "rc": 0,
+  "out": "task done: T-01\nauthorizing evidence: E-20270102071345897-779d09\nhint=\"afol c\"\n"
+ },
+ {
+  "id": "shell-20",
+  "verdict": "worked",
+  "rc": 0,
+  "out": "task done: T-01\nauthorizing evidence: E-20270102071346655-273eb5\nhint=\"afol c\"\n"
+ },
+ {
+  "id": "shell-21",
+  "verdict": "neither",
+  "rc": 1,
+  "out": "--test failed with exit code 1\n"
+ },
+ {
+  "id": "shell-22",
+  "verdict": "neither",
+  "rc": 1,
+  "out": "--test failed with exit code 1\n"
+ },
+ {
+  "id": "shell-23",
+  "verdict": "neither",
+  "rc": 1,
+  "out": "--test failed with exit code 1\n"
+ },
+ {
+  "id": "shell-24",
+  "verdict": "neither",
+  "rc": 1,
+  "out": "--test failed with exit code 1\n"
+ },
+ {
+  "id": "shell-25",
+  "verdict": "worked",
+  "rc": 0,
+  "out": "task done: T-01\nauthorizing evidence: E-20270102071349801-075ea0\nhint=\"afol c\"\n"
+ }
+]
