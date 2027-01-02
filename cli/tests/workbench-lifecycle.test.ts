@@ -945,7 +945,7 @@ describe("workbench lifecycle service", () => {
 				action: "workbench.new",
 			});
 			expect((missingEnvelope.error as Record<string, unknown>).message).toBe(
-				"Missing theme for new workstream.",
+				'Missing theme for new workstream.\nnext: afol new "<put your theme here>" -t "T-01 <put your task here>" --no-spec-required --reason "<put your reason here>"',
 			);
 		} finally {
 			rmSync(root, { recursive: true, force: true });
@@ -1492,12 +1492,14 @@ describe("workbench lifecycle service", () => {
 		}
 	});
 
-	test("done keeps --test non-shell", () => {
+	test("done refuses shell operators in argv-only --test", () => {
 		const root = mkRoot("done-test-non-shell");
 		try {
 			writeCliProjectContract(root);
 			const created = newWorkstream(root, "done-test-non-shell");
 			startTask(root, { session: created.session, taskId: "T-01" });
+			const taskBefore = readFileSync(created.taskPath, "utf8");
+			const evidenceBefore = readFileSync(created.evidencePath, "utf8");
 			const proc = runKernel(root, [
 				"done",
 				"--session",
@@ -1506,6 +1508,110 @@ describe("workbench lifecycle service", () => {
 				"T-01",
 				"--test",
 				"true && false",
+				"--json",
+			]);
+
+			expect(proc.status).toBe(2);
+			const payload = parseEnvelope(proc.stdout as string);
+			expect(payload).toMatchObject({
+				schema: "afol.result/v1",
+				ok: false,
+				action: "workbench.done",
+				exit_code: 2,
+			});
+			expect(payload.error).toMatchObject({
+				code: "workbench.invalid_arguments",
+			});
+			expect(
+				String((payload.error as { message?: unknown }).message),
+			).toContain("unquoted shell operator '&&'");
+			expect(
+				String((payload.error as { message?: unknown }).message),
+			).toContain("bash -c");
+			expect(payload.data).toMatchObject({
+				task_id: "T-01",
+				task_ids: ["T-01"],
+				failed_step: "parse",
+				status: "failed",
+				evidence_ids: [],
+			});
+			expect(readFileSync(created.taskPath, "utf8")).toBe(taskBefore);
+			expect(readFileSync(created.evidencePath, "utf8")).toBe(evidenceBefore);
+			expect(
+				existsSync(join(created.sessionDir, ".verification-runs.jsonl")),
+			).toBe(false);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("done refusal applies before batch verification without state or evidence", () => {
+		const root = mkRoot("done-test-batch-refusal");
+		try {
+			writeCliProjectContract(root);
+			const created = newWorkstream(root, "done-test-batch-refusal", {
+				tasks: ["first", "second"],
+				noSpecRequiredReason: "fixture",
+			});
+			startTask(root, { session: created.session, taskId: "T-01" });
+			startTask(root, { session: created.session, taskId: "T-02" });
+			const taskBefore = readFileSync(created.taskPath, "utf8");
+			const evidenceBefore = readFileSync(created.evidencePath, "utf8");
+			const proc = runKernel(root, [
+				"done",
+				"--session",
+				created.session,
+				"T-01..T-02",
+				"--test",
+				"true && false",
+				"--json",
+			]);
+
+			expect(proc.status).toBe(2);
+			const payload = parseEnvelope(proc.stdout as string);
+			expect(payload).toMatchObject({
+				schema: "afol.result/v1",
+				ok: false,
+				action: "workbench.done",
+				exit_code: 2,
+			});
+			expect(payload.error).toMatchObject({
+				code: "workbench.invalid_arguments",
+			});
+			expect(payload.data).toMatchObject({
+				task_id: "T-01",
+				task_ids: ["T-01", "T-02"],
+				failed_step: "parse",
+				status: "failed",
+				evidence_ids: [],
+			});
+			expect(readFileSync(created.taskPath, "utf8")).toBe(taskBefore);
+			expect(readFileSync(created.taskPath, "utf8")).toContain(
+				"| T-01 | in_progress |",
+			);
+			expect(readFileSync(created.taskPath, "utf8")).toContain(
+				"| T-02 | in_progress |",
+			);
+			expect(readFileSync(created.evidencePath, "utf8")).toBe(evidenceBefore);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("done executes quoted operators as argv content", () => {
+		const root = mkRoot("done-test-quoted-operator");
+		try {
+			writeCliProjectContract(root);
+			const created = newWorkstream(root, "done-test-quoted-operator");
+			startTask(root, { session: created.session, taskId: "T-01" });
+			const proc = runKernel(root, [
+				"done",
+				"--session",
+				created.session,
+				"--task-id",
+				"T-01",
+				"--test",
+				"bun -e 'console.log(1 | 2)'",
 				"--json",
 			]);
 
@@ -2130,10 +2236,10 @@ describe("workbench lifecycle service", () => {
 				"test",
 			]);
 			expect(created.status).toBe(0);
-			expect(created.stdout as string).toContain('hint="afol st T-01"');
+			expect(created.stdout as string).toContain('hint="afol st -S ');
 			const started = runKernel(root, ["st", "T-01"]);
 			expect(started.status).toBe(0);
-			expect(started.stdout as string).toContain('hint="afol d T-01 -x');
+			expect(started.stdout as string).toContain('hint="afol d -S ');
 			const invalid = runKernel(root, [
 				"d",
 				"T-01",
@@ -2164,7 +2270,7 @@ describe("workbench lifecycle service", () => {
 				`afol d -S ${created.session} T-01 -x`,
 			);
 			expect((proc.stdout as string).length).toBeLessThan(200);
-			expect(proc.stdout as string).toContain('hint="afol d T-01 -x');
+			expect(proc.stdout as string).toContain('hint="afol d -S ');
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
@@ -2186,7 +2292,7 @@ describe("workbench lifecycle service", () => {
 
 			expect(proc.status).toBe(0);
 			const stdout = proc.stdout as string;
-			expect(stdout).toContain('hint="afol d T-01 -x');
+			expect(stdout).toContain('hint="afol d -S ');
 			const lines = stdout.trim().split("\n");
 			expect(lines[0]).toBe("task started: T-01");
 			expect(lines.some((line) => line.startsWith("briefing:"))).toBe(true);
@@ -2216,7 +2322,7 @@ describe("workbench lifecycle service", () => {
 
 			expect(proc.status).toBe(0);
 			const stdout = proc.stdout as string;
-			expect(stdout).toContain('hint="afol d T-01 -x');
+			expect(stdout).toContain('hint="afol d -S ');
 			const lines = stdout.trim().split("\n");
 			expect(lines[0]).toBe("task started: T-01");
 			const briefing = JSON.parse(lines.slice(1, -1).join("\n")) as {
@@ -2519,7 +2625,7 @@ describe("workbench lifecycle service", () => {
 				`afol d -S ${created.session} T-01 -x`,
 			);
 			expect((proc.stdout as string).length).toBeLessThan(200);
-			expect(proc.stdout as string).toContain('hint="afol d T-01 -x');
+			expect(proc.stdout as string).toContain('hint="afol d -S ');
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
@@ -2758,7 +2864,7 @@ describe("workbench lifecycle service", () => {
 
 			expect(() =>
 				doneTask(root, { session: created.session, taskId: "T-01" }),
-			).toThrow("authorization must be observed with exit_code 0");
+			).toThrow("requires passed evidence observed with exit_code 0");
 			expect(readFileSync(created.taskPath, "utf8")).toContain(
 				"| T-01 | pending | worker |",
 			);
@@ -5344,7 +5450,7 @@ describe("workbench lifecycle service", () => {
 			);
 
 			expect(result).toContain(
-				"local-state refresh failed after durable commit: injected refresh",
+				"local-state refresh failed after durable commit: injected refresh; run afol local-state rebuild",
 			);
 			expect(isSessionClosed(root, created.session)).toBe(true);
 			expect(readFileSync(created.taskPath, "utf8")).toContain(
@@ -6767,7 +6873,8 @@ describe("task completion authorization and transitions", () => {
 				`afol d -S ${created.session} T-01..T-03 -x`,
 			);
 			expect(renderedOutput).toContain("tasks done: 3 (T-01..T-03)");
-			expect(Buffer.byteLength(renderedOutput, "utf8")).toBeLessThan(160);
+			// Cap raised from 260: the worded verification placeholder lengthens the mandated done hint.
+			expect(Buffer.byteLength(renderedOutput, "utf8")).toBeLessThan(310);
 		} finally {
 			console.log = originalLog;
 			rmSync(root, { recursive: true, force: true });
@@ -7382,7 +7489,8 @@ describe("task completion authorization and transitions", () => {
 			expect(
 				telemetry.filter((entry) => entry.event_type === "task_complete"),
 			).toHaveLength(0);
-			expect(Buffer.byteLength(output.join("\n"), "utf8")).toBeLessThan(200);
+			// Cap raised from 200: the mandated session-end close/commit hint adds one line.
+			expect(Buffer.byteLength(output.join("\n"), "utf8")).toBeLessThan(300);
 		} finally {
 			console.log = originalLog;
 			rmSync(root, { recursive: true, force: true });
@@ -7586,7 +7694,7 @@ describe("task completion authorization and transitions", () => {
 			});
 			expect(() =>
 				doneTask(root, { session: created.session, taskId: "T-01" }),
-			).toThrow("authorization must be observed with exit_code 0");
+			).toThrow("requires passed evidence observed with exit_code 0");
 
 			const observed = recordObservedSuccess(root, {
 				session: created.session,

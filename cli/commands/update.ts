@@ -3,11 +3,12 @@ import {
 	existsSync,
 	lstatSync,
 	mkdirSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
 	statSync,
 } from "node:fs";
-import { dirname } from "node:path";
+import { basename, dirname, join } from "node:path";
 import {
 	envelopeErr,
 	envelopeOk,
@@ -19,7 +20,11 @@ import {
 	type OperationContext,
 	requiresApproval,
 } from "../core/operation-context";
-import { atomicWriteBytes, atomicWriteText } from "../services/io/atomic";
+import {
+	atomicWriteBytes,
+	atomicWriteText,
+	isAfolAtomicTempName,
+} from "../services/io/atomic";
 import {
 	syncDirectoryDurablyIfSupported,
 	syncFileDurably,
@@ -31,6 +36,8 @@ import {
 	withResourceLocks,
 	withSessionLock,
 } from "../services/io/session-lock";
+import { rebuildProjectIndexes } from "../services/local-state/project-indexes";
+import { rebuildWorkBenchIndex } from "../services/local-state/workbench-index";
 import {
 	createMutationId,
 	loadMutationJournal,
@@ -54,6 +61,18 @@ import {
 	type UpdateOperation,
 } from "../services/update/check";
 import { assertTaskInProgress } from "../services/workbench/lifecycle";
+import { buildNextStepLines } from "../services/workbench/next-step";
+import {
+	defaultAllowGlobalFallback,
+	resolveSession as resolveImplicitSessionFull,
+} from "../services/workbench/session-context";
+
+function resolveImplicitSession(root: string): { session: string } | null {
+	return resolveImplicitSessionFull(root, {
+		allowGlobalFallback: defaultAllowGlobalFallback(),
+	});
+}
+
 import {
 	backupPath as makeBackupPath,
 	normalizeHash,
@@ -195,7 +214,9 @@ function parseUpdateArgs(values: string[]): ParsedUpdateArgs {
 			index += 1;
 			continue;
 		}
-		throw new Error(`Unknown update argument: ${value}`);
+		throw new Error(
+			`Unknown update argument: ${value}\nnext: afol update check`,
+		);
 	}
 
 	return parsed;
@@ -204,6 +225,7 @@ function parseUpdateArgs(values: string[]): ParsedUpdateArgs {
 function requireApplyContext(
 	args: ParsedUpdateArgs,
 	allowUnboundContext = false,
+	projectRoot = "",
 ): void {
 	if (allowUnboundContext) {
 		if (!args.reason.trim()) {
@@ -212,8 +234,28 @@ function requireApplyContext(
 		return;
 	}
 	if (!args.session.trim() || !args.taskId.trim() || !args.reason.trim()) {
+		let guidance = "";
+		if (projectRoot) {
+			try {
+				const resolved = resolveImplicitSession(projectRoot)?.session ?? "";
+				const session = args.session.trim() || resolved;
+				if (session) {
+					guidance = `\n${buildNextStepLines(projectRoot, {
+						command: "update apply",
+						session,
+						tail: '--reason "<why>"',
+					}).join("\n")}`;
+				} else {
+					guidance =
+						'\nnext: afol new "<theme>" -t "T-01 <task>" --no-spec-required --reason "<why>"';
+				}
+			} catch {
+				guidance = "";
+			}
+		}
 		throw new Error(
-			"Real update apply requires --session, --task-id, and --reason.",
+			"Real update apply requires --session, --task-id, and --reason." +
+				guidance,
 		);
 	}
 }
@@ -254,6 +296,7 @@ type UpdateApplyRuntime = {
 	failAfterPrepared?: boolean | undefined;
 	failBeforeJournalAppend?: boolean | undefined;
 	failBeforeRollbackJournalAppend?: boolean | undefined;
+	failLocalStateIndexRebuild?: boolean | undefined;
 	cliRoot?: string | undefined;
 	invocationPath?: string | undefined;
 	beforeLockedReplan?: (() => void) | undefined;
@@ -871,6 +914,41 @@ function assertTerminalOutcome(
 	}
 }
 
+/**
+ * Removes temporary files AFOL itself created for the batch targets and
+ * never renamed into place because the process died. Matches the exact
+ * atomic-write name pattern per target file — never a wide `*.tmp`.
+ */
+function removeAfolTempLeftovers(absolutePaths: string[]): void {
+	const byDir = new Map<string, Set<string>>();
+	for (const absolutePath of absolutePaths) {
+		const dir = dirname(absolutePath);
+		const names = byDir.get(dir) ?? new Set<string>();
+		names.add(basename(absolutePath));
+		byDir.set(dir, names);
+	}
+	for (const [dir, names] of byDir) {
+		let entries: string[] = [];
+		try {
+			entries = readdirSync(dir);
+		} catch {
+			continue;
+		}
+		for (const entry of entries) {
+			for (const name of names) {
+				if (!isAfolAtomicTempName(name, entry)) {
+					continue;
+				}
+				try {
+					rmSync(join(dir, entry), { force: true });
+				} catch {
+					// A leftover temp file never blocks recovery.
+				}
+			}
+		}
+	}
+}
+
 function recoverInterruptedUpdateBatches(
 	projectRoot: string,
 	requestedBatch?: string,
@@ -1054,6 +1132,7 @@ function recoverInterruptedUpdateBatches(
 							status: "rolled_back" as const,
 						})),
 					);
+					removeAfolTempLeftovers(planned.map((entry) => entry.absolutePath));
 				},
 			);
 		}
@@ -1542,6 +1621,7 @@ export async function runUpdateCommand(
 					io.stdout(
 						formatUpdateCheck(result, command, {
 							verbose: parsedArgs.verbose,
+							projectRoot,
 						}).trimEnd(),
 					);
 				}
@@ -1559,6 +1639,7 @@ export async function runUpdateCommand(
 					io.stdout(
 						formatUpdateCheck(result, "apply", {
 							verbose: parsedArgs.verbose,
+							projectRoot,
 						}).trimEnd(),
 					);
 				}
@@ -1571,6 +1652,7 @@ export async function runUpdateCommand(
 					io.stdout(
 						formatUpdateCheck(result, "apply", {
 							verbose: parsedArgs.verbose,
+							projectRoot,
 						}).trimEnd(),
 					);
 				}
@@ -1582,7 +1664,11 @@ export async function runUpdateCommand(
 						"Real update apply requires local interactive approval.",
 					);
 				}
-				requireApplyContext(parsedArgs, parsedArgs.allowUnboundContext);
+				requireApplyContext(
+					parsedArgs,
+					parsedArgs.allowUnboundContext,
+					projectRoot,
+				);
 				if (!parsedArgs.allowUnboundContext) {
 					assertTaskInProgress(
 						projectRoot,
@@ -1608,7 +1694,11 @@ export async function runUpdateCommand(
 						"Real update apply requires local interactive approval.",
 					);
 				}
-				requireApplyContext(parsedArgs, parsedArgs.allowUnboundContext);
+				requireApplyContext(
+					parsedArgs,
+					parsedArgs.allowUnboundContext,
+					projectRoot,
+				);
 				if (parsedArgs.allowUnboundContext) requireAllowedUnboundContext();
 				else
 					assertTaskInProgress(
@@ -1631,6 +1721,22 @@ export async function runUpdateCommand(
 					assertLockedWriteAllowed,
 				),
 			);
+			// A successful apply writes mutation metadata that staleness checks
+			// track; rebuild the indexes once so strict validation passes right
+			// after the upgrade. A rebuild failure must not undo the apply.
+			let localStateIndexOk = true;
+			try {
+				if (runtime.failLocalStateIndexRebuild) {
+					throw new Error("Injected update local-state index rebuild failure");
+				}
+				rebuildWorkBenchIndex(projectRoot);
+				rebuildProjectIndexes(projectRoot);
+			} catch {
+				localStateIndexOk = false;
+			}
+			const localStateIndexLine = localStateIndexOk
+				? "local_state_index: ok"
+				: "local_state_index: failed; next: run afol local-state rebuild";
 			if (parsedArgs.json) {
 				io.stdout(
 					stringifyEnvelope(
@@ -1638,17 +1744,19 @@ export async function runUpdateCommand(
 							{
 								...jsonResultData(applied.result, parsedArgs.verbose),
 								batch_id: applied.batchId,
+								local_state_index: localStateIndexOk ? "ok" : "failed",
 							},
 							"update.apply",
 							0,
 						),
 					),
 				);
+				if (!localStateIndexOk) io.stderr(localStateIndexLine);
 			} else {
 				io.stdout(
 					`${formatUpdateCheck(applied.result, command, {
 						verbose: parsedArgs.verbose,
-					}).trimEnd()}\nbatch_id: ${applied.batchId ?? "none"}`,
+					}).trimEnd()}\nbatch_id: ${applied.batchId ?? "none"}\n${localStateIndexLine}`,
 				);
 			}
 			return 0;

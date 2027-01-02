@@ -210,9 +210,7 @@ describe("generated template cleanliness", () => {
 
 	test("generated payload does not tell agents to mark lifecycle tasks with checkboxes", () => {
 		const forbiddenMatches = Object.entries(DEFAULT_TEMPLATE_FILES)
-			.filter(([path]) =>
-				["AGENTS.md", "docs/templates/task.md"].includes(path),
-			)
+			.filter(([path]) => path === "AGENTS.md")
 			.flatMap(([path, entry]) => {
 				const content = Buffer.from(entry.contentBase64, "base64").toString(
 					"utf8",

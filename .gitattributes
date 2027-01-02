@@ -1,3 +1,8 @@
 # Canonical template and CLI text is hashed byte-for-byte.
 /cli/** text eol=lf
 /src/project-template/** text eol=lf
+
+# The extensionless afol launcher and shell scripts must stay LF everywhere:
+# CRLF checkouts break bash (set: pipefail\r: invalid option name).
+/afol text eol=lf
+*.sh text eol=lf

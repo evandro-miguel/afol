@@ -14,6 +14,7 @@ type ValidationCheck = {
 	id: string;
 	ok: boolean;
 	message: string;
+	warning?: string;
 };
 
 type ValidationReport = {
@@ -67,9 +68,13 @@ function parseValidateArgs(args: string[]): {
 			continue;
 		}
 		if (value.startsWith("-")) {
-			throw new Error(`Unknown validate argument: ${value}`);
+			throw new Error(
+				`Unknown validate argument: ${value}\nnext: afol validate project`,
+			);
 		}
-		throw new Error(`Unexpected validate argument: ${value}`);
+		throw new Error(
+			`Unexpected validate argument: ${value}\nnext: afol validate project`,
+		);
 	}
 
 	return { json, checkDrift, strict, mode };
@@ -81,9 +86,10 @@ function formatReport(report: ValidationReport): string {
 		`validate: ${report.ok ? "passed" : "failed"}`,
 		`checks: ${report.checks.length}`,
 		`failed: ${failed.length}`,
-		...report.checks.map(
-			(check) => `${check.ok ? "ok" : "fail"} ${check.id} ${check.message}`,
-		),
+		...report.checks.flatMap((check) => [
+			`${check.ok ? "ok" : "fail"} ${check.id} ${check.message}`,
+			...(check.warning ? [`warning: ${check.warning}`] : []),
+		]),
 	].join("\n");
 }
 

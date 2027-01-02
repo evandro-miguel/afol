@@ -8,6 +8,7 @@ import {
 	getSpecCheck,
 } from "../../services/spec-gate/checker";
 import type { SpecCheckResult } from "../../services/spec-gate/types";
+import { detectZeroTestRun } from "../../services/workbench/verify";
 import type { VerificationSpec } from "./types";
 
 export type { VerificationSpec } from "./types";
@@ -116,7 +117,34 @@ export type ObservedVerificationResult = {
 	status: ObservedVerificationStatus;
 	durationMs: number;
 	signal?: string;
+	/** True when the runner output proves zero tests ran; never carries output text. */
+	zeroTestsRun?: boolean;
+	/** errno style code when the child could not start (ENOENT, EACCES, ...). */
+	spawnErrorCode?: string;
+	/**
+	 * Last lines of child output. Internal handoff only: never written to
+	 * events, evidence or any tracked file; the done flow writes it to a
+	 * git-ignored file under .afol/tmp and points the error line there.
+	 */
+	outputTail?: string;
 };
+
+/** Classify how an observed verification failed, for evidence records. */
+export function verificationFailureClass(
+	result: ObservedVerificationResult,
+	mode: "argv" | "shell",
+): string | null {
+	if (result.status === "passed") return null;
+	if (result.status === "timed_out") return "timeout";
+	if (result.status === "spawn_failed") {
+		if (result.spawnErrorCode === "ENOENT") {
+			return mode === "argv" ? "command not found" : "could not start";
+		}
+		if (result.spawnErrorCode === "EACCES") return "not executable";
+		return "could not start";
+	}
+	return "ran and failed";
+}
 
 export type RunVerificationAsyncOptions = {
 	timeoutMs?: number;
@@ -235,7 +263,10 @@ export function runVerificationAsync(
 				forceKill.unref();
 			}
 		};
+		let outputTail = "";
 		const countOutput = (chunk: Buffer | string): void => {
+			const text = Buffer.isBuffer(chunk) ? chunk.toString("utf8") : chunk;
+			outputTail = (outputTail + text).slice(-16384);
 			outputBytes += Buffer.isBuffer(chunk)
 				? chunk.byteLength
 				: Buffer.byteLength(chunk, "utf8");
@@ -247,11 +278,14 @@ export function runVerificationAsync(
 		options.signal?.addEventListener("abort", abortHandler, { once: true });
 		const timeout = setTimeout(() => terminate("timed_out"), timeoutMs);
 		timeout.unref();
-		child.once("error", () => {
+		child.once("error", (error) => {
+			const code = (error as NodeJS.ErrnoException).code;
 			finish({
 				exitCode: 1,
 				status: forcedStatus ?? "spawn_failed",
 				durationMs: durationMs(),
+				...(code ? { spawnErrorCode: code as string } : {}),
+				outputTail,
 			});
 		});
 		child.once("close", (code, signal) => {
@@ -269,6 +303,10 @@ export function runVerificationAsync(
 				status,
 				durationMs: durationMs(),
 				...(signal ? { signal } : {}),
+				...(status === "passed" && detectZeroTestRun(outputTail)
+					? { zeroTestsRun: true }
+					: {}),
+				outputTail,
 			});
 		});
 	});

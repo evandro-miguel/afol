@@ -16,6 +16,22 @@ import {
 
 import { assertReplacementMetadata } from "./replacement-metadata";
 
+/**
+ * Exact matcher for the temporary files atomicWrite creates for `fileName`
+ * in the same directory: `.<label>.<pid>.<uuid>.tmp`. Recovery uses it to
+ * remove only AFOL's own interrupted writes — never a wide `*.tmp`.
+ */
+export function isAfolAtomicTempName(
+	fileName: string,
+	candidate: string,
+): boolean {
+	const label = sanitizeTempLabel(fileName).slice(0, 64);
+	const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	return new RegExp(
+		`^\\.${escaped}\\.\\d+\\.[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\.tmp$`,
+	).test(candidate);
+}
+
 function sanitizeTempLabel(path: string): string {
 	return path
 		.replace(/[\\/:*?"<>|]/g, "_")

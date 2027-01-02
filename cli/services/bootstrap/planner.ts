@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { createPatch } from "diff";
 import { matchesTemplateForbiddenPattern } from "../../schemas/template-policy";
 import type { TemplateFileMap } from "../template/payload";
+import knownTemplateHashes from "./known-template-hashes.json";
 
 export type ManagedOwnership =
 	| "managed"
@@ -13,7 +14,24 @@ export type ManagedOwnership =
 export type BootstrapManifestEntry = {
 	owner: ManagedOwnership;
 	hash?: string;
+	exactOwnership?: boolean;
+	/**
+	 * Hash registered in managed_hashes: bytes AFOL itself last wrote. Kept
+	 * separate from hash, which a project-owned entry may use to pin owner
+	 * content. Only managedHash proves the bytes are AFOL's own.
+	 */
+	managedHash?: string;
 };
+
+/**
+ * Generated paths AFOL itself rewrites continually as runtime data. Content
+ * there is never owner text, so unrecognized bytes are not conflicts. Static
+ * template docs (the README files) are never in this list.
+ */
+export const SELF_REWRITTEN_GENERATED_PATHS: ReadonlySet<string> = new Set([
+	".afol/data/events/events.jsonl",
+	".afol/data/index/local-state-index.json",
+]);
 
 export type BootstrapOperationKind =
 	| "create"
@@ -44,10 +62,30 @@ export type BootstrapPlan = {
 
 const LEGACY_SPECS_INDEX_PATH = ".afol/adm/specs/INDEX.md";
 export const COMPLETION_LOCK_GITIGNORE_RULE = ".afol/wb/.locks/";
-// This is the untouched index shipped before the specs-index validation schema
-// was introduced. Only this exact scaffold payload is safe to migrate.
-const LEGACY_SPECS_INDEX_SHA256 =
-	"cbbc5c7bd9e882a44c2fc12a020e671fd2250ffd841ebe87fee4c5e4d736e808";
+
+type KnownTemplateHashes = {
+	version: number;
+	paths: Record<string, Record<string, string>>;
+};
+
+const KNOWN_TEMPLATE_HASHES = (knownTemplateHashes as KnownTemplateHashes)
+	.paths;
+
+/**
+ * Exact-bytes match against every version this path had in AFOL's published
+ * and predecessor git history. Only hashes ship, never old contents.
+ */
+export function isKnownLegacyTemplateHash(path: string, hash: string): boolean {
+	return Boolean(KNOWN_TEMPLATE_HASHES[path]?.[hash]);
+}
+
+/** The old AFOL commit a known legacy byte version first appeared in. */
+export function knownLegacyTemplateCommit(
+	path: string,
+	hash: string,
+): string | undefined {
+	return KNOWN_TEMPLATE_HASHES[path]?.[hash];
+}
 
 function sha256Hex(value: string): string {
 	return createHash("sha256").update(value).digest("hex");
@@ -56,7 +94,7 @@ function sha256Hex(value: string): string {
 function isLegacySpecsIndex(path: string, content: string): boolean {
 	return (
 		path === LEGACY_SPECS_INDEX_PATH &&
-		sha256Hex(content) === LEGACY_SPECS_INDEX_SHA256
+		isKnownLegacyTemplateHash(path, sha256Hex(content))
 	);
 }
 
@@ -177,6 +215,20 @@ export function planBootstrapOperations(
 		).toString("utf8");
 
 		if (typeof currentContent !== "string") {
+			if (
+				manifestEntry?.owner === "project-owned" &&
+				manifestEntry.exactOwnership
+			) {
+				// The owner marked this exact path and the file is gone: the
+				// deletion is theirs and stays.
+				operations.push({
+					kind: "preserve-project-owned",
+					path,
+					reason: "manifest-owner-project-owned-missing",
+					owner: "project-owned",
+				});
+				continue;
+			}
 			const preserveOperation = buildPreserveProjectOwnedOperation(
 				path,
 				manifestEntry?.owner,
@@ -220,6 +272,30 @@ export function planBootstrapOperations(
 			continue;
 		}
 
+		if (
+			manifestEntry?.owner === "project-owned" &&
+			!manifestEntry.exactOwnership &&
+			manifestEntry.managedHash !== undefined &&
+			manifestEntry.managedHash === currentHash
+		) {
+			// The bytes are exactly what AFOL itself last wrote (registered in
+			// managed_hashes), so there is no owner text to protect: folder
+			// coverage is a template default, not an owner decision, and AFOL
+			// machinery under it still receives template fixes. An exact owner
+			// mark always wins over this, because it is a deliberate claim.
+			operations.push(
+				buildOperationWithPatch(
+					"update-managed",
+					path,
+					"managed-hash-matches-manifest",
+					"managed",
+					currentContent,
+					templateContent,
+				),
+			);
+			continue;
+		}
+
 		const preserveOperation = buildPreserveProjectOwnedOperation(
 			path,
 			manifestEntry?.owner,
@@ -245,6 +321,25 @@ export function planBootstrapOperations(
 		}
 
 		if (manifestEntry?.owner === "generated") {
+			const recognized =
+				manifestEntry.hash === currentHash ||
+				isKnownLegacyTemplateHash(path, currentHash) ||
+				SELF_REWRITTEN_GENERATED_PATHS.has(path);
+			if (!recognized) {
+				// AFOL never overwrites text it does not recognise without saying
+				// so first — generated paths included.
+				operations.push(
+					buildOperationWithPatch(
+						"conflict",
+						path,
+						"generated-unrecognized-content",
+						"conflict",
+						currentContent,
+						templateContent,
+					),
+				);
+				continue;
+			}
 			operations.push(
 				buildOperationWithPatch(
 					"update-managed",
@@ -268,6 +363,20 @@ export function planBootstrapOperations(
 					path,
 					"managed-hash-matches-manifest",
 					manifestEntry.owner,
+					currentContent,
+					templateContent,
+				),
+			);
+			continue;
+		}
+
+		if (!manifestEntry?.hash && isKnownLegacyTemplateHash(path, currentHash)) {
+			operations.push(
+				buildOperationWithPatch(
+					"update-managed",
+					path,
+					`known-legacy-template-hash@${knownLegacyTemplateCommit(path, currentHash)}`,
+					owner === "managed" ? "generated" : owner,
 					currentContent,
 					templateContent,
 				),

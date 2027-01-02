@@ -420,14 +420,12 @@ describe("kernel front-door", () => {
 			const lines = (proc.stdout as string).trim().split("\n");
 			expect(lines.length).toBeLessThanOrEqual(71);
 			expect(proc.stdout as string).toContain("Usage: afol");
-			expect(proc.stdout as string).toContain(
-				"Agent fast path (active session)",
-			);
+			expect(proc.stdout as string).toContain("Agent fast path");
 			expect(proc.stdout as string).toContain(
 				'afol qt <theme> -t "<task>" -c "<check>"',
 			);
 			expect(proc.stdout as string).toContain(
-				'afol st T-01 -> afol d T-01 -x "<check>" -> afol c',
+				'afol d T-01 --test-shell "<shell-check>"',
 			);
 			for (const name of [
 				"s/status",
@@ -1417,17 +1415,17 @@ describe("kernel front-door", () => {
 			"#!/usr/bin/env bash\necho LEGACY:$*\n",
 		);
 		try {
-			for (const args of [
-				["task", "list"],
-				["query", "recent"],
-			]) {
-				const proc = runKernel(root, args);
+			for (const [args, hint] of [
+				[["task", "list"], "use afol st T-01"],
+				[["query", "recent"], "run afol -h"],
+			] as const) {
+				const proc = runKernel(root, [...args]);
 				expect(proc.status).toBe(2);
 				expect(proc.stdout as string).toBe("");
 				expect(proc.stderr as string).toContain(
 					`err unknown-command command=${args[0]}`,
 				);
-				expect(proc.stderr as string).toContain('hint="run afol -h"');
+				expect(proc.stderr as string).toContain(`hint="${hint}"`);
 				expect(proc.stderr as string).not.toContain("did_you_mean=task");
 				expect(proc.stderr as string).not.toContain("did_you_mean=query");
 				expect(proc.stderr as string).not.toContain("LEGACY:");

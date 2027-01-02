@@ -29,9 +29,13 @@ afol c
 `qt` is the 1-hop micro path (create → start → one verify → done → close).
 `n` → `st` → `d -x` → `c` is the governed path. `d -x` / `done --test` is the
 agent-facing default: argv-only verification plus observed evidence, no shell
-parsing. `true`, `:`, and other shell no-ops cannot authorize done. Missing
-`-x` is rejected. `done --test-shell` is local-operator-only; never use it for
-agent or remote/provider execution.
+parsing. Unquoted shell operators (`&&`, `||`, `|`, `;`, `>`, `<`) and leading
+`cd`, `export`, or `source` are refused before execution; repeat `-x` once per
+ordered step. Operators inside quotes remain argv content. Weak probe or
+existence-only checks warn but never block. `true`, `:`, and other shell
+no-ops cannot authorize done. Missing `-x` is rejected.
+`done --test-shell` is local-operator-only; never use it for agent or
+remote/provider execution.
 
 `e` is diagnostic only (a separate evidence receipt without completing). Do not
 teach `e` on the happy path. CI requires an explicit `-S <session-id>` or
@@ -44,6 +48,14 @@ For tasks completed with artifact evidence, keep the recorded file at
 the same path with the same bytes through strict verification and close.
 Closed sessions retain their historical evidence if the file later moves.
 
+Passing observed verification evidence carries a content-only git worktree
+snapshot (paths, HEAD, and blob ids). Close compares those bytes with the
+current worktree. Changed source files produce an advisory stale-evidence
+warning and `evidence_freshness` in JSON; close still closes and keeps exit 0.
+Use the printed `afol evidence reverify` command after close to replace stale
+proof. `.afol/**`, `.agents/**`, markdown, ignored files, unavailable git
+state, and oversized change sets never block close.
+
 Explicit-session examples:
 
 ```text
@@ -51,6 +63,15 @@ afol st T-01 -S <session-id>
 afol d T-01 -x "<check>" -S <session-id>
 afol c -S <session-id>
 ```
+
+The shared event ledger refuses lifecycle writes before they half-apply when
+too little room remains: `n`/`st` need 256 KiB and 1,000 lines free, while
+`evidence`/`d`/`c` may finish until only 16 KiB or 64 lines remain. Batch
+`d` multiplies that finishing room by task count: at least twice the measured
+per-task payload (2,236 bytes and 8 lines per task). Refusals exit
+nonzero before project mutation and use stable JSON code
+`EVENT_LEDGER_INSUFFICIENT_ROOM`; near-limit warnings remain advisory. There is
+no rotation command yet: tell the owner and see issue #83.
 
 ## Materialized state
 

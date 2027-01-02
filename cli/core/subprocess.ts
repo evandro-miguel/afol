@@ -17,6 +17,7 @@ export type BoundedSpawnOptions = {
 	cwd?: string | URL;
 	timeoutMs?: number;
 	maxBuffer?: number;
+	input?: string | undefined;
 	stdio?:
 		| "pipe"
 		| "ignore"
@@ -63,6 +64,7 @@ export function boundedSpawn(
 		killSignal: "SIGKILL",
 		cwd: options.cwd,
 		maxBuffer: options.maxBuffer,
+		input: options.input,
 		stdio: options.stdio,
 		shell: false,
 	});
