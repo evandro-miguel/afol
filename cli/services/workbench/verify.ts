@@ -1434,7 +1434,7 @@ export function declaredEvidenceCompletionNote(
 	return `evidence is declared, not observed: kept as a note, it does not complete ${taskId}; AFOL must run the check itself: ${declaredEvidenceCompletionCommand(session, taskId, command)}`;
 }
 
-const SHELL_BUILTINS_AND_KEYWORDS = new Set([
+const POSIX_BUILTINS_AND_KEYWORDS = new Set([
 	"if", "then", "else", "elif", "fi", "for", "while", "until", "do", "done",
 	"case", "esac", "in", "function", "select", "time", "coproc",
 	"cd", "echo", "exit", "export", "pwd", "readonly", "set", "shift", "test",
@@ -1447,7 +1447,63 @@ const SHELL_BUILTINS_AND_KEYWORDS = new Set([
 	".", ":", "[", "[[",
 ]);
 
-function pathLookup(word: string, env: NodeJS.ProcessEnv): boolean {
+// cmd.exe builtins — AFOL uses Node shell:true on win32, which is cmd.exe.
+const CMD_BUILTINS = new Set([
+	"assoc", "break", "call", "cd", "chdir", "cls", "color", "copy", "date",
+	"del", "dir", "echo", "endlocal", "erase", "exit", "for", "ftype", "goto",
+	"if", "md", "mkdir", "mklink", "move", "path", "pause", "popd", "prompt",
+	"pushd", "rd", "rem", "ren", "rename", "rmdir", "set", "setlocal", "shift",
+	"start", "time", "title", "type", "ver", "verify", "vol", "where",
+]);
+
+function statIsFile(candidate: string): boolean {
+	try {
+		return statSync(candidate).isFile();
+	} catch {
+		return false;
+	}
+}
+
+function windowsPathLookup(
+	word: string,
+	env: NodeJS.ProcessEnv,
+	pathext: readonly string[],
+): boolean {
+	const pathEnv = env.PATH ?? env.Path ?? env.path ?? "";
+	const lower = word.toLowerCase();
+	const hasExt = /\.[A-Za-z0-9]+$/.test(word);
+	for (const dir of pathEnv.split(";")) {
+		if (!dir) continue;
+		if (hasExt) {
+			if (statIsFile(`${dir}\\${word}`) || statIsFile(`${dir}/${word}`)) return true;
+			continue;
+		}
+		for (const ext of pathext) {
+			const candidate = `${dir}\\${word}${ext}`;
+			// case-insensitive: compare lowercase names when readdir succeeds
+			if (statIsFile(candidate)) return true;
+			if (statIsFile(candidate.toLowerCase())) return true;
+		}
+	}
+	// case-insensitive fallback: scan dirs for a matching name
+	for (const dir of pathEnv.split(";")) {
+		if (!dir) continue;
+		try {
+			for (const entry of readdirSync(dir)) {
+				const entryLower = entry.toLowerCase();
+				if (hasExt && entryLower === lower) return true;
+				if (!hasExt && pathext.some((ext) => entryLower === `${lower}${ext.toLowerCase()}`)) {
+					return true;
+				}
+			}
+		} catch {
+			// unreadable dir: keep looking; lookup failure means run, not refuse
+		}
+	}
+	return false;
+}
+
+function posixPathLookup(word: string, env: NodeJS.ProcessEnv): boolean {
 	const pathEnv = env.PATH ?? "";
 	for (const dir of pathEnv.split(":")) {
 		if (!dir) continue;
@@ -1463,13 +1519,15 @@ function pathLookup(word: string, env: NodeJS.ProcessEnv): boolean {
 /**
  * Decided pre-execution rule: the first word of a verification command must
  * be able to exist. Lines starting with an assignment, a parenthesis, a
- * brace, "!" or a quote skip the rule entirely and run as today.
+ * brace, "!" or a quote skip the rule entirely and run as today. Unknown
+ * platform/shell or a lookup failure means run, never refuse.
  * Returns the offending word when the command cannot exist, null otherwise.
  */
 export function unresolvableCommandWord(
 	command: string,
 	root: string,
 	env: NodeJS.ProcessEnv = process.env,
+	platform: NodeJS.Platform = process.platform,
 ): string | null {
 	const trimmed = command.trimStart();
 	if (trimmed.length === 0) return null;
@@ -1480,11 +1538,47 @@ export function unresolvableCommandWord(
 	if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(trimmed)) return null;
 	const word = (trimmed.split(/\s+/)[0] ?? "").trim();
 	if (!word) return null;
-	if (SHELL_BUILTINS_AND_KEYWORDS.has(word)) return null;
+
+	if (platform === "win32") {
+		if (CMD_BUILTINS.has(word.toLowerCase())) return null;
+		const hasSep = word.includes("/") || word.includes("\\");
+		if (hasSep) {
+			const normalized = word.replace(/\\/g, "/");
+			const full =
+				/^[A-Za-z]:[\\/]/.test(word) || word.startsWith("\\") || word.startsWith("/")
+					? normalized
+					: join(root, normalized);
+			try {
+				return existsSync(full) ? null : word;
+			} catch {
+				return null; // lookup failure: run, never refuse
+			}
+		}
+		const pathext = (env.PATHEXT ?? ".COM;.EXE;.BAT;.CMD;.PS1")
+			.split(";")
+			.filter((ext) => ext.length > 0);
+		try {
+			return windowsPathLookup(word, env, pathext) ? null : word;
+		} catch {
+			return null;
+		}
+	}
+
+	if (platform !== "linux" && platform !== "darwin" && platform !== "freebsd") {
+		return null; // unknown platform: run, never refuse
+	}
+	if (POSIX_BUILTINS_AND_KEYWORDS.has(word)) return null;
 	if (word.includes("/")) {
 		const full = word.startsWith("/") ? word : join(root, word);
-		return existsSync(full) ? null : word;
+		try {
+			return existsSync(full) ? null : word;
+		} catch {
+			return null;
+		}
 	}
-	if (pathLookup(word, env)) return null;
-	return word;
+	try {
+		return posixPathLookup(word, env) ? null : word;
+	} catch {
+		return null;
+	}
 }
