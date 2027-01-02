@@ -200,6 +200,20 @@ export function parseEvidenceEntries(text: string): EvidenceEntry[] {
 				}
 				if (typeof parsed.command_digest === "string")
 					entry.command_digest = parsed.command_digest;
+				if (typeof parsed.failure_class === "string")
+					entry.failure_class = parsed.failure_class;
+				if (Array.isArray(parsed.check_changed_in_task))
+					entry.check_changed_in_task = parsed.check_changed_in_task
+						.filter(
+							(item) =>
+								item &&
+								typeof item === "object" &&
+								typeof (item as { path?: unknown }).path === "string",
+						)
+						.map((item) => ({
+							path: (item as { path: string }).path,
+							kind: String((item as { kind?: unknown }).kind ?? "changed"),
+						}));
 				if (
 					Array.isArray(parsed.warnings) &&
 					parsed.warnings.every((warning) => typeof warning === "string")

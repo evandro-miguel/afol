@@ -21,6 +21,10 @@ import {
 	type SessionBinding,
 } from "../services/workbench/session-context";
 import {
+	loadEvidenceEntries,
+	sessionPaths,
+} from "../services/workbench/session-reader";
+import {
 	eventLedgerNearLimitWarningCodes,
 	observeLedgerNearLimitWarnings,
 } from "./ledger-limit-warning";
@@ -115,6 +119,30 @@ export async function runCloseCommand(
 			closeWarnings.push(CLOSE_NO_COMMIT_FRESHNESS_LINE);
 		}
 		const trackedFilesChanged = countCloseChangedTrackedFiles(root);
+		const checkChangedPaths: string[] = [];
+		try {
+			for (const entry of loadEvidenceEntries(
+				sessionPaths(root, parsed.session).evidencePath,
+			)) {
+				for (const item of entry.check_changed_in_task ?? []) {
+					if (!checkChangedPaths.includes(item.path)) {
+						checkChangedPaths.push(item.path);
+					}
+				}
+			}
+		} catch {
+			// evidence scan is best-effort
+		}
+		if (checkChangedPaths.length > 0) {
+			const shown = checkChangedPaths.slice(0, 3).join(", ");
+			const more =
+				checkChangedPaths.length > 3
+					? ` and ${checkChangedPaths.length - 3} more`
+					: "";
+			closeWarnings.push(
+				`the check itself was new/changed in ${checkChangedPaths.length} file(s) during this session's tasks: ${shown}${more}`,
+			);
+		}
 		const projectionRepair = evolutionProjectionRepairFields(closeWarnings);
 		if (parsed.json) {
 			console.log(

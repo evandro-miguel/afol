@@ -71,7 +71,10 @@ function resolveTaskWithGuidance(
 	throw new Error(`Missing --task-id for ${commandName}.\n${lines.join("\n")}`);
 }
 
-import { isNoopExecutionCommand } from "../../services/workbench/verify";
+import {
+	isNoopExecutionCommand,
+	unresolvableCommandWord,
+} from "../../services/workbench/verify";
 import { type FlagDef, parseFlagSpec } from "../flag-spec";
 import type {
 	CloseArgs,
@@ -781,6 +784,7 @@ type DoneFlagState = {
 	note: string;
 	json: boolean;
 	verificationTimeoutMs: number;
+	noReuse: boolean;
 };
 
 const DONE_FLAG_SPECS: FlagDef<DoneFlagState>[] = [
@@ -860,6 +864,7 @@ const DONE_FLAG_SPECS: FlagDef<DoneFlagState>[] = [
 	{ names: ["--command"], kind: "value", key: "evidenceCommand" },
 	{ names: ["--result"], kind: "value", key: "evidenceResult" },
 	{ names: ["--require-spec-check"], kind: "flag", key: "requireSpecCheck" },
+	{ names: ["--no-reuse"], kind: "flag", key: "noReuse" },
 	{ names: ["--artifact"], kind: "value", key: "artifact" },
 	{ names: ["--note"], kind: "value", key: "note" },
 ];
@@ -874,6 +879,7 @@ export function parseDoneArgs(args: string[], root: string): DoneArgs {
 		evidenceCommand: null,
 		evidenceResult: null,
 		requireSpecCheck: false,
+		noReuse: false,
 		artifact: "",
 		note: "",
 		json: false,
@@ -922,6 +928,18 @@ export function parseDoneArgs(args: string[], root: string): DoneArgs {
 			`Verification is a shell no-op and cannot authorize done.\nnext: afol done -S ${doneResolution.session} -T ${taskIds[0]} -x "<put your real verification command here>"`,
 		);
 	}
+	const allCommands = [
+		...parsed.testCommands,
+		...(parsed.testShellCommand ? [parsed.testShellCommand] : []),
+	];
+	for (const command of allCommands) {
+		const word = unresolvableCommandWord(command, root);
+		if (word) {
+			throw new DoneArgumentError(
+				`not a command: ${word} — the first word of a verification must be a real command, a shell builtin, or an existing path.\nnext: afol done -S ${doneResolution.session} -T ${taskIds[0]} -x "<put your real verification command here>"`,
+			);
+		}
+	}
 	return {
 		session: doneResolution.session,
 		taskId: taskIds[0] ?? parsed.taskId,
@@ -930,6 +948,7 @@ export function parseDoneArgs(args: string[], root: string): DoneArgs {
 		testShellCommand: parsed.testShellCommand,
 		verifications: parsed.verifications,
 		verificationTimeoutMs: parsed.verificationTimeoutMs,
+		noReuse: parsed.noReuse,
 		evidenceCommand: parsed.evidenceCommand,
 		evidenceResult: parsed.evidenceResult,
 		...(parsed.artifact ? { artifact: parsed.artifact } : {}),

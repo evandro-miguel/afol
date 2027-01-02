@@ -214,3 +214,42 @@ export function evaluateCloseEvidenceFreshness(
 			: [];
 	});
 }
+
+/**
+ * Reuse gate for observed evidence: true only when every visible file is
+ * byte-identical to the moment the check passed. Excludes only AFOL's own
+ * .afol/ writes; git-ignored files are invisible by construction.
+ */
+export function evidenceWorktreeReusable(
+	root: string,
+	entry: EvidenceEntry,
+): boolean {
+	const snapshot = entry.worktree;
+	if (!snapshot || !COMMIT_RE.test(snapshot.head)) return false;
+	const prefix = repoPrefix(root);
+	if (prefix === null) return false;
+	const changed = changedSince(root, snapshot.head, prefix);
+	const nowDirty = statusPaths(root, prefix);
+	if (!changed || !nowDirty) return false;
+	const allCandidates = [
+		...new Set([...changed, ...Object.keys(snapshot.dirty), ...nowDirty]),
+	].sort();
+	if (allCandidates.length > MAX_CANDIDATES) return false;
+	for (const path of allCandidates) {
+		if (/^\.afol\//.test(path)) continue;
+		const then = Object.hasOwn(snapshot.dirty, path)
+			? snapshot.dirty[path]
+			: validHash(
+					git(root, [
+						"rev-parse",
+						"--verify",
+						`${snapshot.head}:${prefix}${path}`,
+					]),
+				);
+		const exists = statPath(root, path) !== null;
+		const now = exists ? hashObject(root, path) : null;
+		if (exists && now === null) return false;
+		if (then !== now) return false;
+	}
+	return true;
+}

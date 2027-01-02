@@ -390,7 +390,7 @@ describe("parseDoneArgs", () => {
 	test("allows quoted or escaped shell operators as argv content", () => {
 		for (const command of [
 			"python3 -c 'print(1 | 2)'",
-			"rg 'a|b' file",
+			"printf 'a|b' file",
 			"python3 -c \"print('a && b')\"",
 			"printf 'x;y'",
 			"python3 -c 'print(1 > 0)'",

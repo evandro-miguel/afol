@@ -1,3 +1,5 @@
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { findUnquotedShellOperator } from "../core/command-line";
 import { envelopeErr, envelopeOk, stringifyEnvelope } from "../core/envelope";
 import {
@@ -19,11 +21,13 @@ import {
 	transitionAdmitEvidence,
 } from "../services/project/evidence-transition-admission";
 import { admitLegacyEvidenceIssues } from "../services/project/legacy-evidence-baseline";
+import { detectCheckChangedInTask } from "../services/workbench/check-freshness";
 import {
 	TaskCompletionBusyError,
 	type TaskCompletionLease,
 	withTaskCompletionLock,
 } from "../services/workbench/completion-lock";
+import { evidenceWorktreeReusable } from "../services/workbench/evidence-freshness";
 import {
 	appendTimelineEntry,
 	assertClosedTaskReverificationEligible,
@@ -37,6 +41,7 @@ import {
 	doneTask,
 	failVerificationRun,
 	type LifecycleAuxiliaryRuntime,
+	loadEvidenceEntries,
 	NEW_SESSION_LOCK_SESSION,
 	newWorkstream,
 	prepareVerificationRun,
@@ -44,6 +49,7 @@ import {
 	recordEvidence,
 	recordVerificationRunStep,
 	sanitizeEvidenceText,
+	sessionPaths,
 	startTask,
 	startTasks,
 	type TaskState,
@@ -93,11 +99,80 @@ import {
 import { writeJsonError } from "./workbench/shared";
 import type { DoneArgs, VerificationSpec } from "./workbench/types";
 import {
+	type ObservedVerificationResult,
 	type ObservedVerificationStatus,
 	resolveRequiredSpecCheck,
 	resolveSession,
 	runVerificationAsync,
+	verificationFailureClass,
 } from "./workbench/verify";
+
+const VERIFICATION_TMP_IGNORE_RULE = ".afol/tmp/";
+
+function ensureAfolTmpIgnored(root: string): void {
+	try {
+		const gitignorePath = join(root, ".gitignore");
+		let content = "";
+		try {
+			content = readFileSync(gitignorePath, "utf8");
+		} catch {
+			// missing file is fine
+		}
+		const lines = content.split("\n").map((line) => line.trim());
+		if (lines.includes(VERIFICATION_TMP_IGNORE_RULE)) return;
+		if (lines.includes(".afol/tmp")) return;
+		const next =
+			(content.endsWith("\n") || content.length === 0
+				? content
+				: `${content}\n`) + `${VERIFICATION_TMP_IGNORE_RULE}\n`;
+		writeFileSync(gitignorePath, next, "utf8");
+	} catch {
+		// ignore mutation is best-effort; the tail file is still written
+	}
+}
+
+/**
+ * Persist the last lines of a failed verification under .afol/tmp (git-ignored,
+ * overwritten each run) so the error line can point there without output ever
+ * entering events, evidence or tracked files. Returns the project-relative path.
+ */
+function writeVerificationOutputTail(
+	root: string,
+	verification: ObservedVerificationResult,
+): string | null {
+	if (verification.status === "passed" || !verification.outputTail) return null;
+	try {
+		ensureAfolTmpIgnored(root);
+		const rel = ".afol/tmp/verification-last-output.txt";
+		const target = join(root, rel);
+		mkdirSync(dirname(target), { recursive: true });
+		const lines = verification.outputTail.split("\n");
+		const tail = lines.slice(Math.max(0, lines.length - 40)).join("\n");
+		writeFileSync(target, tail, "utf8");
+		return rel;
+	} catch {
+		return null;
+	}
+}
+
+function checkChangedNote(
+	root: string,
+	session: string,
+	taskId: string,
+	command: string,
+): { input: { path: string; kind: string }[]; note: string | null } {
+	const entries = detectCheckChangedInTask(root, session, taskId, command);
+	if (entries.length === 0) return { input: [], note: null };
+	const shown = entries
+		.slice(0, 3)
+		.map((entry) => `${entry.path} (${entry.kind})`)
+		.join(", ");
+	const more = entries.length > 3 ? ` and ${entries.length - 3} more` : "";
+	return {
+		input: entries,
+		note: `the check itself is new/changed in this task: ${shown}${more}`,
+	};
+}
 
 function assertWorkbenchMutationAllowed(
 	ctx: OperationContext,
@@ -1059,6 +1134,7 @@ type DoneVerificationFacts = {
 	cwd: string;
 	shell: boolean;
 	command: string;
+	outputTailPath?: string;
 };
 
 type DoneLockedFailure = {
@@ -1138,7 +1214,9 @@ function formatDoneVerificationFailure(facts: DoneVerificationFacts): string {
 	const signal = facts.signal ? ` signal=${facts.signal}` : "";
 	const lines = [
 		`${facts.route} failed: exit=${facts.exitCode} status=${facts.status}${signal} cwd=${facts.cwd} shell=${facts.shell ? "yes" : "no"}`,
-		`output hidden; run it yourself to see it: ${facts.command}`,
+		facts.outputTailPath
+			? `output hidden; last lines saved to ${facts.outputTailPath} (git-ignored, overwritten each run); run it yourself to see it: ${facts.command}`
+			: `output hidden; run it yourself to see it: ${facts.command}`,
 	];
 	if (!facts.shell && argvShellMisuseLikely(facts.command)) {
 		lines.push(
@@ -1445,102 +1523,192 @@ async function executeDoneLocked(
 	}
 
 	let observedCompletion: ReturnType<typeof completeObservedTask> | null = null;
+	const reuseWarnings: string[] = [];
 	if (parsed.verifications.length === 1) {
 		const snapshot = taskAttemptSnapshot(root, parsed);
 		const verificationSpec = parsed.verifications[0] as VerificationSpec;
 		const command =
 			parsed.testCommands[0] ?? formatVerificationCommand(verificationSpec);
-		const verification = await runVerificationAsync(root, verificationSpec, {
-			signal: lease.signal,
-			timeoutMs: parsed.verificationTimeoutMs,
-		});
-		lease.assertOwned();
-		observedCompletion = completeObservedTask(
-			root,
-			{
-				session: parsed.session,
-				taskId: parsed.taskId,
-				taskAttemptSnapshot: snapshot,
-				command,
-				exitCode: verification.exitCode,
-				...(verification.signal ? { signal: verification.signal } : {}),
-				...(parsed.artifact ? { artifact: parsed.artifact } : {}),
-				...(parsed.note ? { note: parsed.note } : {}),
-				...{
-					warnings: donePassedWarnings(strengthWarning, verification, command),
-				},
-			},
-			{ fencingCheck: lease.assertOwned },
-		);
-		if (verification.status !== "passed") {
-			const facts = doneVerificationFacts(
-				root,
-				"--test",
-				verificationSpec,
-				command,
-				verification,
+		const reused = parsed.noReuse
+			? null
+			: reusableObservedEvidence(
+					root,
+					parsed.session,
+					parsed.taskId,
+					snapshot,
+					command,
+				);
+		if (reused) {
+			reuseWarnings.push(
+				`reusing ${reused.id}: the identical check already passed observed for this attempt and no visible file changed; not re-executed. git-ignored files are invisible to this check; use --no-reuse to force a real run`,
 			);
-			return {
-				ok: false,
-				message: formatDoneVerificationFailure(facts),
-				legacyMessage: `--test failed with exit code ${verification.exitCode}`,
-				status: verification.status,
-				exitCode: 1,
-				evidenceIds: [observedCompletion.evidence.id],
-				warnings: observedCompletion.warnings,
-				verification: facts,
-			};
+		}
+		const verification = reused
+			? null
+			: await runVerificationAsync(root, verificationSpec, {
+					signal: lease.signal,
+					timeoutMs: parsed.verificationTimeoutMs,
+				});
+		lease.assertOwned();
+		if (verification) {
+			const checkNote = checkChangedNote(
+				root,
+				parsed.session,
+				parsed.taskId,
+				command,
+			);
+			observedCompletion = completeObservedTask(
+				root,
+				{
+					session: parsed.session,
+					taskId: parsed.taskId,
+					taskAttemptSnapshot: snapshot,
+					command,
+					exitCode: verification.exitCode,
+					durationMs: verification.durationMs,
+					...(checkNote.input.length > 0
+						? { checkChangedInTask: checkNote.input }
+						: {}),
+					...(verification.signal ? { signal: verification.signal } : {}),
+					...(verificationFailureClass(
+						verification,
+						verificationSpec.mode ?? "argv",
+					)
+						? {
+								failureClass: verificationFailureClass(
+									verification,
+									verificationSpec.mode ?? "argv",
+								) as string,
+							}
+						: {}),
+					...(parsed.artifact ? { artifact: parsed.artifact } : {}),
+					...(parsed.note ? { note: parsed.note } : {}),
+					...{
+						warnings: [
+							...donePassedWarnings(strengthWarning, verification, command),
+							...(checkNote.note ? [checkNote.note] : []),
+						],
+					},
+				},
+				{ fencingCheck: lease.assertOwned },
+			);
+			if (verification.status !== "passed") {
+				const tailPath = writeVerificationOutputTail(root, verification);
+				const facts = {
+					...doneVerificationFacts(
+						root,
+						"--test",
+						verificationSpec,
+						command,
+						verification,
+					),
+					...(tailPath ? { outputTailPath: tailPath } : {}),
+				};
+				return {
+					ok: false,
+					message: formatDoneVerificationFailure(facts),
+					legacyMessage: `--test failed with exit code ${verification.exitCode}`,
+					status: verification.status,
+					exitCode: 1,
+					evidenceIds: [observedCompletion.evidence.id],
+					warnings: observedCompletion.warnings,
+					verification: facts,
+				};
+			}
 		}
 	}
 	if (parsed.testShellCommand) {
 		const snapshot = taskAttemptSnapshot(root, parsed);
-		const verification = await runVerificationAsync(
-			root,
-			{ mode: "shell", command: parsed.testShellCommand },
-			{
-				signal: lease.signal,
-				timeoutMs: parsed.verificationTimeoutMs,
-			},
-		);
-		lease.assertOwned();
-		observedCompletion = completeObservedTask(
-			root,
-			{
-				session: parsed.session,
-				taskId: parsed.taskId,
-				taskAttemptSnapshot: snapshot,
-				command: parsed.testShellCommand,
-				exitCode: verification.exitCode,
-				...(verification.signal ? { signal: verification.signal } : {}),
-				...(parsed.artifact ? { artifact: parsed.artifact } : {}),
-				...(parsed.note ? { note: parsed.note } : {}),
-				...{
-					warnings: donePassedWarnings(
-						strengthWarning,
-						verification,
-						parsed.testShellCommand,
-					),
-				},
-			},
-			{ fencingCheck: lease.assertOwned },
-		);
-		if (verification.status !== "passed") {
-			const facts = doneVerificationFacts(
-				root,
-				"--test-shell",
-				{ mode: "shell", command: parsed.testShellCommand },
-				parsed.testShellCommand,
-				verification,
+		const reusedShell = parsed.noReuse
+			? null
+			: reusableObservedEvidence(
+					root,
+					parsed.session,
+					parsed.taskId,
+					snapshot,
+					parsed.testShellCommand,
+				);
+		if (reusedShell) {
+			reuseWarnings.push(
+				`reusing ${reusedShell.id}: the identical check already passed observed for this attempt; not re-executed`,
 			);
-			return {
-				ok: false,
-				message: formatDoneVerificationFailure(facts),
-				legacyMessage: `--test-shell failed with exit code ${verification.exitCode}`,
-				status: verification.status,
-				exitCode: 1,
-				evidenceIds: [observedCompletion.evidence.id],
-				verification: facts,
-			};
+		}
+		const verification = reusedShell
+			? null
+			: await runVerificationAsync(
+					root,
+					{ mode: "shell", command: parsed.testShellCommand },
+					{
+						signal: lease.signal,
+						timeoutMs: parsed.verificationTimeoutMs,
+					},
+				);
+		lease.assertOwned();
+		if (verification) {
+			const shellCheckNote = checkChangedNote(
+				root,
+				parsed.session,
+				parsed.taskId,
+				parsed.testShellCommand,
+			);
+			observedCompletion = completeObservedTask(
+				root,
+				{
+					session: parsed.session,
+					taskId: parsed.taskId,
+					taskAttemptSnapshot: snapshot,
+					command: parsed.testShellCommand,
+					exitCode: verification.exitCode,
+					durationMs: verification.durationMs,
+					...(verification.signal ? { signal: verification.signal } : {}),
+					...(verificationFailureClass(verification, "shell")
+						? {
+								failureClass: verificationFailureClass(
+									verification,
+									"shell",
+								) as string,
+							}
+						: {}),
+					...(shellCheckNote.input.length > 0
+						? { checkChangedInTask: shellCheckNote.input }
+						: {}),
+					...(parsed.artifact ? { artifact: parsed.artifact } : {}),
+					...(parsed.note ? { note: parsed.note } : {}),
+					...{
+						warnings: [
+							...donePassedWarnings(
+								strengthWarning,
+								verification,
+								parsed.testShellCommand,
+							),
+							...(shellCheckNote.note ? [shellCheckNote.note] : []),
+						],
+					},
+				},
+				{ fencingCheck: lease.assertOwned },
+			);
+			if (verification.status !== "passed") {
+				const tailPath = writeVerificationOutputTail(root, verification);
+				const facts = {
+					...doneVerificationFacts(
+						root,
+						"--test-shell",
+						{ mode: "shell", command: parsed.testShellCommand },
+						parsed.testShellCommand,
+						verification,
+					),
+					...(tailPath ? { outputTailPath: tailPath } : {}),
+				};
+				return {
+					ok: false,
+					message: formatDoneVerificationFailure(facts),
+					legacyMessage: `--test-shell failed with exit code ${verification.exitCode}`,
+					status: verification.status,
+					exitCode: 1,
+					evidenceIds: [observedCompletion.evidence.id],
+					verification: facts,
+				};
+			}
 		}
 	}
 	if (parsed.evidenceCommand && parsed.evidenceResult) {
@@ -1565,11 +1733,33 @@ async function executeDoneLocked(
 		doneTask(root, parsed, { fencingCheck: lease.assertOwned });
 	const warnings = [
 		...new Set([
+			...reuseWarnings,
 			...(observedCompletion?.warnings ?? []),
 			...(done.warnings ?? []),
 		]),
 	];
 	return { ok: true, done, warnings };
+}
+
+function reusableObservedEvidence(
+	root: string,
+	session: string,
+	taskId: string,
+	attempt: number,
+	command: string,
+): { id: string } | null {
+	const paths = sessionPaths(root, session);
+	for (const entry of loadEvidenceEntries(paths.evidencePath)) {
+		if (entry.task_id !== taskId) continue;
+		if ((entry.task_attempt ?? entry.attempt ?? 0) !== attempt) continue;
+		if (entry.provenance !== "observed") continue;
+		if (entry.command !== command) continue;
+		if (entry.exit_code !== 0) continue;
+		if (!evidenceResultIsSuccess(entry.result)) continue;
+		if (!evidenceWorktreeReusable(root, entry)) continue;
+		return { id: entry.id };
+	}
+	return null;
 }
 
 async function withTaskCompletionLocks<T>(
@@ -1640,55 +1830,141 @@ async function runDoneBatch(
 				session: parsed.session,
 				taskIds: parsed.taskIds,
 			});
-			const signals = leases.map((lease) => lease.signal);
-			const signal = signals.length > 1 ? AbortSignal.any(signals) : signals[0];
-			const observed = signal
-				? await runVerificationAsync(root, verification, {
-						signal,
-						timeoutMs: parsed.verificationTimeoutMs,
-					})
-				: await runVerificationAsync(root, verification, {
-						timeoutMs: parsed.verificationTimeoutMs,
-					});
-			assertOwned();
 			const command =
 				parsed.testShellCommand ??
 				parsed.testCommands[0] ??
 				formatVerificationCommand(verification);
-			const completion = completeObservedTasks(
-				root,
-				{
-					session: parsed.session,
-					taskIds: parsed.taskIds,
-					taskAttemptSnapshots,
-					command,
-					exitCode: observed.exitCode,
-					approvalContext: ctx,
-					...(observed.signal ? { signal: observed.signal } : {}),
-					...(parsed.artifact ? { artifact: parsed.artifact } : {}),
-					...(parsed.note ? { note: parsed.note } : {}),
-					...{
-						warnings: donePassedWarnings(strengthWarning, observed, command),
-					},
-				},
-				{ fencingCheck: assertOwned },
-			);
-			const evidenceIds = completion.evidence.map((entry) => entry.id);
-			const warnings = completion.warnings;
-			if (observed.status !== "passed") {
-				const verificationFacts = doneVerificationFacts(
+			const reusableEntries = parsed.noReuse
+				? []
+				: parsed.taskIds.map((id) =>
+						reusableObservedEvidence(
+							root,
+							parsed.session,
+							id,
+							taskAttemptSnapshots[id] ?? 0,
+							command,
+						),
+					);
+			const batchReusable =
+				reusableEntries.length > 0 && reusableEntries.every((e) => e !== null);
+			const signals = leases.map((lease) => lease.signal);
+			const signal = signals.length > 1 ? AbortSignal.any(signals) : signals[0];
+			const observed = batchReusable
+				? null
+				: signal
+					? await runVerificationAsync(root, verification, {
+							signal,
+							timeoutMs: parsed.verificationTimeoutMs,
+						})
+					: await runVerificationAsync(root, verification, {
+							timeoutMs: parsed.verificationTimeoutMs,
+						});
+			assertOwned();
+			let evidenceIds: string[];
+			let warnings: string[];
+			if (batchReusable) {
+				evidenceIds = reusableEntries.map((e) => (e as { id: string }).id);
+				warnings = [
+					`reusing ${evidenceIds.length} passing observed evidence entries: the identical check already passed for these tasks and no visible file changed; not re-executed. git-ignored files are invisible to this check; use --no-reuse to force a real run`,
+				];
+				for (const id of parsed.taskIds) {
+					doneTask(
+						root,
+						{ session: parsed.session, taskId: id },
+						{ fencingCheck: assertOwned },
+					);
+				}
+			} else {
+				const completion = completeObservedTasks(
 					root,
-					parsed.testShellCommand ? "--test-shell" : "--test",
-					verification,
-					command,
-					observed,
+					{
+						session: parsed.session,
+						taskIds: parsed.taskIds,
+						taskAttemptSnapshots,
+						command,
+						exitCode: (observed as NonNullable<typeof observed>).exitCode,
+						durationMs: (observed as NonNullable<typeof observed>).durationMs,
+						approvalContext: ctx,
+						...(checkChangedNote(
+							root,
+							parsed.session,
+							parsed.taskIds[0] ?? "",
+							command,
+						).input.length > 0
+							? {
+									checkChangedInTask: checkChangedNote(
+										root,
+										parsed.session,
+										parsed.taskIds[0] ?? "",
+										command,
+									).input,
+								}
+							: {}),
+						...(verificationFailureClass(
+							observed as NonNullable<typeof observed>,
+							verification.mode ?? "argv",
+						)
+							? {
+									failureClass: verificationFailureClass(
+										observed as NonNullable<typeof observed>,
+										verification.mode ?? "argv",
+									) as string,
+								}
+							: {}),
+						...((observed as NonNullable<typeof observed>).signal
+							? { signal: (observed as NonNullable<typeof observed>).signal }
+							: {}),
+						...(parsed.artifact ? { artifact: parsed.artifact } : {}),
+						...(parsed.note ? { note: parsed.note } : {}),
+						...{
+							warnings: [
+								...donePassedWarnings(
+									strengthWarning,
+									observed as NonNullable<typeof observed>,
+									command,
+								),
+								...(checkChangedNote(
+									root,
+									parsed.session,
+									parsed.taskIds[0] ?? "",
+									command,
+								).note
+									? [
+											checkChangedNote(
+												root,
+												parsed.session,
+												parsed.taskIds[0] ?? "",
+												command,
+											).note as string,
+										]
+									: []),
+							],
+						},
+					},
+					{ fencingCheck: assertOwned },
 				);
+				evidenceIds = completion.evidence.map((entry) => entry.id);
+				warnings = completion.warnings;
+			}
+			const executedRun = observed as NonNullable<typeof observed>;
+			if (!batchReusable && executedRun.status !== "passed") {
+				const batchTailPath = writeVerificationOutputTail(root, executedRun);
+				const verificationFacts = {
+					...doneVerificationFacts(
+						root,
+						parsed.testShellCommand ? "--test-shell" : "--test",
+						verification,
+						command,
+						executedRun,
+					),
+					...(batchTailPath ? { outputTailPath: batchTailPath } : {}),
+				};
 				if (parsed.json) {
 					output.stdout(
 						stringifyEnvelope({
 							...envelopeErr(
 								"workbench.verification_failed",
-								`shared verification failed with exit code ${observed.exitCode}`,
+								`shared verification failed with exit code ${executedRun.exitCode}`,
 								{
 									hint: formatDoneVerificationFailure(verificationFacts),
 									action: "workbench.done",
@@ -1698,7 +1974,7 @@ async function runDoneBatch(
 							data: {
 								session: parsed.session,
 								tasks: parsed.taskIds,
-								status: observed.status,
+								status: executedRun.status,
 								failed_step: "verification",
 								task_id: parsed.taskId,
 								task_ids: parsed.taskIds,

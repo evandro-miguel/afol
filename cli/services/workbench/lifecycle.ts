@@ -202,6 +202,15 @@ next: ${recoveryCommand}`,
 export type RecordEvidenceInput = WorkbenchTaskRef & {
 	command: string;
 	result: string;
+	/** Verification wall-clock duration; stored as duration_ms on evidence. */
+	durationMs?: number;
+	/** Files the check depends on that were created/changed inside this task. */
+	checkChangedInTask?: readonly { path: string; kind: string }[];
+	/**
+	 * How an observed verification failed (timeout, command not found, ...).
+	 * Never output text — output can carry secrets and stays out of evidence.
+	 */
+	failureClass?: string;
 	exitCode?: number;
 	signal?: string;
 	artifact?: string;
@@ -1941,6 +1950,15 @@ export function recordEvidence(
 						command_digest: verificationCommandDigest(sanitizedCommand),
 					}
 				: {}),
+			...(input.failureClass ? { failure_class: input.failureClass } : {}),
+			...(input.checkChangedInTask && input.checkChangedInTask.length > 0
+				? {
+						check_changed_in_task: input.checkChangedInTask.map((entry) => ({
+							path: entry.path,
+							kind: entry.kind,
+						})),
+					}
+				: {}),
 		};
 		if (provenance === "observed" && input.exitCode === 0) {
 			const worktree = captureEvidenceWorktree(root);
@@ -1962,6 +1980,12 @@ export function recordEvidence(
 		}
 		if (input.signal) {
 			evidence.signal = input.signal;
+		}
+		if (
+			typeof input.durationMs === "number" &&
+			evidence.duration_ms === undefined
+		) {
+			evidence.duration_ms = input.durationMs;
 		}
 		if (completionPolicy === "artifact") {
 			if (!input.artifact?.trim())

@@ -91,8 +91,11 @@ const failureFixtures: FailureFixture[] = [
 			),
 	},
 	{
+		// round-29: a missing first word is refused before execution, so the
+		// spawn-failure path is exercised through a leading "!" (shell negation
+		// shape), which the pre-flight rule intentionally skips.
 		name: "missing-program",
-		command: "missing-r10-program --version",
+		command: "! missing-r10-program --version",
 		status: "spawn_failed",
 	},
 	{

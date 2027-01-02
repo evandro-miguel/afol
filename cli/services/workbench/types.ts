@@ -40,6 +40,8 @@ export type EvidenceEntry = {
 	verification_status?: VerificationRunStatus;
 	duration_ms?: number;
 	command_digest?: string;
+	failure_class?: string;
+	check_changed_in_task?: { path: string; kind: string }[];
 	warnings?: string[];
 	worktree?: {
 		head: string;
