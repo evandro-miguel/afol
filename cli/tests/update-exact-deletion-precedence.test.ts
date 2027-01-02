@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { checkTemplateUpdate } from "../services/update/check";
 
 // A folder project-owned entry must not shadow an exact project-owned entry
