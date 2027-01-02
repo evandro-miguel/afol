@@ -84,6 +84,7 @@ import {
 	scalarValue,
 } from "./session-lifecycle-state";
 import { loadEvidenceEntries, sessionPaths } from "./session-reader";
+import { captureStartSnapshot, START_SNAPSHOT_FILE } from "./start-snapshot";
 import {
 	assertTaskIntentReadable,
 	normalizeTaskIntentPaths,
@@ -1419,6 +1420,14 @@ export function newWorkstream(
 			].join("\n"),
 		);
 		atomicWriteText(paths.evidencePath, "");
+		try {
+			atomicWriteText(
+				join(paths.sessionDir, START_SNAPSHOT_FILE),
+				JSON.stringify(captureStartSnapshot(root)),
+			);
+		} catch {
+			// no snapshot means discard will refuse conservatively; never block creation
+		}
 		mkdirSync(dirname(paths.activeSessionPath), { recursive: true });
 		atomicWriteText(paths.activeSessionPath, `${session}\n`);
 		const warnings: string[] = [];
@@ -3477,7 +3486,18 @@ export function closeSession(
 				() =>
 					appendWorkbenchEvent(
 						root,
-						{ type: "workbench.close", session },
+						{
+							type: "workbench.close",
+							session,
+							...(options.discard
+								? {
+										detail: {
+											discarded: true,
+											reason: options.reason ?? "",
+										},
+									}
+								: {}),
+						},
 						deferredEventRecords,
 					),
 			],

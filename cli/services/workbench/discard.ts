@@ -1,60 +1,16 @@
-import { readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readTaskRows } from "./lifecycle";
 import { loadEvidenceEntries, sessionPaths } from "./session-reader";
-
-const SKIP_DIRS = new Set([".git", ".afol", "node_modules"]);
-const SCAN_FILE_CAP = 5000;
+import {
+	compareStartSnapshot,
+	START_SNAPSHOT_FILE,
+	type StartSnapshot,
+} from "./start-snapshot";
 
 export type DiscardEligibility =
 	| { eligible: true }
 	| { eligible: false; findings: string[] };
-
-function changedProjectFiles(root: string, sinceMs: number): string[] {
-	const changed: string[] = [];
-	let scanned = 0;
-	let capped = false;
-	const walk = (dir: string): void => {
-		if (capped) return;
-		let entries: import("node:fs").Dirent[];
-		try {
-			entries = readdirSync(dir, { withFileTypes: true });
-		} catch {
-			return;
-		}
-		for (const entry of entries) {
-			if (capped) return;
-			if (entry.name.startsWith(".git") && entry.name === ".git") continue;
-			if (SKIP_DIRS.has(entry.name)) continue;
-			const path = join(dir, entry.name);
-			if (entry.isDirectory()) {
-				walk(path);
-				continue;
-			}
-			if (!entry.isFile()) continue;
-			scanned += 1;
-			if (scanned > SCAN_FILE_CAP) {
-				capped = true;
-				return;
-			}
-			try {
-				const stat = statSync(path);
-				if (stat.mtimeMs > sinceMs) {
-					changed.push(path.slice(root.length + 1).replaceAll("\\", "/"));
-				}
-			} catch {
-				// unreadable files are not proof of work
-			}
-		}
-	};
-	walk(root);
-	if (capped) {
-		changed.push(
-			`(scan stopped at ${SCAN_FILE_CAP} files — emptiness unverified)`,
-		);
-	}
-	return changed;
-}
 
 /**
  * A session is discardable only when no work happened in it: no task done,
@@ -84,24 +40,20 @@ export function checkDiscardEligible(
 			`${passing} passing evidence ent${passing === 1 ? "ry" : "ies"}`,
 		);
 	}
-	let startedMs = 0;
-	try {
-		startedMs = statSync(paths.sessionDir).birthtimeMs;
-	} catch {
-		startedMs = 0;
-	}
-	if (startedMs > 0) {
-		const changed = changedProjectFiles(root, startedMs);
-		const scanNote = changed.find((c) => c.startsWith("(scan stopped"));
-		const real = changed.filter((c) => !c.startsWith("(scan stopped"));
-		if (scanNote) {
-			findings.push("project scan incomplete — emptiness unverified");
-		} else if (real.length > 0) {
-			const shown = real.slice(0, 3).join(", ");
-			const more = real.length > 3 ? ` and ${real.length - 3} more` : "";
-			findings.push(
-				`${real.length} project file(s) changed since start: ${shown}${more}`,
-			);
+	const snapshotPath = join(paths.sessionDir, START_SNAPSHOT_FILE);
+	if (!existsSync(snapshotPath)) {
+		findings.push(
+			"no start snapshot (session predates snapshots) — close it normally",
+		);
+	} else {
+		try {
+			const snapshot = JSON.parse(
+				readFileSync(snapshotPath, "utf8"),
+			) as StartSnapshot;
+			const drift = compareStartSnapshot(root, snapshot);
+			if (drift.drifted) findings.push(...drift.findings);
+		} catch {
+			findings.push("start snapshot unreadable — close it normally");
 		}
 	}
 	if (findings.length > 0) return { eligible: false, findings };
