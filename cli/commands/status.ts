@@ -30,6 +30,7 @@ import {
 	computeCatchup,
 } from "../services/workbench/catchup";
 import { sessionLifecycleState } from "../services/workbench/lifecycle";
+import { formatProjectChecks } from "../services/workbench/project-checks.ts";
 import {
 	defaultAllowGlobalFallback,
 	resolveSession as resolveEffectiveSession,
@@ -944,7 +945,8 @@ export function runStatusCommand(
 		return 0;
 	}
 
-	const output = `${formatCompact(snapshot)}\nCOORDINATION: ${COORDINATION_HINT}`;
+	const checksLine = formatProjectChecks(projectRoot);
+	const output = `${formatCompact(snapshot)}\nCOORDINATION: ${COORDINATION_HINT}${checksLine ? `\nCHECKS: ${checksLine}` : ""}`;
 	io.stdout(output);
 	finishMeasurement(output);
 	return 0;

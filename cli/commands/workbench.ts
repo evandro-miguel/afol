@@ -69,6 +69,7 @@ import {
 	transitionTask,
 	VerificationRunConflictError,
 } from "../services/workbench/lifecycle";
+import { formatProjectChecks } from "../services/workbench/project-checks.ts";
 import {
 	bindCurrentContextSession,
 	removeBinding,
@@ -1270,10 +1271,17 @@ function donePassedWarnings(
 	strengthWarning: string | null,
 	verification: { status: ObservedVerificationStatus; zeroTestsRun?: boolean },
 	command: string,
+	root?: string,
 ): string[] {
 	if (verification.status !== "passed") return [];
 	const warnings: string[] = [];
-	if (strengthWarning) warnings.push(strengthWarning);
+	if (strengthWarning) {
+		warnings.push(strengthWarning);
+		if (root) {
+			const checksLine = formatProjectChecks(root);
+			if (checksLine) warnings.push(checksLine);
+		}
+	}
 	if (verification.zeroTestsRun) warnings.push(zeroTestWarning(command));
 	return warnings;
 }
@@ -1684,7 +1692,12 @@ async function executeDoneLocked(
 					...(parsed.note ? { note: parsed.note } : {}),
 					...{
 						warnings: [
-							...donePassedWarnings(strengthWarning, verification, command),
+							...donePassedWarnings(
+								strengthWarning,
+								verification,
+								command,
+								root,
+							),
 							...(checkNote.note ? [checkNote.note] : []),
 						],
 					},
